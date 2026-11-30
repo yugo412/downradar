@@ -294,6 +294,15 @@ profiles:
     active_interval_seconds: 60
     visible: false
 
+  # VocalStack's status page is a custom shell too, and the data it draws lives
+  # on api.vocalstack.com. Hidden because it can only ever be VocalStack's page.
+  vocalstack:
+    kind: vocalstack
+    description: VocalStack's status page, read from the JSON its page calls.
+    poll_interval_seconds: 300
+    active_interval_seconds: 60
+    visible: false
+
   # A profile to choose by hand, not one the detect queue can reach: it answers
   # for any url that is up, so in the queue it would take every page no other
   # profile could read. There is no status page behind it either, the target is

@@ -379,6 +379,14 @@ vendors:
     profile: opencode
     aliases: ["opencode down", "opencode status", "is opencode down"]
 
+  - slug: vocalstack
+    name: VocalStack
+    url: https://status.vocalstack.com
+    category: ai
+    profile: vocalstack
+    logo_url: https://status.vocalstack.com/favicon.svg
+    aliases: ["vocalstack down", "vocalstack status", "is vocalstack down"]
+
   - slug: linear
     name: Linear
     url: https://linearstatus.com

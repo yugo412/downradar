@@ -12,6 +12,7 @@ semantic versioning.
   filter the list to the hidden ones, and show them again.
 - The first account registered on a fresh install is made the admin, so the site
   can be set up without the shell.
+- VocalStack status pages, read from the JSON their page calls.
 
 ## [0.8.0]
 
