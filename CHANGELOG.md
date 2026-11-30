@@ -13,6 +13,7 @@ semantic versioning.
 - The first account registered on a fresh install is made the admin, so the site
   can be set up without the shell.
 - VocalStack status pages, read from the JSON their page calls.
+- The 2GIS platform status page, read from the JSON its page calls.
 
 ## [0.8.0]
 

@@ -303,6 +303,16 @@ profiles:
     active_interval_seconds: 60
     visible: false
 
+  # 2GIS's platform status page is a custom Next.js page, and the data it draws
+  # lives on status-page.api.2gis.com. Hidden because it can only ever be 2GIS's
+  # page.
+  twogis:
+    kind: twogis
+    description: 2GIS's platform status page, read from the JSON its page calls.
+    poll_interval_seconds: 300
+    active_interval_seconds: 60
+    visible: false
+
   # A profile to choose by hand, not one the detect queue can reach: it answers
   # for any url that is up, so in the queue it would take every page no other
   # profile could read. There is no status page behind it either, the target is

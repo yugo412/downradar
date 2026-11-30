@@ -387,6 +387,14 @@ vendors:
     logo_url: https://status.vocalstack.com/favicon.svg
     aliases: ["vocalstack down", "vocalstack status", "is vocalstack down"]
 
+  - slug: 2gis
+    name: 2GIS
+    url: https://platform.2gis.ru/status
+    category: maps
+    profile: twogis
+    logo_url: https://platform.2gis.ru/favicon/favicon.svg
+    aliases: ["2gis down", "2gis status", "is 2gis down", "2gis api"]
+
   - slug: linear
     name: Linear
     url: https://linearstatus.com
