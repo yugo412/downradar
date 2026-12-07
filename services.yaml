@@ -313,6 +313,31 @@ profiles:
     active_interval_seconds: 60
     visible: false
 
+  # Google's three public status dashboards run the same software: a product
+  # matrix on the page, and products.json and incidents.json beside it. One
+  # adapter serves all three, and each profile is its own page, so all are
+  # hidden from the default picker.
+  google-search:
+    kind: google
+    description: Google Search's status dashboard, read from its product matrix and JSON.
+    poll_interval_seconds: 300
+    active_interval_seconds: 60
+    visible: false
+
+  google-workspace:
+    kind: google
+    description: Google Workspace's status dashboard, read from its product matrix and JSON.
+    poll_interval_seconds: 300
+    active_interval_seconds: 60
+    visible: false
+
+  google-cloud:
+    kind: google
+    description: Google Cloud's status dashboard, read from its product matrix and JSON.
+    poll_interval_seconds: 300
+    active_interval_seconds: 60
+    visible: false
+
   # A profile to choose by hand, not one the detect queue can reach: it answers
   # for any url that is up, so in the queue it would take every page no other
   # profile could read. There is no status page behind it either, the target is

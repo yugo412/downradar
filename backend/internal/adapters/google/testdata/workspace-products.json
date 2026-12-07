@@ -1,0 +1,28 @@
+{
+ "products": [
+  {
+   "title": "Admin Console",
+   "id": "xrkLpNMHAvPQczcU2uSb"
+  },
+  {
+   "title": "Apps Script",
+   "id": "tjQKAokSTcX1h4huHNF2"
+  },
+  {
+   "title": "AppSheet",
+   "id": "FWjKi5U7KX4FUUPThHAJ"
+  },
+  {
+   "title": "Assignments",
+   "id": "PLFsrXYB4bT2ACfki9x3"
+  },
+  {
+   "title": "Cameyo by Google",
+   "id": "FgMhGMnEFLxxhX8bP4Mi"
+  },
+  {
+   "title": "Chrome Browser",
+   "id": "sfPUGuj9d6b63iYijuYV"
+  }
+ ]
+}

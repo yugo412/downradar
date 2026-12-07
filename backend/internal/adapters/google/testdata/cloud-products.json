@@ -1,0 +1,34 @@
+{
+ "products": [
+  {
+   "title": "Access Approval",
+   "id": "duAxoF9U3MBmoAihC67y",
+   "current_title": "Access Approval"
+  },
+  {
+   "title": "Access Context Manager",
+   "id": "qar4NvXDickuQgSVbW3G",
+   "current_title": "Access Context Manager"
+  },
+  {
+   "title": "Access Transparency",
+   "id": "nwct66cGriSwT84M4txQ",
+   "current_title": "Access Transparency"
+  },
+  {
+   "title": "Agent Assist",
+   "id": "eUntUKqUrHdbBLNcVVXq",
+   "current_title": "Agent Assist"
+  },
+  {
+   "title": "Agent Endpoint",
+   "id": "Ex961tRbrh4o3rkyGYxR",
+   "current_title": "Agent Endpoint"
+  },
+  {
+   "title": "Agent Gateway",
+   "id": "YnURkwq775FEfCuFsviG",
+   "current_title": "Agent Gateway"
+  }
+ ]
+}
