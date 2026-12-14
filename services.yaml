@@ -313,6 +313,17 @@ profiles:
     active_interval_seconds: 60
     visible: false
 
+  # Biznet Gio's status page is an Alpine frontend, and the data it draws lives
+  # on port 8443 of the same host. Hidden because it can only ever be Biznet
+  # Gio's page.
+  biznetgio:
+    kind: biznetgio
+    description: Biznet Gio's status page, read from the JSON its page calls.
+    endpoint: https://status.biznetgio.com:8443/api/
+    poll_interval_seconds: 300
+    active_interval_seconds: 60
+    visible: false
+
   # Google's three public status dashboards run the same software: a product
   # matrix on the page, and products.json and incidents.json beside it. One
   # adapter serves all three, and each profile is its own page, so all are

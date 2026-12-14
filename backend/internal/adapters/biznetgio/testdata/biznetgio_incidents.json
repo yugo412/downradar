@@ -1,0 +1,22 @@
+[
+  {
+    "id": 185,
+    "title": "NEO Lite issue",
+    "status": "investigating",
+    "impact": "major_outage",
+    "created_at": "2026-12-14T04:06:52+00:00",
+    "incident_datetime": "2026-12-14T02:48:00+00:00",
+    "resolved_at": null,
+    "service_ids": [23]
+  },
+  {
+    "id": 184,
+    "title": "Resolved issue",
+    "status": "resolved",
+    "impact": "operational",
+    "created_at": "2026-12-10T01:00:00+00:00",
+    "incident_datetime": "2026-12-10T00:30:00+00:00",
+    "resolved_at": "2026-12-10T02:00:00+00:00",
+    "service_ids": [14]
+  }
+]
