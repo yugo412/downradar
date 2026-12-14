@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<rss version="2.0">
+  <channel>
+    <title>Azure Status</title>
+    <link>https://azure.status.microsoft/en-us/status/</link>
+    <description>Azure Status</description>
+    <item>
+      <title>Azure incident</title>
+      <link>https://azure.status.microsoft/en-us/status/incident/1</link>
+      <description>Some Azure services are affected.</description>
+      <pubDate>Mon, 14 Dec 2026 06:00:00 Z</pubDate>
+      <guid>incident-1</guid>
+    </item>
+  </channel>
+</rss>
