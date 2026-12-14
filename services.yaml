@@ -335,6 +335,17 @@ profiles:
     active_interval_seconds: 60
     visible: false
 
+  # Microsoft publishes Azure's status as one large server-rendered matrix,
+  # split by zone, with the current incidents in an RSS feed. There is no JSON
+  # API, so the page itself is read. Hidden because it can only ever be Azure's
+  # page, and polled less often because the page is several megabytes.
+  azure:
+    kind: azure
+    description: Microsoft Azure's status page, read from its region matrices and incident feed.
+    poll_interval_seconds: 900
+    active_interval_seconds: 300
+    visible: false
+
   # Google's three public status dashboards run the same software: a product
   # matrix on the page, and products.json and incidents.json beside it. One
   # adapter serves all three, and each profile is its own page, so all are

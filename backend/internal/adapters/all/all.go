@@ -5,6 +5,7 @@ package all
 
 import (
 	_ "downradar.info/backend/internal/adapters/auth0"
+	_ "downradar.info/backend/internal/adapters/azure"
 	_ "downradar.info/backend/internal/adapters/betterstack"
 	_ "downradar.info/backend/internal/adapters/biznetgio"
 	_ "downradar.info/backend/internal/adapters/cronjob"
