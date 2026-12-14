@@ -16,6 +16,7 @@ semantic versioning.
 - The 2GIS platform status page, read from the JSON its page calls.
 - Google Search, Google Workspace and Google Cloud status pages, read from their dashboards.
 - Biznet Gio's status page, read from the JSON API its page calls.
+- Meta business product status pages, read from the JSON their pages call.
 
 ## [0.8.0]
 

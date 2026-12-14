@@ -324,6 +324,17 @@ profiles:
     active_interval_seconds: 60
     visible: false
 
+  # Meta's business product pages share one JSON: orgs.json lists every product
+  # and its services, and each product has outages/<id>.json beside it. The
+  # product comes from the page url, so one hidden profile serves them all.
+  meta:
+    kind: meta
+    description: Meta business product status pages, read from the JSON their pages call.
+    endpoint: https://metastatus.com/data/
+    poll_interval_seconds: 300
+    active_interval_seconds: 60
+    visible: false
+
   # Google's three public status dashboards run the same software: a product
   # matrix on the page, and products.json and incidents.json beside it. One
   # adapter serves all three, and each profile is its own page, so all are

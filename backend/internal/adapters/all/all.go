@@ -15,6 +15,7 @@ import (
 	_ "downradar.info/backend/internal/adapters/indodax"
 	_ "downradar.info/backend/internal/adapters/instatus"
 	_ "downradar.info/backend/internal/adapters/lark"
+	_ "downradar.info/backend/internal/adapters/meta"
 	_ "downradar.info/backend/internal/adapters/microsoft"
 	_ "downradar.info/backend/internal/adapters/midtrans"
 	_ "downradar.info/backend/internal/adapters/opencode"

@@ -1,0 +1,32 @@
+[
+  {
+    "id": 1797228498236886,
+    "org_id": "marketing-api",
+    "posts": [
+      {
+        "id": 1,
+        "status": "High disruptions",
+        "time": "2026-12-14T03:50:58.000Z",
+        "description": "We are aware that some advertisers may be experiencing issues either accessing or viewing reporting for their ads on Marketing API. Our engineering teams are aware and are actively looking to resolve the issue as quickly as possible."
+      }
+    ],
+    "service_id": 2,
+    "status": "High disruptions",
+    "time": "2026-12-14T03:50:58.000Z"
+  },
+  {
+    "id": 1797228420494895,
+    "org_id": "marketing-api",
+    "posts": [
+      {
+        "id": 1,
+        "status": "High disruptions",
+        "time": "2026-12-14T03:50:12.000Z",
+        "description": "We are aware that some advertisers may be having trouble creating or editing their ads through Marketing API. Our engineering teams are aware and are actively looking to resolve the issue as quickly as possible."
+      }
+    ],
+    "service_id": 1,
+    "status": "High disruptions",
+    "time": "2026-12-14T03:50:12.000Z"
+  }
+]
