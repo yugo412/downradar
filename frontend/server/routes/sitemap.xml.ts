@@ -25,7 +25,7 @@ export default defineEventHandler(async (event) => {
   }
 
   const entries: string[] = [
-    `  <url><loc>${escapeXml(siteUrl)}/</loc><changefreq>hourly</changefreq><priority>1.0</priority></url>`,
+    `  <url><loc>${escapeXml(siteUrl)}/</loc><changefreq>daily</changefreq><priority>1.0</priority></url>`,
     `  <url><loc>${escapeXml(siteUrl)}/about</loc><changefreq>monthly</changefreq><priority>0.5</priority></url>`,
   ]
 
@@ -34,7 +34,7 @@ export default defineEventHandler(async (event) => {
       ? `<lastmod>${new Date(vendor.lastPolledAt).toISOString()}</lastmod>`
       : ''
     entries.push(
-      `  <url><loc>${escapeXml(`${siteUrl}/${vendor.slug}`)}</loc>${lastmod}<changefreq>hourly</changefreq><priority>0.8</priority></url>`,
+      `  <url><loc>${escapeXml(`${siteUrl}/${vendor.slug}`)}</loc>${lastmod}<changefreq>daily</changefreq><priority>0.8</priority></url>`,
     )
   }
 
