@@ -29,6 +29,7 @@ type Config struct {
 	InternalToken           string
 	RawPayloadDays          int
 	RawPayloadMinInterval   time.Duration
+	PollRunDays             int
 	SMTPAddr                string
 	SMTPUser                string
 	SMTPPassword            string
@@ -89,6 +90,7 @@ func Load() Config {
 		InternalToken:           env("INTERNAL_TOKEN", ""),
 		RawPayloadDays:          envInt("RAW_PAYLOAD_RETENTION_DAYS", 7),
 		RawPayloadMinInterval:   envDuration("RAW_PAYLOAD_MIN_INTERVAL", time.Hour),
+		PollRunDays:             envInt("POLL_RUN_RETENTION_DAYS", 30),
 		SMTPAddr:                env("SMTP_ADDR", ""),
 		SMTPUser:                env("SMTP_USER", ""),
 		SMTPPassword:            env("SMTP_PASSWORD", ""),

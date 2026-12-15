@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"errors"
-	"fmt"
 	"log/slog"
 	"net/http"
 	"os"
@@ -112,7 +111,7 @@ func run() error {
 		log.Warn("mail is off: SMTP_ADDR is not set, so no email is sent, alerts cannot be subscribed to, the contact form is refused, and no account can be made from the site")
 	}
 
-	go runAuthCleanup(ctx, st, log)
+	go runCron(ctx, st, cfg, log)
 
 	// Signing in with a provider is off until both halves of its credentials are
 	// set, the way mail is off without SMTP_ADDR: the screens do not offer the
@@ -127,10 +126,6 @@ func run() error {
 		providers["google"] = oauth.NewGoogle(cfg.GoogleClientID, cfg.GoogleClientSecret)
 	} else {
 		log.Warn("sign in with google is off: GOOGLE_CLIENT_ID or GOOGLE_CLIENT_SECRET is not set")
-	}
-
-	if cfg.RawPayloadDays > 0 {
-		go runRawPayloadCleanup(ctx, st, time.Duration(cfg.RawPayloadDays)*24*time.Hour, log)
 	}
 
 	// Adding a Slack channel in one click is the site's own Slack app. Without
@@ -235,61 +230,4 @@ func summaryConfigured(cfg config.Config) bool {
 		cfg.OpenAIModel != "" &&
 		cfg.OpenAIBaseURL != "" &&
 		cfg.OpenAITimeout > 0
-}
-
-func runAuthCleanup(ctx context.Context, st *store.Store, log *slog.Logger) {
-	ticker := time.NewTicker(6 * time.Hour)
-	defer ticker.Stop()
-
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case <-ticker.C:
-			removed, err := st.DeleteExpiredSessions(ctx)
-			if err != nil {
-				log.Error("session cleanup failed", "error", err)
-				continue
-			}
-			if removed > 0 {
-				log.Info("expired sessions removed", "removed", removed)
-			}
-
-			tokens, err := st.DeleteExpiredUserTokens(ctx)
-			if err != nil {
-				log.Error("account link cleanup failed", "error", err)
-				continue
-			}
-			if tokens > 0 {
-				log.Info("expired account links removed", "removed", tokens)
-			}
-		}
-	}
-}
-
-func runRawPayloadCleanup(ctx context.Context, st *store.Store, age time.Duration, log *slog.Logger) {
-	ticker := time.NewTicker(time.Hour)
-	defer ticker.Stop()
-
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case <-ticker.C:
-			removed, err := st.DeleteRawPayloadsOlderThan(ctx, age)
-			if err != nil {
-				log.Error("raw payload cleanup failed", "error", err)
-				continue
-			}
-			if removed > 0 {
-				rows, bytes, err := st.RawPayloadStats(ctx)
-				if err != nil {
-					log.Info("raw payload cleanup", "removed", removed)
-					continue
-				}
-				log.Info("raw payload cleanup",
-					"removed", removed, "kept", rows, "size", fmt.Sprintf("%.1f MB", float64(bytes)/(1<<20)))
-			}
-		}
-	}
 }
