@@ -57,8 +57,6 @@ jobs:
           context: frontend
           platforms: linux/amd64
           push: true
-          build-args: |
-            NUXT_PAGE_CACHE_SECONDS=60
           tags: ${{ env.REGISTRY }}/${{ github.repository_owner }}/downradar-web:${{ env.IMAGE_TAG }}
 
       # The same guard the native ship.sh used to make: Nuxt inlines whatever

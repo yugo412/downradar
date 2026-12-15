@@ -12,7 +12,6 @@
 # Environment:
 #   REGISTRY        image namespace, default ghcr.io/yugo412
 #   DEPLOY_APP      app name, default downradar
-#   NUXT_PAGE_CACHE_SECONDS  page cache baked into the bundle, default 60
 
 set -euo pipefail
 
@@ -37,7 +36,6 @@ docker build -t "$API_IMAGE" backend
 
 echo "==> building $WEB_IMAGE"
 docker build \
-  --build-arg "NUXT_PAGE_CACHE_SECONDS=${NUXT_PAGE_CACHE_SECONDS:-60}" \
   -t "$WEB_IMAGE" frontend
 
 # The old ship.sh refused to upload a release whose bundle contained the

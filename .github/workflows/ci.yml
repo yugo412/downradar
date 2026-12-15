@@ -70,6 +70,4 @@ jobs:
 
       - name: Build
         working-directory: frontend
-        env:
-          NUXT_PAGE_CACHE_SECONDS: "60"
         run: npx nuxt build
