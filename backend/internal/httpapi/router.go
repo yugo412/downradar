@@ -219,6 +219,7 @@ func NewRouter(st *store.Store, log *slog.Logger, opts Options) http.Handler {
 	mux.HandleFunc("OPTIONS /api/v1/vendors", h.publicRead(h.listVendors))
 	mux.HandleFunc("GET /api/v1/vendors/{slug}", h.publicRead(h.getVendor))
 	mux.HandleFunc("OPTIONS /api/v1/vendors/{slug}", h.publicRead(h.getVendor))
+	mux.HandleFunc("GET /api/v1/vendors/{slug}/component-history", h.publicRead(h.componentHistory))
 	mux.HandleFunc("GET /api/v1/changes", h.publicRead(h.recentChanges))
 	mux.HandleFunc("OPTIONS /api/v1/changes", h.publicRead(h.recentChanges))
 	mux.HandleFunc("POST /api/v1/suggest", h.publicWrite(h.suggest))

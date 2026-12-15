@@ -12,6 +12,8 @@ semantic versioning.
   filter the list to the hidden ones, and show them again.
 - An admin can pin a service that is drawing attention to the top of the board;
   the pin clears itself once the service is operational again.
+- A component row on a vendor page opens its last sixty days as one bar per day,
+  coloured by the worst state it was in that day.
 - The first account registered on a fresh install is made the admin, so the site
   can be set up without the shell.
 - VocalStack status pages, read from the JSON their page calls.
