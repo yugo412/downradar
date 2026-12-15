@@ -91,7 +91,7 @@ if (vendor.value) {
             <h1 class="text-3xl font-bold tracking-tight">
               Is {{ vendor.name }} down right now?
             </h1>
-            <p class="mt-1 text-sm opacity-70">
+            <p v-if="vendor.kind !== 'monitor' && vendor.url" class="mt-1 text-sm opacity-70">
               Source:
               <a :href="vendor.url" target="_blank" rel="noopener noreferrer" class="link">
                 {{ vendor.url }}

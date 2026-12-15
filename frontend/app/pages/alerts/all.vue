@@ -384,7 +384,7 @@ watch(
 
       <!-- A phone cannot hold five columns without scrolling sideways, so the
            table is for wide screens and the same rows are cards below. -->
-      <div class="hidden overflow-x-auto rounded-box border border-base-300 bg-base-100 shadow-sm md:block">
+      <div v-if="paged.length" class="hidden overflow-x-auto rounded-box border border-base-300 bg-base-100 shadow-sm md:block">
         <table class="table">
           <thead>
             <tr>
@@ -430,7 +430,7 @@ watch(
         </table>
       </div>
 
-      <ul class="flex flex-col gap-3 md:hidden">
+      <ul v-if="paged.length" class="flex flex-col gap-3 md:hidden">
         <li
           v-for="alert in paged"
           :data-alert-id="alert.id"

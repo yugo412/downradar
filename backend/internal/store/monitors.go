@@ -94,6 +94,9 @@ type MonitorPatch struct {
 	Visibility          *string
 	PollIntervalSeconds *int
 	Paused              *bool
+	// Active is staff moderation: restoring a removed monitor or taking it off
+	// the site. The owner-facing handler leaves it alone.
+	Active *bool
 }
 
 // MonitorCheck is one active component of a due monitor, with the check the
@@ -376,16 +379,21 @@ func (s *Store) UpdateMonitor(ctx context.Context, actor Viewer, slug string, pa
 			visibility              = coalesce($3::text, visibility),
 			poll_interval_seconds   = coalesce($4::int, poll_interval_seconds),
 			active_interval_seconds = case when $4::int is null then active_interval_seconds else $4::int end,
+			active                  = coalesce($7::boolean, active),
 			paused                  = coalesce($6::boolean, paused),
-			-- Resuming puts the monitor due at once instead of waiting out the
-			-- rest of an interval that passed while it was paused.
-			next_poll_at            = case when $6::boolean = false and paused then now() else next_poll_at end,
-			-- A paused service is off the board, like a pinned service that stops
-			-- being polled.
-			pinned_at               = case when $6::boolean is true then null else pinned_at end,
+			-- Resuming, or restoring a removed row, puts the monitor due at once
+			-- instead of waiting out an interval that passed while it was off.
+			next_poll_at            = case when ($7::boolean is true and not active)
+			                                    or ($6::boolean = false and paused)
+			                               then now() else next_poll_at end,
+			-- A paused or removed service is off the board, like a pinned service
+			-- that stops being polled.
+			pinned_at               = case when $6::boolean is true or $7::boolean is false
+			                               then null else pinned_at end,
 			updated_at              = now()
 		where id = $1 and kind = $5`,
 		serviceID, name, visibility, patch.PollIntervalSeconds, ServiceKindMonitor, patch.Paused,
+		patch.Active,
 	); err != nil {
 		return fmt.Errorf("monitors: update %s: %w", slug, err)
 	}

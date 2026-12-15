@@ -4,6 +4,7 @@ import type { AdminService, VendorDetail } from '~/types/api'
 definePageMeta({ middleware: 'authenticated', ssr: false })
 
 const { user, canManageServices } = useAuth()
+const now = useNow()
 
 const route = useRoute()
 const slug = computed(() => String(route.params.slug ?? ''))
@@ -20,11 +21,56 @@ const { data: detail, refresh: refreshDetail } = useFetch<VendorDetail>(
 )
 
 // Editing is the owner's and the staff's, and it is the same form either way.
-const canEdit = computed(
-  () =>
-    canManageServices.value ||
-    Boolean(meta.value?.service.ownerId && meta.value.service.ownerId === user.value?.id),
+const ownsService = computed(
+  () => Boolean(meta.value?.service.ownerId && meta.value.service.ownerId === user.value?.id),
 )
+const canEdit = computed(() => canManageServices.value || ownsService.value)
+const isMonitor = computed(() => meta.value?.service.kind === 'monitor')
+const pendingFirstCheck = computed(
+  () => route.query.created === 'monitor' && isMonitor.value,
+)
+const nextCheck = computed(() => {
+  const current = meta.value?.service
+  if (!current?.nextPollAt || current.paused || !current.active) return ''
+  if (new Date(current.nextPollAt).getTime() <= now.value) return 'due now'
+  return timeUntil(current.nextPollAt, now.value)
+})
+
+const canPause = computed(() => {
+  const current = meta.value?.service
+  if (!current || !current.active) return false
+  if (current.kind === 'monitor') return canEdit.value && current.status === 'published'
+  return (
+    canManageServices.value &&
+    (current.status === 'published' || current.status === 'no_match')
+  )
+})
+
+const pauseLabel = computed(() => {
+  const current = meta.value?.service
+  if (!current) return ''
+  const action = current.paused ? 'Resume' : 'Pause'
+  if (current.kind === 'monitor') return `${action} checks`
+  return `${action} ${current.status === 'no_match' ? 'detection' : 'polling'}`
+})
+
+const pauseTitle = computed(() => {
+  const current = meta.value?.service
+  if (!current) return ''
+  if (current.kind === 'monitor') {
+    return current.paused
+      ? 'Start scheduled checks again and run one now.'
+      : 'Stop scheduled checks and keep the last known state.'
+  }
+  if (current.paused) {
+    return current.status === 'no_match'
+      ? 'Let the hourly detection attempts continue.'
+      : 'Start scheduled polls again and refresh its page.'
+  }
+  return current.status === 'no_match'
+    ? 'Stop trying to match a profile for this page.'
+    : 'Stop scheduled polls and keep the last known state on its page.'
+})
 
 // The row carries the name, so the title can only be filled in once it has
 // arrived. Until then the page says what it is rather than leaving the tag empty.
@@ -70,12 +116,17 @@ async function onSaved(service: AdminService) {
 async function onChanged() {
   await Promise.all([refreshMeta(), refreshDetail()])
 }
+
+async function onRemoved() {
+  editing.value = false
+  await navigateTo(isMonitor.value ? '/monitors' : '/services')
+}
 </script>
 
 <template>
   <div class="mx-auto max-w-6xl px-4 py-8">
-    <NuxtLink to="/services" class="link link-hover text-sm opacity-70">
-      &larr; All services
+    <NuxtLink :to="isMonitor ? '/monitors' : '/services'" class="link link-hover text-sm opacity-70">
+      &larr; {{ isMonitor ? 'All monitors' : 'All services' }}
     </NuxtLink>
 
     <div v-if="metaError" role="alert" class="alert alert-error mt-6">
@@ -89,6 +140,7 @@ async function onChanged() {
           <div class="min-w-0">
             <h1 class="text-3xl font-bold tracking-tight">{{ meta.service.name }}</h1>
             <div class="mt-1 flex flex-wrap items-center gap-2 text-sm opacity-70">
+              <span v-if="isMonitor" class="badge badge-info badge-sm">Monitor</span>
               <span
                 v-if="meta.service.visibility === 'private'"
                 class="badge badge-ghost badge-sm"
@@ -108,8 +160,14 @@ async function onChanged() {
               <span v-if="meta.service.ownerId && canManageServices" class="badge badge-ghost badge-sm">
                 {{ meta.service.status === 'proposed' ? `suggested by ${meta.service.ownerName}` : `added by ${meta.service.ownerName}` }}
               </span>
+              <span v-if="isMonitor" class="text-xs">
+                {{ monitorIntervalLabel(meta.service.pollIntervalSeconds) }} &middot;
+                {{ monitorCheckCount(meta.service.components) }}
+                <template v-if="meta.service.paused"> &middot; checks paused</template>
+                <template v-else-if="nextCheck"> &middot; next check {{ nextCheck }}</template>
+              </span>
               <a
-                v-if="meta.service.url"
+                v-if="!isMonitor && meta.service.url"
                 :href="meta.service.url"
                 target="_blank"
                 rel="noopener noreferrer"
@@ -122,28 +180,15 @@ async function onChanged() {
         </div>
         <div class="flex flex-wrap items-center gap-2">
           <button
-            v-if="
-              canManageServices &&
-              meta.service.active &&
-              (meta.service.status === 'published' || meta.service.status === 'no_match')
-            "
+            v-if="canPause"
             type="button"
             class="btn btn-ghost btn-sm gap-2"
             :disabled="pauseBusy"
-            :title="
-              meta.service.paused
-                ? (meta.service.status === 'no_match'
-                  ? 'Let the hourly detection attempts continue.'
-                  : 'Start scheduled polls again and refresh its page.')
-                : (meta.service.status === 'no_match'
-                  ? 'Stop trying to match a profile for this page.'
-                  : 'Stop scheduled polls and keep the last known state on its page.')
-            "
+            :title="pauseTitle"
             @click="togglePolling"
           >
             <span v-if="pauseBusy" class="loading loading-spinner loading-xs" />
-            {{ meta.service.paused ? 'Resume' : 'Pause' }}
-            {{ meta.service.status === 'no_match' ? 'detection' : 'polling' }}
+            {{ pauseLabel }}
           </button>
           <button
             v-if="canEdit"
@@ -181,6 +226,10 @@ async function onChanged() {
         </div>
       </header>
 
+      <p v-if="pendingFirstCheck" role="status" class="alert alert-info mb-4">
+        First check is pending. Results will appear here after the next check.
+      </p>
+
       <p v-if="pauseError" role="alert" class="alert alert-error mb-4">{{ pauseError }}</p>
 
       <VendorStatus
@@ -205,6 +254,7 @@ async function onChanged() {
         @close="editing = false"
         @saved="onSaved"
         @changed="onChanged"
+        @removed="onRemoved"
       />
     </template>
 
