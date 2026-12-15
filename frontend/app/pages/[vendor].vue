@@ -17,6 +17,7 @@ if (error.value?.statusCode === 404) {
   throw createError({ statusCode: 404, statusMessage: 'Service not found', fatal: true })
 }
 
+const isMonitor = computed(() => vendor.value?.kind === 'monitor')
 const editing = ref(false)
 
 async function onSaved(service: AdminService) {
@@ -39,7 +40,7 @@ async function onChanged() {
 // the list where it can be restored from the Removed filter.
 async function onRemoved() {
   editing.value = false
-  await navigateTo('/services')
+  await navigateTo(isMonitor.value ? '/monitors' : '/services')
 }
 
 useHead({ titleTemplate: null })
@@ -47,30 +48,59 @@ useHead({ titleTemplate: null })
 if (vendor.value) {
   const name = vendor.value.name
   const paused = Boolean(vendor.value.paused)
-  useSeoMeta({
-    title: paused ? `${name} status: polling paused` : `Is ${name} down right now?`,
-    description: paused
-      ? `The last known ${name} status, taken from the official status page before polling was paused. It may be out of date.`
-      : `Live ${name} status and recent incidents, taken from the official status page. Check whether ${name} is down right now.`,
-    ogTitle: paused ? `${name} status: polling paused` : `Is ${name} down right now?`,
-    ogDescription: paused
-      ? `Last known status of ${name}, straight from the official status page before polling was paused.`
-      : `Live status of ${name}, straight from the official status page.`,
-    ogType: 'website',
-  })
-
-  defineOgImage(
-    'Card.takumi',
-    {
-      eyebrow: 'Service status',
-      name,
+  const monitor = vendor.value.kind === 'monitor'
+  const interval = vendor.value.pollIntervalSeconds
+    ? monitorIntervalOptionLabel(vendor.value.pollIntervalSeconds)
+    : ''
+  if (monitor) {
+    useSeoMeta({
+      title: paused ? `${name} status: checks paused` : `${name} status: user-monitored checks`,
       description: paused
-        ? 'Last known status, components and recent incidents. Polling is paused, so this may be out of date.'
-        : 'Live status, components and recent incidents, straight from the official status page.',
-      address: vendor.value.url || `downradar.info/${vendor.value.slug}`,
-    },
-    { alt: `${name} status on DownRadar` },
-  )
+        ? `The last known ${name} status from a user-run HTTP monitor before checks were paused. It may be out of date.`
+        : `Live status of ${name} from a user-run HTTP monitor${interval ? ` checked every ${interval}` : ''}. See component states and recent changes. Not an official status page.`,
+      ogTitle: paused ? `${name} status: checks paused` : `${name} status: user-monitored checks`,
+      ogDescription: paused
+        ? `Last known status from a user-run HTTP monitor before checks were paused.`
+        : `Live status from a user-run HTTP monitor${interval ? ` checked every ${interval}` : ''}. Not an official status page.`,
+      ogType: 'website',
+    })
+    defineOgImage(
+      'Card.takumi',
+      {
+        eyebrow: 'User monitor',
+        name,
+        description: paused
+          ? 'Last known status and components from a user-run HTTP monitor. Checks are paused, so this may be out of date.'
+          : `User-run HTTP checks${interval ? ` every ${interval}` : ''}. Status, components and recent changes.`,
+        address: `downradar.info/${vendor.value.slug}`,
+      },
+      { alt: `${name} monitor on DownRadar` },
+    )
+  } else {
+    useSeoMeta({
+      title: paused ? `${name} status: polling paused` : `Is ${name} down right now?`,
+      description: paused
+        ? `The last known ${name} status, taken from the official status page before polling was paused. It may be out of date.`
+        : `Live ${name} status and recent incidents, taken from the official status page. Check whether ${name} is down right now.`,
+      ogTitle: paused ? `${name} status: polling paused` : `Is ${name} down right now?`,
+      ogDescription: paused
+        ? `Last known status of ${name}, straight from the official status page before polling was paused.`
+        : `Live status of ${name}, straight from the official status page.`,
+      ogType: 'website',
+    })
+    defineOgImage(
+      'Card.takumi',
+      {
+        eyebrow: 'Service status',
+        name,
+        description: paused
+          ? 'Last known status, components and recent incidents. Polling is paused, so this may be out of date.'
+          : 'Live status, components and recent incidents, straight from the official status page.',
+        address: vendor.value.url || `downradar.info/${vendor.value.slug}`,
+      },
+      { alt: `${name} status on DownRadar` },
+    )
+  }
 }
 
 </script>
@@ -97,6 +127,17 @@ if (vendor.value) {
                 {{ vendor.url }}
               </a>
             </p>
+            <div
+              v-else-if="vendor.kind === 'monitor'"
+              class="mt-2 flex flex-wrap items-center gap-2 text-sm opacity-80"
+            >
+              <span class="badge badge-info badge-sm">User monitor</span>
+              <span>Monitored by {{ vendor.ownerName || 'a DownRadar user' }}</span>
+              <span v-if="vendor.pollIntervalSeconds">
+                &middot; HTTP ping every {{ monitorIntervalOptionLabel(vendor.pollIntervalSeconds) }}
+              </span>
+              <span class="text-xs opacity-70">Not an official status page.</span>
+            </div>
           </div>
         </div>
         <div class="flex items-center gap-2">
@@ -146,8 +187,14 @@ if (vendor.value) {
 
       <div v-if="vendor.paused" role="status" class="alert alert-warning mb-8">
         <span>
-          Polling is paused for this service. The status below is the last known state and may be
-          out of date.
+          <template v-if="vendor.kind === 'monitor'">
+            Checks are paused for this monitor. The status below is the last known state and may
+            be out of date.
+          </template>
+          <template v-else>
+            Polling is paused for this service. The status below is the last known state and may
+            be out of date.
+          </template>
         </span>
       </div>
 
