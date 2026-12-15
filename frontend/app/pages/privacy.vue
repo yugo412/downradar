@@ -1,5 +1,5 @@
 <script setup lang="ts">
-const updated = '30 October 2026, 13:44 UTC'
+const updated = '15 December 2026, 03:52 UTC'
 
 useSeoMeta({
   title: 'Privacy Policy',
@@ -43,6 +43,11 @@ useSeoMeta({
           browser information in server logs, used for rate limits, security and
           debugging.
         </li>
+        <li>
+          <strong>Usage data:</strong> the page you open, the page that referred
+          you, and basic browser and device information, counted by a cookieless
+          Umami instance at micin.web.id. It is not used for advertising.
+        </li>
       </ul>
     </section>
 
@@ -53,7 +58,7 @@ useSeoMeta({
         cookies while signing in with a provider, connecting one from your
         account, or connecting Slack or Discord, and a theme cookie that
         remembers your colour preference. There are no advertising or analytics
-        cookies.
+        cookies: page views are counted without one.
       </p>
     </section>
 
