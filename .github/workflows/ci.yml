@@ -68,6 +68,10 @@ jobs:
         working-directory: frontend
         run: npm ci --no-audit --no-fund
 
+      - name: Audit
+        working-directory: frontend
+        run: npm audit --audit-level=high
+
       - name: Build
         working-directory: frontend
         env:
