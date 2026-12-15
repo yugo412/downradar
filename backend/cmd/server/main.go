@@ -62,7 +62,9 @@ func run() error {
 		DefaultPollInterval:   cfg.PollInterval,
 		DefaultActiveInterval: cfg.ActiveInterval,
 		DefaultLimits: map[string]int{
-			store.LimitAlert: cfg.AlertLimitPerSubscriber,
+			store.LimitAlert:            cfg.AlertLimitPerSubscriber,
+			store.LimitMonitor:          cfg.MonitorLimitPerAccount,
+			store.LimitMonitorComponent: cfg.MonitorComponentLimit,
 		},
 		AppKey:           cfg.AppKey,
 		DisableSummaries: !cfg.SummaryEnabled,

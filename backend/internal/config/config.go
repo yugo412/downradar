@@ -52,6 +52,8 @@ type Config struct {
 	AlertTestPerHour        int
 	AlertTestBurst          int
 	AlertLimitPerSubscriber int
+	MonitorLimitPerAccount  int
+	MonitorComponentLimit   int
 	AppKey                  string
 	AccountPerHour          int
 	AccountBurst            int
@@ -113,6 +115,8 @@ func Load() Config {
 		AlertTestPerHour:        envInt("ALERT_TEST_RATE_LIMIT_PER_HOUR", 60),
 		AlertTestBurst:          envInt("ALERT_TEST_RATE_LIMIT_BURST", 10),
 		AlertLimitPerSubscriber: envInt("ALERT_LIMIT_PER_SUBSCRIBER", 10),
+		MonitorLimitPerAccount:  envInt("MONITOR_LIMIT_PER_ACCOUNT", 5),
+		MonitorComponentLimit:   envInt("MONITOR_COMPONENT_LIMIT", 10),
 		AppKey:                  env("APP_KEY", ""),
 		AccountPerHour:          envInt("ACCOUNT_RATE_LIMIT_PER_HOUR", 5),
 		AccountBurst:            envInt("ACCOUNT_RATE_LIMIT_BURST", 10),
