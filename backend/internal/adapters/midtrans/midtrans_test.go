@@ -68,6 +68,85 @@ func TestMidtransFetch(t *testing.T) {
 	}
 }
 
+// The page no longer carries an overall line above the rows, and the Scheduled
+// Maintenance heading further down belongs to its own section. The new
+// "Degraded Performance" state must read as degraded.
+func TestMidtransReadsNewerStatesWithoutOverallLine(t *testing.T) {
+	page := `<html><body>
+<div class="status-wrapper">
+  <div class="status-head clearfix">
+    <span class="s-h2-sub">Updated 10 hours ago</span>
+  </div>
+  <div class="status-main">
+    <div class="status-list">
+      <h3>SNAP</h3>
+      <span class="status-badge">Primary Data Center</span>
+      <div class="status-opt">
+        Operational
+      </div>
+    </div>
+    <div class="status-list">
+      <h3>Disbursement - BRI</h3>
+      <span class="status-badge">Disbursement (Payouts)</span>
+      <div class="status-opt">
+        Degraded Performance
+      </div>
+    </div>
+  </div>
+  <div class="status-head clearfix">
+    <h2>Scheduled Maintenance</h2>
+  </div>
+  <div class="status-sch"></div>
+</div>
+</body></html>`
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = fmt.Fprint(w, page)
+	}))
+	defer srv.Close()
+
+	rep, err := NewMidtrans(srv.Client()).Fetch(context.Background(), adapters.Target{URL: srv.URL})
+	if err != nil {
+		t.Fatalf("Fetch: %v", err)
+	}
+	if rep.Global != adapters.HealthDegraded {
+		t.Errorf("Global = %q, want degraded from the worst component", rep.Global)
+	}
+	if len(rep.Components) != 2 {
+		t.Fatalf("components = %d, want 2", len(rep.Components))
+	}
+	cases := map[string]adapters.Health{
+		"SNAP":               adapters.HealthOK,
+		"Disbursement - BRI": adapters.HealthDegraded,
+	}
+	for _, c := range rep.Components {
+		if want, ok := cases[c.Name]; ok && c.Status != want {
+			t.Errorf("%s: status = %q, want %q", c.Name, c.Status, want)
+		}
+	}
+}
+
+// With no overall line and every row operational, the worst row is ok.
+func TestMidtransWithoutOverallLineAndAllRowsOk(t *testing.T) {
+	page := `<html><body>
+<div class="status-head clearfix"><span class="s-h2-sub">Updated now</span></div>
+<div class="status-list"><h3>SNAP</h3><div class="status-opt">Operational</div></div>
+</body></html>`
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = fmt.Fprint(w, page)
+	}))
+	defer srv.Close()
+
+	rep, err := NewMidtrans(srv.Client()).Fetch(context.Background(), adapters.Target{URL: srv.URL})
+	if err != nil {
+		t.Fatalf("Fetch: %v", err)
+	}
+	if rep.Global != adapters.HealthOK {
+		t.Errorf("Global = %q, want ok", rep.Global)
+	}
+}
+
 func TestMidtransRefusesAnotherPage(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		_, _ = fmt.Fprint(w, `<html><body>not here</body></html>`)
