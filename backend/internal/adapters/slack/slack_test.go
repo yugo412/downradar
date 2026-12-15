@@ -54,6 +54,9 @@ func TestSlackFetchRealFixture(t *testing.T) {
 	if len(rep.Components) != 0 {
 		t.Errorf("components = %+v, want none: Slack's API no longer reports a per-component breakdown", rep.Components)
 	}
+	if !rep.ReplaceComponents {
+		t.Error("ReplaceComponents = false, want true so an old component row is cleared")
+	}
 	if rep.SourceUpdatedAt.IsZero() {
 		t.Error("SourceUpdatedAt is zero")
 	}

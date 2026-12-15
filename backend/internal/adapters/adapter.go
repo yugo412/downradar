@@ -65,15 +65,19 @@ type Incident struct {
 }
 
 type Report struct {
-	Global          Health
-	Components      []ComponentStatus
-	Incidents       []Incident
-	PageID          string
-	FetchedAt       time.Time
-	SourceUpdatedAt time.Time
-	HTTPStatus      int
-	RetryAfter      time.Duration
-	Raw             []byte
+	Global     Health
+	Components []ComponentStatus
+	// ReplaceComponents says the adapter always reports the whole component
+	// list, so an empty list means the service has none: any component still
+	// active from an earlier shape is deactivated.
+	ReplaceComponents bool
+	Incidents         []Incident
+	PageID            string
+	FetchedAt         time.Time
+	SourceUpdatedAt   time.Time
+	HTTPStatus        int
+	RetryAfter        time.Duration
+	Raw               []byte
 }
 
 type Target struct {

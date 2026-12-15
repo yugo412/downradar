@@ -77,10 +77,11 @@ func (s *Slack) Fetch(ctx context.Context, t adapters.Target) (adapters.Report, 
 	health := slackHealthOf(current)
 
 	rep := adapters.Report{
-		FetchedAt:  time.Now().UTC(),
-		HTTPStatus: status,
-		Raw:        currentBody,
-		Global:     health,
+		FetchedAt:         time.Now().UTC(),
+		HTTPStatus:        status,
+		Raw:               currentBody,
+		Global:            health,
+		ReplaceComponents: true,
 	}
 
 	historyBody, status, retryAfter, err := s.get(ctx, base+slackHistoryPath)
