@@ -161,3 +161,59 @@ func TestApplyReportClearsTheWait(t *testing.T) {
 		t.Errorf("next poll = %v, refusals = %d, want a clean schedule after a good poll", next, refusals)
 	}
 }
+
+// Poll runs older than the retention window are deleted in batches; status
+// history and newer fetch rows stay.
+func TestDeletePollRunsOlderThan(t *testing.T) {
+	st := integrationStore(t)
+	ctx := context.Background()
+	slug := uniqueName("poll-retention")
+	id := testService(t, st, slug)
+
+	age := 30 * 365 * 24 * time.Hour
+	now := time.Now().UTC()
+	cutoff := now.Add(-age)
+
+	insert := func(at time.Time) int64 {
+		t.Helper()
+		var runID int64
+		if err := st.pool.QueryRow(ctx, `
+			insert into poll_runs (service_id, ok, created_at)
+			values ($1, true, $2) returning id`, id, at).Scan(&runID); err != nil {
+			t.Fatalf("insert poll run: %v", err)
+		}
+		return runID
+	}
+	oldOne := insert(cutoff.Add(-48 * time.Hour))
+	oldTwo := insert(cutoff.Add(-72 * time.Hour))
+	keptOne := insert(cutoff.Add(24 * time.Hour))
+	keptTwo := insert(now.Add(-time.Hour))
+
+	if _, err := st.pool.Exec(ctx, `
+		insert into status_events (service_id, status, changed_at)
+		values ($1, 'ok', $2)`, id, cutoff.Add(-72*time.Hour)); err != nil {
+		t.Fatalf("insert status event: %v", err)
+	}
+
+	removed, err := st.DeletePollRunsOlderThan(ctx, age, 1)
+	if err != nil {
+		t.Fatalf("DeletePollRunsOlderThan: %v", err)
+	}
+	if removed != 2 {
+		t.Errorf("removed = %d, want 2 old runs", removed)
+	}
+
+	for _, runID := range []int64{oldOne, oldTwo} {
+		if got := countRows(t, st, `select count(*) from poll_runs where id = $1`, runID); got != 0 {
+			t.Errorf("old run %d still present", runID)
+		}
+	}
+	for _, runID := range []int64{keptOne, keptTwo} {
+		if got := countRows(t, st, `select count(*) from poll_runs where id = $1`, runID); got != 1 {
+			t.Errorf("kept run %d missing", runID)
+		}
+	}
+	if got := countRows(t, st, `select count(*) from status_events where service_id = $1`, id); got != 1 {
+		t.Errorf("status events = %d, want the history untouched", got)
+	}
+}

@@ -61,3 +61,41 @@ func (s *Store) RecentPollRuns(ctx context.Context, slug string, limit int) ([]P
 	}
 	return out, rows.Err()
 }
+
+// DeletePollRunsOlderThan removes fetch log rows created more than age ago in
+// small batches, so the first run against a backlog cannot hold one long
+// transaction or one huge WAL write. It returns how many rows went. The status
+// history in status_events is separate and is not touched.
+func (s *Store) DeletePollRunsOlderThan(ctx context.Context, age time.Duration, batchSize int) (int64, error) {
+	if age <= 0 {
+		return 0, fmt.Errorf("poll runs: retention age must be positive")
+	}
+	if batchSize <= 0 {
+		batchSize = 5000
+	}
+	cutoff := time.Now().UTC().Add(-age)
+
+	var total int64
+	for {
+		if err := ctx.Err(); err != nil {
+			return total, err
+		}
+		tag, err := s.pool.Exec(ctx, `
+			delete from poll_runs
+			where id in (
+				select id from poll_runs
+				where created_at < $1
+				order by created_at, id
+				limit $2
+			)`, cutoff, batchSize)
+		if err != nil {
+			return total, fmt.Errorf("poll runs: delete older than %s: %w", age, err)
+		}
+		removed := tag.RowsAffected()
+		total += removed
+		if removed < int64(batchSize) {
+			break
+		}
+	}
+	return total, nil
+}
