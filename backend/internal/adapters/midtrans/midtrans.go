@@ -29,7 +29,9 @@ var midtransState = map[string]adapters.Health{
 	"normal":                  adapters.HealthOK,
 	"maintenance":             adapters.HealthMaintenance,
 	"under maintenance":       adapters.HealthMaintenance,
+	"scheduled maintenance":   adapters.HealthMaintenance,
 	"degraded":                adapters.HealthDegraded,
+	"degraded performance":    adapters.HealthDegraded,
 	"service disruption":      adapters.HealthDegraded,
 	"partial outage":          adapters.HealthPartial,
 	"service outage":          adapters.HealthMajor,
@@ -71,14 +73,17 @@ func (m *Midtrans) Fetch(ctx context.Context, t adapters.Target) (adapters.Repor
 			fmt.Errorf("midtrans: %s returned HTTP %d", t.URL, resp.StatusCode)
 	}
 
-	head := headPattern.FindSubmatch(body)
 	// Each service is a block that starts with its own row, so splitting on the
-	// row tag keeps the small patterns below from running across services.
+	// row tag keeps the small patterns below from running across services. The
+	// overall heading, when the page has one, sits above the first row; the
+	// Scheduled Maintenance section below the list has its own heading and must
+	// not be read as the overall state.
 	blocks := strings.Split(string(body), `<div class="status-list">`)
-	if head == nil || len(blocks) < 2 {
+	if len(blocks) < 2 {
 		return adapters.Report{HTTPStatus: resp.StatusCode, Raw: body},
 			fmt.Errorf("midtrans: %s is not the status page", t.URL)
 	}
+	head := headPattern.FindSubmatch([]byte(blocks[0]))
 
 	rep := adapters.Report{
 		FetchedAt:  time.Now().UTC(),
@@ -121,12 +126,15 @@ func (m *Midtrans) Fetch(ctx context.Context, t adapters.Target) (adapters.Repor
 			fmt.Errorf("midtrans: %s lists no services", t.URL)
 	}
 
-	global, ok := midtransState[strings.ToLower(strings.TrimSpace(string(head[1])))]
-	if !ok {
-		global = adapters.HealthUnknown
-	}
-	if worst := adapters.Worst(statuses...); worst.Severity() > global.Severity() {
-		global = worst
+	global := adapters.Worst(statuses...)
+	if head != nil {
+		stated, ok := midtransState[strings.ToLower(strings.TrimSpace(string(head[1])))]
+		if !ok {
+			stated = adapters.HealthUnknown
+		}
+		if stated.Severity() > global.Severity() {
+			global = stated
+		}
 	}
 	rep.Global = global
 	return rep, nil
