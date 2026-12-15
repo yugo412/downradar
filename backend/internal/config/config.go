@@ -12,6 +12,8 @@ type Config struct {
 	ServicesFile            string
 	PollConcurrency         int
 	PollTick                time.Duration
+	MonitorConcurrency      int
+	MonitorTick             time.Duration
 	RequestTimeout          time.Duration
 	RateLimitPerMinute      int
 	RateLimitBurst          int
@@ -73,6 +75,8 @@ func Load() Config {
 		ServicesFile:            env("SERVICES_FILE", "services.yaml"),
 		PollConcurrency:         envInt("POLL_CONCURRENCY", 8),
 		PollTick:                envDuration("POLL_TICK", 5*time.Second),
+		MonitorConcurrency:      envInt("MONITOR_CONCURRENCY", 4),
+		MonitorTick:             envDuration("MONITOR_TICK", 5*time.Second),
 		RequestTimeout:          envDuration("REQUEST_TIMEOUT", 20*time.Second),
 		RateLimitPerMinute:      envInt("RATE_LIMIT_PER_MINUTE", 120),
 		RateLimitBurst:          envInt("RATE_LIMIT_BURST", 30),

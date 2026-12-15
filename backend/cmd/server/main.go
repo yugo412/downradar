@@ -13,13 +13,16 @@ import (
 	"downradar.info/backend/internal/account"
 	_ "downradar.info/backend/internal/adapters/all"
 	"downradar.info/backend/internal/catalog"
+	"downradar.info/backend/internal/checks"
 	"downradar.info/backend/internal/config"
 	"downradar.info/backend/internal/contact"
 	"downradar.info/backend/internal/discord"
 	"downradar.info/backend/internal/httpapi"
 	"downradar.info/backend/internal/mail"
+	"downradar.info/backend/internal/monitors"
 	"downradar.info/backend/internal/notify"
 	"downradar.info/backend/internal/oauth"
+	"downradar.info/backend/internal/outbound"
 	"downradar.info/backend/internal/poller"
 	"downradar.info/backend/internal/slack"
 	"downradar.info/backend/internal/store"
@@ -95,6 +98,10 @@ func run() error {
 		log.Warn("generated summaries are off: OPENAI_API_KEY, OPENAI_MODEL, OPENAI_BASE_URL and OPENAI_TIMEOUT must all be set")
 	}
 	go p.Run(ctx)
+
+	monitorChecks := checks.DefaultRegistry(outbound.NewClient(outbound.Options{}))
+	monitorRunner := monitors.New(st, monitorChecks, cfg.MonitorConcurrency, cfg.MonitorTick, log)
+	go monitorRunner.Run(ctx)
 
 	var accountMailer *account.Mailer
 	var contactMailer *contact.Mailer

@@ -96,7 +96,6 @@ func NewClient(opts Options) *Client {
 	// refused rather than allowed to wander.
 	c.http = &http.Client{
 		Transport: transport,
-		Timeout:   timeout,
 		CheckRedirect: func(req *http.Request, via []*http.Request) error {
 			if len(via) > c.maxRedirects {
 				return ErrTooManyRedirects
@@ -112,6 +111,13 @@ func NewClient(opts Options) *Client {
 func (c *Client) Get(ctx context.Context, rawURL string) (Response, error) {
 	if err := ValidateURL(rawURL); err != nil {
 		return Response{}, err
+	}
+	// An explicit deadline (a per-component timeout) wins; otherwise the
+	// client's own default caps the request.
+	if _, hasDeadline := ctx.Deadline(); !hasDeadline {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, c.timeout)
+		defer cancel()
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, rawURL, nil)
 	if err != nil {

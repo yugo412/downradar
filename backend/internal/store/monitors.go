@@ -93,6 +93,7 @@ type MonitorPatch struct {
 	Name                *string
 	Visibility          *string
 	PollIntervalSeconds *int
+	Paused              *bool
 }
 
 // MonitorCheck is one active component of a due monitor, with the check the
@@ -375,9 +376,16 @@ func (s *Store) UpdateMonitor(ctx context.Context, actor Viewer, slug string, pa
 			visibility              = coalesce($3::text, visibility),
 			poll_interval_seconds   = coalesce($4::int, poll_interval_seconds),
 			active_interval_seconds = case when $4::int is null then active_interval_seconds else $4::int end,
+			paused                  = coalesce($6::boolean, paused),
+			-- Resuming puts the monitor due at once instead of waiting out the
+			-- rest of an interval that passed while it was paused.
+			next_poll_at            = case when $6::boolean = false and paused then now() else next_poll_at end,
+			-- A paused service is off the board, like a pinned service that stops
+			-- being polled.
+			pinned_at               = case when $6::boolean is true then null else pinned_at end,
 			updated_at              = now()
 		where id = $1 and kind = $5`,
-		serviceID, name, visibility, patch.PollIntervalSeconds, ServiceKindMonitor,
+		serviceID, name, visibility, patch.PollIntervalSeconds, ServiceKindMonitor, patch.Paused,
 	); err != nil {
 		return fmt.Errorf("monitors: update %s: %w", slug, err)
 	}
@@ -629,9 +637,12 @@ func (s *Store) DueMonitors(ctx context.Context, now time.Time) ([]DueMonitor, e
 		join components c on c.service_id = s.id and c.active
 		join component_checks cc on cc.component_id = c.id
 		where s.kind = $2 and s.active and s.status = $3 and not s.paused
-		  and (s.next_poll_at is null or s.next_poll_at <= $1)
-		  and (s.last_polled_at is null
-		       or s.last_polled_at + s.poll_interval_seconds * interval '1 second' <= $1)
+		  and (
+			(s.next_poll_at is not null and s.next_poll_at <= $1)
+			or (s.next_poll_at is null
+			    and (s.last_polled_at is null
+			         or s.last_polled_at + s.poll_interval_seconds * interval '1 second' <= $1))
+		  )
 		order by s.slug, c.position, c.id`,
 		now.UTC(), ServiceKindMonitor, string(StatusPublished))
 	if err != nil {
@@ -657,6 +668,94 @@ func (s *Store) DueMonitors(ctx context.Context, now time.Time) ([]DueMonitor, e
 		last.Components = append(last.Components, check)
 	}
 	return out, rows.Err()
+}
+
+// ClaimDueMonitors selects the monitors due at now and pushes each one's
+// next_poll_at one interval ahead in the same transaction, so a second runner
+// cannot claim the same row before the first has written its results. The claim
+// expires on its own: a runner that dies leaves the row due again after the
+// interval.
+func (s *Store) ClaimDueMonitors(ctx context.Context, now time.Time) ([]DueMonitor, error) {
+	if now.IsZero() {
+		now = time.Now().UTC()
+	}
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("monitors: claim begin: %w", err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+
+	rows, err := tx.Query(ctx, `
+		with due as (
+			select id, poll_interval_seconds
+			from services
+			where kind = $2 and active and status = $3 and not paused
+			  and (
+				(next_poll_at is not null and next_poll_at <= $1)
+				or (next_poll_at is null
+				    and (last_polled_at is null
+				         or last_polled_at + poll_interval_seconds * interval '1 second' <= $1))
+			  )
+			order by slug
+			for update skip locked
+		)
+		update services s
+		set next_poll_at = $1 + (due.poll_interval_seconds * interval '1 second'),
+		    updated_at = now()
+		from due
+		where s.id = due.id
+		returning s.id, s.slug, s.name, s.poll_interval_seconds, s.last_polled_at, s.next_poll_at`,
+		now.UTC(), ServiceKindMonitor, string(StatusPublished))
+	if err != nil {
+		return nil, fmt.Errorf("monitors: claim query: %w", err)
+	}
+	var out []DueMonitor
+	for rows.Next() {
+		var m DueMonitor
+		if err := rows.Scan(
+			&m.ID, &m.Slug, &m.Name, &m.PollIntervalSeconds, &m.LastPolledAt, &m.NextPollAt,
+		); err != nil {
+			rows.Close()
+			return nil, fmt.Errorf("monitors: claim scan: %w", err)
+		}
+		out = append(out, m)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+
+	for i := range out {
+		componentRows, err := tx.Query(ctx, `
+			select c.id, c.source_id, c.name, cc.kind, cc.url, cc.timeout_ms
+			from components c
+			join component_checks cc on cc.component_id = c.id
+			where c.service_id = $1 and c.active
+			order by c.position, c.id`, out[i].ID)
+		if err != nil {
+			return nil, fmt.Errorf("monitors: claim components %s: %w", out[i].Slug, err)
+		}
+		out[i].Components = []MonitorCheck{}
+		for componentRows.Next() {
+			var check MonitorCheck
+			if err := componentRows.Scan(
+				&check.ComponentID, &check.SourceID, &check.Name, &check.Kind, &check.URL, &check.TimeoutMS,
+			); err != nil {
+				componentRows.Close()
+				return nil, fmt.Errorf("monitors: claim component scan: %w", err)
+			}
+			out[i].Components = append(out[i].Components, check)
+		}
+		componentRows.Close()
+		if err := componentRows.Err(); err != nil {
+			return nil, err
+		}
+	}
+
+	if err := tx.Commit(ctx); err != nil {
+		return nil, fmt.Errorf("monitors: claim commit: %w", err)
+	}
+	return out, nil
 }
 
 // ApplyMonitorResults records one round of checks for a monitor in one
