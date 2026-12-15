@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -296,6 +297,12 @@ func TestMonitorValidationRefusesBadInput(t *testing.T) {
 		{"empty component name", NewMonitor{Name: "x", Components: []MonitorComponentInput{{URL: "https://example.com/"}}}, ErrMonitorComponent},
 		{"empty component url", NewMonitor{Name: "x", Components: []MonitorComponentInput{{Name: "Home"}}}, ErrMonitorComponent},
 		{"unknown check kind", NewMonitor{Name: "x", Components: []MonitorComponentInput{{Name: "Home", URL: "https://example.com/", Kind: "ssl"}}}, ErrMonitorComponent},
+		{"unsupported scheme", NewMonitor{Name: "x", Components: []MonitorComponentInput{{Name: "Home", URL: "ftp://example.com/"}}}, ErrMonitorURL},
+		{"loopback target", NewMonitor{Name: "x", Components: []MonitorComponentInput{{Name: "Home", URL: "http://127.0.0.1/"}}}, ErrMonitorURL},
+		{"metadata target", NewMonitor{Name: "x", Components: []MonitorComponentInput{{Name: "Home", URL: "http://169.254.169.254/"}}}, ErrMonitorURL},
+		{"credentials in url", NewMonitor{Name: "x", Components: []MonitorComponentInput{{Name: "Home", URL: "https://user:pass@example.com/"}}}, ErrMonitorURL},
+		{"internal host", NewMonitor{Name: "x", Components: []MonitorComponentInput{{Name: "Home", URL: "http://plant.internal/"}}}, ErrMonitorURL},
+		{"overlong url", NewMonitor{Name: "x", Components: []MonitorComponentInput{{Name: "Home", URL: "https://example.com/" + strings.Repeat("a", 3000)}}}, ErrMonitorURL},
 		{"timeout too large", NewMonitor{Name: "x", Components: []MonitorComponentInput{{Name: "Home", URL: "https://example.com/", TimeoutMS: MaxMonitorCheckTimeoutMS + 1}}}, ErrMonitorCheckTimeout},
 		{"negative timeout", NewMonitor{Name: "x", Components: []MonitorComponentInput{{Name: "Home", URL: "https://example.com/", TimeoutMS: -1}}}, ErrMonitorCheckTimeout},
 		{"duplicate target", NewMonitor{Name: "x", Components: []MonitorComponentInput{goodComponent, {Name: "Again", URL: "https://example.com/"}}}, ErrMonitorTargetTaken},
@@ -889,5 +896,37 @@ func TestCreateUserWritesMonitorLimits(t *testing.T) {
 	}
 	if got, ok, err := st.UserLimit(ctx, user.ID, LimitMonitorComponent); err != nil || !ok || got != 3 {
 		t.Errorf("monitor component limit = %d (found %v, err %v), want 3", got, ok, err)
+	}
+}
+
+// Two components may share a host as long as their URLs differ; an unsafe URL
+// is refused when a component is added or edited as well as on creation.
+func TestMonitorTargetValidation(t *testing.T) {
+	st := integrationStore(t)
+	ctx := context.Background()
+	owner := monitorTestUser(t, st, "subscriber")
+	viewer := Viewer{UserID: owner.ID}
+
+	slug, err := st.CreateMonitor(ctx, viewer, NewMonitor{
+		Name: uniqueName("paths monitor"),
+		Components: []MonitorComponentInput{
+			{Name: "App", URL: "https://example.com/app"},
+			{Name: "Docs", URL: "https://example.com/docs"},
+		},
+	})
+	if err != nil {
+		t.Fatalf("CreateMonitor with two paths on one host: %v", err)
+	}
+	cleanupMonitorSlug(t, st, slug)
+
+	if _, err := st.AddMonitorComponent(ctx, viewer, slug, MonitorComponentInput{
+		Name: "Local", URL: "http://127.0.0.1:8080/",
+	}); !errors.Is(err, ErrMonitorURL) {
+		t.Errorf("AddMonitorComponent with a loopback URL = %v, want ErrMonitorURL", err)
+	}
+	if err := st.UpdateMonitorComponent(ctx, viewer, slug, "c1", MonitorComponentInput{
+		Name: "App", URL: "http://localhost/",
+	}); !errors.Is(err, ErrMonitorURL) {
+		t.Errorf("UpdateMonitorComponent with an internal URL = %v, want ErrMonitorURL", err)
 	}
 }

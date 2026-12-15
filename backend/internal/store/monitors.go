@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"downradar.info/backend/internal/adapters"
+	"downradar.info/backend/internal/outbound"
 )
 
 // Kind says how a service's state is produced. A status_page is read from the
@@ -61,6 +62,7 @@ var (
 	ErrMonitorVisibility     = errors.New("store: visibility must be public or private")
 	ErrMonitorInterval       = errors.New("store: that check interval is not offered")
 	ErrMonitorComponent      = errors.New("store: a component needs a name and an http address")
+	ErrMonitorURL            = errors.New("store: that component address is not valid")
 	ErrMonitorCheckTimeout   = errors.New("store: the check timeout is out of range")
 	ErrMonitorTargetTaken    = errors.New("store: that address is already checked by this monitor")
 	ErrMonitorNeedsComponent = errors.New("store: a monitor needs at least one component")
@@ -139,6 +141,9 @@ func normalizeMonitorComponent(in MonitorComponentInput) (MonitorComponentInput,
 	}
 	if out.Name == "" || out.URL == "" || out.Kind != CheckKindHTTP {
 		return MonitorComponentInput{}, ErrMonitorComponent
+	}
+	if err := outbound.ValidateURL(out.URL); err != nil {
+		return MonitorComponentInput{}, fmt.Errorf("%w: %v", ErrMonitorURL, err)
 	}
 	if out.TimeoutMS == 0 {
 		out.TimeoutMS = DefaultMonitorCheckTimeoutMS
