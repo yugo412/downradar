@@ -17,9 +17,6 @@ RUN npm ci --no-audit --no-fund
 
 COPY . .
 
-ARG NUXT_PAGE_CACHE_SECONDS=60
-ENV NUXT_PAGE_CACHE_SECONDS=${NUXT_PAGE_CACHE_SECONDS}
-
 RUN npx nuxt build
 
 FROM node:24-alpine

@@ -154,9 +154,8 @@ Things that are easy to get wrong:
 
 - **Never read secrets in `nuxt.config.ts`.** Nuxt inlines them into the bundle at
   build time, so the web image is built without secrets and everything comes from
-  `NUXT_*` variables at runtime. `NUXT_PAGE_CACHE_SECONDS` is the one build-time
-  value, because it sets the route rules. Both `make deploy` and CI refuse an
-  image whose bundle contains the internal token.
+  `NUXT_*` variables at runtime. Both `make deploy` and CI refuse an image whose
+  bundle contains the internal token.
 - **The api's `INTERNAL_TOKEN` and the web's `NUXT_INTERNAL_TOKEN` must match.**
   `compose.prod.yml` gives both containers the same value from `.env`. Setting
   only one makes every proxied request look like a stranger and the site quietly
