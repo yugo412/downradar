@@ -25,6 +25,7 @@ type AdminService struct {
 	PollIntervalSeconds   int        `json:"pollIntervalSeconds"`
 	ActiveIntervalSeconds int        `json:"activeIntervalSeconds"`
 	Status                string     `json:"status"`
+	Kind                  string     `json:"kind"`
 	State                 string     `json:"state"`
 	Active                bool       `json:"active"`
 	Paused                bool       `json:"paused"`
@@ -49,7 +50,8 @@ const adminServiceColumns = `
 	s.last_polled_at, s.created_at, s.updated_at,
 	s.owner_id, coalesce(u.name, ''), coalesce(u.email, ''),
 	(select count(*) from components c where c.service_id = s.id),
-	exists (select 1 from status_events e where e.service_id = s.id)`
+	exists (select 1 from status_events e where e.service_id = s.id),
+	s.kind`
 
 const adminServiceFrom = `
 	from services s
@@ -65,7 +67,7 @@ func scanAdminService(row rowScanner) (*AdminService, error) {
 		&a.Pinned, &a.State,
 		&a.LastPolledAt, &a.CreatedAt, &a.UpdatedAt,
 		&a.OwnerID, &a.OwnerName, &a.OwnerEmail,
-		&a.Components, &a.HasHistory,
+		&a.Components, &a.HasHistory, &a.Kind,
 	); err != nil {
 		return nil, err
 	}
@@ -294,10 +296,11 @@ func (s *Store) UpdateService(ctx context.Context, slug string, p ServicePatch) 
 			-- try, so the attempts before it no longer count against the limit.
 			detection_attempts = case when $17::boolean is false then 0 else detection_attempts end,
 			updated_at = now()
-		where slug = $1`,
+		where slug = $1 and kind = $18`,
 		slug, p.Name, p.URL, p.Profile, p.Category, p.LogoURL, p.Endpoint,
 		p.Aliases, p.Status, p.Active, p.SetOwner, p.OwnerID,
-		p.PollIntervalSeconds, p.ActiveIntervalSeconds, p.Visibility, p.Slug, p.Paused)
+		p.PollIntervalSeconds, p.ActiveIntervalSeconds, p.Visibility, p.Slug, p.Paused,
+		ServiceKindStatusPage)
 	if err != nil {
 		// The unique index on the address is the only one this statement can
 		// trip, and a taken address is a person's answer to correct, not a fault.

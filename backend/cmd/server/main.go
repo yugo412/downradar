@@ -61,7 +61,9 @@ func run() error {
 	st, err := store.New(ctx, cfg.DatabaseURL, store.Options{
 		RawPayloadMinInterval: cfg.RawPayloadMinInterval,
 		DefaultLimits: map[string]int{
-			store.LimitAlert: cfg.AlertLimitPerSubscriber,
+			store.LimitAlert:            cfg.AlertLimitPerSubscriber,
+			store.LimitMonitor:          cfg.MonitorLimitPerAccount,
+			store.LimitMonitorComponent: cfg.MonitorComponentLimit,
 		},
 		AppKey:           cfg.AppKey,
 		DisableSummaries: !cfg.SummaryEnabled,

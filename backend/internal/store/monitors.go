@@ -1,0 +1,756 @@
+package store
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"strings"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+
+	"downradar.info/backend/internal/adapters"
+)
+
+// Kind says how a service's state is produced. A status_page is read from the
+// vendor's own page by an adapter; a monitor is checked by the site itself for
+// the account that owns it. The two share the services table and the read side,
+// but have separate runners.
+const (
+	ServiceKindStatusPage = "status_page"
+	ServiceKindMonitor    = "monitor"
+
+	// CheckKindHTTP asks a URL for itself and reads only the answer.
+	CheckKindHTTP = "http"
+
+	DefaultMonitorCheckTimeoutMS  = 10000
+	MaxMonitorCheckTimeoutMS      = 30000
+	DefaultMonitorIntervalSeconds = 300
+
+	// LimitMonitor and LimitMonitorComponent are user_limits kinds: how many
+	// active monitors one account may have, and how many active components one
+	// monitor may hold.
+	LimitMonitor          = "monitor"
+	LimitMonitorComponent = "monitor_component"
+
+	// DefaultMonitorLimit and DefaultMonitorComponentLimit are the fallbacks for
+	// accounts that have no user_limits row for those kinds yet.
+	DefaultMonitorLimit          = 5
+	DefaultMonitorComponentLimit = 10
+)
+
+var monitorIntervals = map[int]bool{
+	300: true, 600: true, 900: true, 1800: true, 3600: true, 7200: true,
+}
+
+// ValidMonitorInterval reports whether seconds is a cadence a monitor may run at.
+func ValidMonitorInterval(seconds int) bool {
+	return monitorIntervals[seconds]
+}
+
+// MonitorIntervals lists the offered cadences in seconds, oldest first, for the
+// callers that build the picker.
+func MonitorIntervals() []int {
+	return []int{300, 600, 900, 1800, 3600, 7200}
+}
+
+var (
+	ErrNotMonitor            = errors.New("store: not a monitor")
+	ErrMonitorOwner          = errors.New("store: a monitor needs a signed in owner")
+	ErrMonitorName           = errors.New("store: a monitor needs a name")
+	ErrMonitorVisibility     = errors.New("store: visibility must be public or private")
+	ErrMonitorInterval       = errors.New("store: that check interval is not offered")
+	ErrMonitorComponent      = errors.New("store: a component needs a name and an http address")
+	ErrMonitorCheckTimeout   = errors.New("store: the check timeout is out of range")
+	ErrMonitorTargetTaken    = errors.New("store: that address is already checked by this monitor")
+	ErrMonitorNeedsComponent = errors.New("store: a monitor needs at least one component")
+	ErrMonitorLimit          = errors.New("store: the monitor limit for this account is reached")
+	ErrMonitorComponentLimit = errors.New("store: the component limit for this monitor is reached")
+)
+
+// MonitorComponentInput is one URL a monitor checks. An empty Kind takes http
+// and a zero TimeoutMS takes the default.
+type MonitorComponentInput struct {
+	Name      string
+	URL       string
+	Kind      string
+	TimeoutMS int
+}
+
+// NewMonitor is what a signed-in user provides to start monitoring a site.
+type NewMonitor struct {
+	Name                string
+	Visibility          string
+	PollIntervalSeconds int
+	Components          []MonitorComponentInput
+}
+
+// MonitorPatch carries the fields UpdateMonitor may change. A nil field is left
+// alone.
+type MonitorPatch struct {
+	Name                *string
+	Visibility          *string
+	PollIntervalSeconds *int
+}
+
+// MonitorCheck is one active component of a due monitor, with the check the
+// runner has to perform.
+type MonitorCheck struct {
+	ComponentID int64
+	SourceID    string
+	Name        string
+	Kind        string
+	URL         string
+	TimeoutMS   int
+}
+
+// DueMonitor is a monitor whose interval has come round, with its active checks.
+type DueMonitor struct {
+	ID                  int64
+	Slug                string
+	Name                string
+	PollIntervalSeconds int
+	LastPolledAt        *time.Time
+	NextPollAt          *time.Time
+	Components          []MonitorCheck
+}
+
+// MonitorCheckResult is what one component check returned.
+type MonitorCheckResult struct {
+	ComponentID int64
+	Status      adapters.Health
+	// OK says the check ran to an answer; HTTPStatus and Error carry what came
+	// back so the fetch log can show it.
+	OK         bool
+	HTTPStatus int
+	DurationMS int
+	Error      string
+}
+
+func normalizeMonitorComponent(in MonitorComponentInput) (MonitorComponentInput, error) {
+	out := MonitorComponentInput{
+		Name:      strings.TrimSpace(in.Name),
+		URL:       strings.TrimSpace(in.URL),
+		Kind:      strings.ToLower(strings.TrimSpace(in.Kind)),
+		TimeoutMS: in.TimeoutMS,
+	}
+	if out.Kind == "" {
+		out.Kind = CheckKindHTTP
+	}
+	if out.Name == "" || out.URL == "" || out.Kind != CheckKindHTTP {
+		return MonitorComponentInput{}, ErrMonitorComponent
+	}
+	if out.TimeoutMS == 0 {
+		out.TimeoutMS = DefaultMonitorCheckTimeoutMS
+	}
+	if out.TimeoutMS < 1 || out.TimeoutMS > MaxMonitorCheckTimeoutMS {
+		return MonitorComponentInput{}, ErrMonitorCheckTimeout
+	}
+	return out, nil
+}
+
+func limitInTx(ctx context.Context, tx pgx.Tx, userID int64, kind string, fallback int) (int, error) {
+	var value int
+	err := tx.QueryRow(ctx, `
+		select max_value from user_limits where user_id = $1 and kind = $2`,
+		userID, kind).Scan(&value)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return fallback, nil
+	}
+	if err != nil {
+		return 0, fmt.Errorf("limits: read %s for user %d: %w", kind, userID, err)
+	}
+	return value, nil
+}
+
+// nextMonitorSourceID picks the next cN identifier for a monitor component.
+// Removed components keep their row and their identifier, so a later component
+// never takes over an old one's history.
+func nextMonitorSourceID(ctx context.Context, tx pgx.Tx, serviceID int64) (string, error) {
+	var next int
+	err := tx.QueryRow(ctx, `
+		select coalesce(max(case when source_id ~ '^c[0-9]+$'
+		                         then substring(source_id from 2)::int end), 0) + 1
+		from components
+		where service_id = $1`, serviceID).Scan(&next)
+	if err != nil {
+		return "", fmt.Errorf("monitors: next component id: %w", err)
+	}
+	return fmt.Sprintf("c%d", next), nil
+}
+
+// monitorForEdit locks the service row and checks that it is a monitor the
+// actor may change. A status page is refused as ErrNotMonitor; a monitor owned
+// by somebody else is hidden as ErrNotFound, like every other owner-scoped read.
+func monitorForEdit(ctx context.Context, tx pgx.Tx, slug string, actor Viewer) (int64, *int64, error) {
+	var serviceID int64
+	var kind string
+	var ownerID *int64
+	err := tx.QueryRow(ctx, `
+		select id, kind, owner_id from services where slug = $1 for update`, slug,
+	).Scan(&serviceID, &kind, &ownerID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return 0, nil, ErrNotFound
+	}
+	if err != nil {
+		return 0, nil, fmt.Errorf("monitors: lookup %s: %w", slug, err)
+	}
+	if kind != ServiceKindMonitor {
+		return 0, nil, ErrNotMonitor
+	}
+	if !actor.IsStaff && !actor.Owns(ownerID) {
+		return 0, nil, ErrNotFound
+	}
+	return serviceID, ownerID, nil
+}
+
+// CreateMonitor adds a user-created monitor and its components in one
+// transaction. The monitor is live immediately under a private slug, or public
+// if asked, and is due for a first check on the next runner pass.
+func (s *Store) CreateMonitor(ctx context.Context, actor Viewer, in NewMonitor) (string, error) {
+	if actor.UserID == 0 {
+		return "", ErrMonitorOwner
+	}
+
+	name := strings.TrimSpace(in.Name)
+	if name == "" {
+		return "", ErrMonitorName
+	}
+	visibility := strings.ToLower(strings.TrimSpace(in.Visibility))
+	if visibility == "" {
+		visibility = VisibilityPrivate
+	}
+	if visibility != VisibilityPublic && visibility != VisibilityPrivate {
+		return "", ErrMonitorVisibility
+	}
+	interval := in.PollIntervalSeconds
+	if interval == 0 {
+		interval = DefaultMonitorIntervalSeconds
+	}
+	if !ValidMonitorInterval(interval) {
+		return "", ErrMonitorInterval
+	}
+	if len(in.Components) == 0 {
+		return "", ErrMonitorNeedsComponent
+	}
+
+	components := make([]MonitorComponentInput, 0, len(in.Components))
+	targets := make(map[string]bool, len(in.Components))
+	for _, raw := range in.Components {
+		component, err := normalizeMonitorComponent(raw)
+		if err != nil {
+			return "", err
+		}
+		if targets[component.URL] {
+			return "", ErrMonitorTargetTaken
+		}
+		targets[component.URL] = true
+		components = append(components, component)
+	}
+
+	slug, err := s.uniqueSlug(ctx, Slugify(name))
+	if err != nil {
+		return "", err
+	}
+
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return "", fmt.Errorf("monitors: create begin: %w", err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+
+	if !actor.IsStaff {
+		limit, err := limitInTx(ctx, tx, actor.UserID, LimitMonitor, DefaultMonitorLimit)
+		if err != nil {
+			return "", err
+		}
+		var used int
+		if err := tx.QueryRow(ctx, `
+			select count(*) from services
+			where owner_id = $1 and kind = $2 and active`,
+			actor.UserID, ServiceKindMonitor).Scan(&used); err != nil {
+			return "", fmt.Errorf("monitors: count for owner: %w", err)
+		}
+		if used >= limit {
+			return "", ErrMonitorLimit
+		}
+
+		componentLimit, err := limitInTx(ctx, tx, actor.UserID, LimitMonitorComponent, DefaultMonitorComponentLimit)
+		if err != nil {
+			return "", err
+		}
+		if len(components) > componentLimit {
+			return "", ErrMonitorComponentLimit
+		}
+	}
+
+	var serviceID int64
+	err = tx.QueryRow(ctx, `
+		insert into services (slug, name, url, kind, status, active, paused, visibility, owner_id,
+		                      poll_interval_seconds, active_interval_seconds, next_poll_at, updated_at)
+		values ($1, $2, $3, $4, $5, true, false, $6, $7, $8, $8, now(), now())
+		returning id`,
+		slug, name, components[0].URL, ServiceKindMonitor, string(StatusPublished),
+		visibility, actor.UserID, interval,
+	).Scan(&serviceID)
+	if isUniqueViolation(err) {
+		return "", ErrSlugTaken
+	}
+	if err != nil {
+		return "", fmt.Errorf("monitors: create %s: %w", slug, err)
+	}
+
+	for i, component := range components {
+		sourceID, err := nextMonitorSourceID(ctx, tx, serviceID)
+		if err != nil {
+			return "", err
+		}
+		var componentID int64
+		err = tx.QueryRow(ctx, `
+			insert into components (service_id, source_id, name, position, active)
+			values ($1, $2, $3, $4, true)
+			returning id`,
+			serviceID, sourceID, component.Name, i+1,
+		).Scan(&componentID)
+		if err != nil {
+			return "", fmt.Errorf("monitors: create component %s: %w", component.Name, err)
+		}
+		if _, err := tx.Exec(ctx, `
+			insert into component_checks (component_id, kind, url, timeout_ms)
+			values ($1, $2, $3, $4)`,
+			componentID, component.Kind, component.URL, component.TimeoutMS,
+		); err != nil {
+			return "", fmt.Errorf("monitors: create check %s: %w", component.Name, err)
+		}
+	}
+
+	if err := tx.Commit(ctx); err != nil {
+		return "", fmt.Errorf("monitors: create commit: %w", err)
+	}
+	return slug, nil
+}
+
+// UpdateMonitor changes the fields an owner controls on a monitor. Status-page
+// rows are refused; a monitor owned by somebody else is not found.
+func (s *Store) UpdateMonitor(ctx context.Context, actor Viewer, slug string, patch MonitorPatch) error {
+	var name *string
+	if patch.Name != nil {
+		trimmed := strings.TrimSpace(*patch.Name)
+		if trimmed == "" {
+			return ErrMonitorName
+		}
+		name = &trimmed
+	}
+	var visibility *string
+	if patch.Visibility != nil {
+		value := strings.ToLower(strings.TrimSpace(*patch.Visibility))
+		if value != VisibilityPublic && value != VisibilityPrivate {
+			return ErrMonitorVisibility
+		}
+		visibility = &value
+	}
+	if patch.PollIntervalSeconds != nil && !ValidMonitorInterval(*patch.PollIntervalSeconds) {
+		return ErrMonitorInterval
+	}
+
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return fmt.Errorf("monitors: update begin: %w", err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+
+	serviceID, _, err := monitorForEdit(ctx, tx, slug, actor)
+	if err != nil {
+		return err
+	}
+
+	if _, err := tx.Exec(ctx, `
+		update services set
+			name                    = coalesce($2::text, name),
+			visibility              = coalesce($3::text, visibility),
+			poll_interval_seconds   = coalesce($4::int, poll_interval_seconds),
+			active_interval_seconds = case when $4::int is null then active_interval_seconds else $4::int end,
+			updated_at              = now()
+		where id = $1 and kind = $5`,
+		serviceID, name, visibility, patch.PollIntervalSeconds, ServiceKindMonitor,
+	); err != nil {
+		return fmt.Errorf("monitors: update %s: %w", slug, err)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return fmt.Errorf("monitors: update commit: %w", err)
+	}
+	return nil
+}
+
+// AddMonitorComponent adds one checked URL to a monitor and returns its source id.
+func (s *Store) AddMonitorComponent(ctx context.Context, actor Viewer, slug string, in MonitorComponentInput) (string, error) {
+	component, err := normalizeMonitorComponent(in)
+	if err != nil {
+		return "", err
+	}
+
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return "", fmt.Errorf("monitors: add component begin: %w", err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+
+	serviceID, _, err := monitorForEdit(ctx, tx, slug, actor)
+	if err != nil {
+		return "", err
+	}
+
+	var taken bool
+	if err := tx.QueryRow(ctx, `
+		select exists (
+			select 1
+			from components c
+			join component_checks cc on cc.component_id = c.id
+			where c.service_id = $1 and c.active and cc.url = $2)`,
+		serviceID, component.URL).Scan(&taken); err != nil {
+		return "", fmt.Errorf("monitors: check target: %w", err)
+	}
+	if taken {
+		return "", ErrMonitorTargetTaken
+	}
+
+	if !actor.IsStaff {
+		limit, err := limitInTx(ctx, tx, actor.UserID, LimitMonitorComponent, DefaultMonitorComponentLimit)
+		if err != nil {
+			return "", err
+		}
+		var used int
+		if err := tx.QueryRow(ctx, `
+			select count(*) from components where service_id = $1 and active`, serviceID).Scan(&used); err != nil {
+			return "", fmt.Errorf("monitors: count components: %w", err)
+		}
+		if used >= limit {
+			return "", ErrMonitorComponentLimit
+		}
+	}
+
+	var position int
+	if err := tx.QueryRow(ctx, `
+		select coalesce(max(position), 0) + 1 from components where service_id = $1`, serviceID,
+	).Scan(&position); err != nil {
+		return "", fmt.Errorf("monitors: next position: %w", err)
+	}
+	sourceID, err := nextMonitorSourceID(ctx, tx, serviceID)
+	if err != nil {
+		return "", err
+	}
+
+	var componentID int64
+	err = tx.QueryRow(ctx, `
+		insert into components (service_id, source_id, name, position, active)
+		values ($1, $2, $3, $4, true)
+		returning id`,
+		serviceID, sourceID, component.Name, position,
+	).Scan(&componentID)
+	if err != nil {
+		return "", fmt.Errorf("monitors: add component %s: %w", component.Name, err)
+	}
+	if _, err := tx.Exec(ctx, `
+		insert into component_checks (component_id, kind, url, timeout_ms)
+		values ($1, $2, $3, $4)`,
+		componentID, component.Kind, component.URL, component.TimeoutMS,
+	); err != nil {
+		return "", fmt.Errorf("monitors: add check %s: %w", component.Name, err)
+	}
+	if _, err := tx.Exec(ctx, `update services set updated_at = now() where id = $1`, serviceID); err != nil {
+		return "", fmt.Errorf("monitors: touch %s: %w", slug, err)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return "", fmt.Errorf("monitors: add component commit: %w", err)
+	}
+	return sourceID, nil
+}
+
+// UpdateMonitorComponent changes the name and check of one active component.
+func (s *Store) UpdateMonitorComponent(ctx context.Context, actor Viewer, slug, sourceID string, in MonitorComponentInput) error {
+	component, err := normalizeMonitorComponent(in)
+	if err != nil {
+		return err
+	}
+
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return fmt.Errorf("monitors: update component begin: %w", err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+
+	serviceID, _, err := monitorForEdit(ctx, tx, slug, actor)
+	if err != nil {
+		return err
+	}
+
+	var componentID int64
+	err = tx.QueryRow(ctx, `
+		select id from components
+		where service_id = $1 and source_id = $2 and active`,
+		serviceID, sourceID).Scan(&componentID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return ErrNotFound
+	}
+	if err != nil {
+		return fmt.Errorf("monitors: lookup component %s: %w", sourceID, err)
+	}
+
+	var taken bool
+	if err := tx.QueryRow(ctx, `
+		select exists (
+			select 1
+			from components c
+			join component_checks cc on cc.component_id = c.id
+			where c.service_id = $1 and c.active and c.id <> $2 and cc.url = $3)`,
+		serviceID, componentID, component.URL).Scan(&taken); err != nil {
+		return fmt.Errorf("monitors: check target: %w", err)
+	}
+	if taken {
+		return ErrMonitorTargetTaken
+	}
+
+	if _, err := tx.Exec(ctx, `
+		update components set name = $2, updated_at = now() where id = $1`,
+		componentID, component.Name); err != nil {
+		return fmt.Errorf("monitors: update component %s: %w", sourceID, err)
+	}
+	if _, err := tx.Exec(ctx, `
+		insert into component_checks (component_id, kind, url, timeout_ms, updated_at)
+		values ($1, $2, $3, $4, now())
+		on conflict (component_id) do update set
+			kind       = excluded.kind,
+			url        = excluded.url,
+			timeout_ms = excluded.timeout_ms,
+			updated_at = now()`,
+		componentID, component.Kind, component.URL, component.TimeoutMS); err != nil {
+		return fmt.Errorf("monitors: update check %s: %w", sourceID, err)
+	}
+	if _, err := tx.Exec(ctx, `update services set updated_at = now() where id = $1`, serviceID); err != nil {
+		return fmt.Errorf("monitors: touch %s: %w", slug, err)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return fmt.Errorf("monitors: update component commit: %w", err)
+	}
+	return nil
+}
+
+// RemoveMonitorComponent takes one component off the monitor. The row, its
+// state and its history stay, so a component removed by mistake can still be
+// read; the monitor must keep at least one active component.
+func (s *Store) RemoveMonitorComponent(ctx context.Context, actor Viewer, slug, sourceID string) error {
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return fmt.Errorf("monitors: remove component begin: %w", err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+
+	serviceID, _, err := monitorForEdit(ctx, tx, slug, actor)
+	if err != nil {
+		return err
+	}
+
+	var componentID int64
+	err = tx.QueryRow(ctx, `
+		select id from components
+		where service_id = $1 and source_id = $2 and active`,
+		serviceID, sourceID).Scan(&componentID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return ErrNotFound
+	}
+	if err != nil {
+		return fmt.Errorf("monitors: lookup component %s: %w", sourceID, err)
+	}
+
+	var active int
+	if err := tx.QueryRow(ctx, `
+		select count(*) from components where service_id = $1 and active`, serviceID).Scan(&active); err != nil {
+		return fmt.Errorf("monitors: count components: %w", err)
+	}
+	if active <= 1 {
+		return ErrMonitorNeedsComponent
+	}
+
+	if _, err := tx.Exec(ctx, `
+		update components set active = false, updated_at = now() where id = $1`, componentID,
+	); err != nil {
+		return fmt.Errorf("monitors: remove component %s: %w", sourceID, err)
+	}
+	if _, err := tx.Exec(ctx, `update services set updated_at = now() where id = $1`, serviceID); err != nil {
+		return fmt.Errorf("monitors: touch %s: %w", slug, err)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return fmt.Errorf("monitors: remove component commit: %w", err)
+	}
+	return nil
+}
+
+// DeleteMonitor takes a monitor off the site the way a published service is
+// removed: deactivated and kept for its history. Components, state and events
+// stay, and the runner stops selecting it because the service is inactive.
+func (s *Store) DeleteMonitor(ctx context.Context, actor Viewer, slug string) error {
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return fmt.Errorf("monitors: delete begin: %w", err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+
+	serviceID, _, err := monitorForEdit(ctx, tx, slug, actor)
+	if err != nil {
+		return err
+	}
+	if _, err := tx.Exec(ctx, `
+		update services set active = false, pinned_at = null, updated_at = now()
+		where id = $1 and kind = $2`, serviceID, ServiceKindMonitor); err != nil {
+		return fmt.Errorf("monitors: delete %s: %w", slug, err)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return fmt.Errorf("monitors: delete commit: %w", err)
+	}
+	return nil
+}
+
+// DueMonitors returns the active, published monitors whose interval has come
+// round, each with its active components and checks. It is the runner's input;
+// status-page rows are never part of it.
+func (s *Store) DueMonitors(ctx context.Context, now time.Time) ([]DueMonitor, error) {
+	if now.IsZero() {
+		now = time.Now().UTC()
+	}
+	rows, err := s.pool.Query(ctx, `
+		select s.id, s.slug, s.name, s.poll_interval_seconds, s.last_polled_at, s.next_poll_at,
+		       c.id, c.source_id, c.name, cc.kind, cc.url, cc.timeout_ms
+		from services s
+		join components c on c.service_id = s.id and c.active
+		join component_checks cc on cc.component_id = c.id
+		where s.kind = $2 and s.active and s.status = $3 and not s.paused
+		  and (s.next_poll_at is null or s.next_poll_at <= $1)
+		  and (s.last_polled_at is null
+		       or s.last_polled_at + s.poll_interval_seconds * interval '1 second' <= $1)
+		order by s.slug, c.position, c.id`,
+		now.UTC(), ServiceKindMonitor, string(StatusPublished))
+	if err != nil {
+		return nil, fmt.Errorf("monitors: due query: %w", err)
+	}
+	defer rows.Close()
+
+	var out []DueMonitor
+	for rows.Next() {
+		var m DueMonitor
+		var check MonitorCheck
+		if err := rows.Scan(
+			&m.ID, &m.Slug, &m.Name, &m.PollIntervalSeconds, &m.LastPolledAt, &m.NextPollAt,
+			&check.ComponentID, &check.SourceID, &check.Name, &check.Kind, &check.URL, &check.TimeoutMS,
+		); err != nil {
+			return nil, fmt.Errorf("monitors: due scan: %w", err)
+		}
+		if len(out) == 0 || out[len(out)-1].ID != m.ID {
+			m.Components = []MonitorCheck{}
+			out = append(out, m)
+		}
+		last := &out[len(out)-1]
+		last.Components = append(last.Components, check)
+	}
+	return out, rows.Err()
+}
+
+// ApplyMonitorResults records one round of checks for a monitor in one
+// transaction: a per-component poll run per result, component state and events
+// through the same helpers as status pages, the service state as the worst
+// active component, and the alert deliveries that state change wakes.
+func (s *Store) ApplyMonitorResults(
+	ctx context.Context, serviceID int64, checkedAt time.Time, results []MonitorCheckResult,
+) (bool, error) {
+	if checkedAt.IsZero() {
+		checkedAt = time.Now().UTC()
+	}
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return false, fmt.Errorf("apply monitor: begin: %w", err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+
+	var kind string
+	err = tx.QueryRow(ctx, `select kind from services where id = $1 for update`, serviceID).Scan(&kind)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return false, ErrNotFound
+	}
+	if err != nil {
+		return false, fmt.Errorf("apply monitor: read service: %w", err)
+	}
+	if kind != ServiceKindMonitor {
+		return false, ErrNotMonitor
+	}
+
+	changed := false
+	for _, result := range results {
+		var active bool
+		err := tx.QueryRow(ctx, `
+			select active from components where id = $1 and service_id = $2`,
+			result.ComponentID, serviceID).Scan(&active)
+		if errors.Is(err, pgx.ErrNoRows) {
+			continue
+		}
+		if err != nil {
+			return false, fmt.Errorf("apply monitor: read component %d: %w", result.ComponentID, err)
+		}
+		if !active {
+			continue
+		}
+
+		if _, err := tx.Exec(ctx, `
+			insert into poll_runs (service_id, component_id, ok, http_status, error, duration_ms, created_at)
+			values ($1, $2, $3, $4, $5, $6, $7)`,
+			serviceID, result.ComponentID, result.OK, nullInt(result.HTTPStatus),
+			nullify(result.Error), result.DurationMS, checkedAt,
+		); err != nil {
+			return false, fmt.Errorf("apply monitor: insert poll run: %w", err)
+		}
+
+		didChange, err := s.applyComponentState(
+			ctx, tx, serviceID, result.ComponentID, result.Status, checkedAt, time.Time{})
+		if err != nil {
+			return false, err
+		}
+		changed = changed || didChange
+	}
+
+	stateRows, err := tx.Query(ctx, `
+		select coalesce(cs.status, 'unknown')
+		from components c
+		left join component_state cs on cs.component_id = c.id
+		where c.service_id = $1 and c.active`, serviceID)
+	if err != nil {
+		return false, fmt.Errorf("apply monitor: read component states: %w", err)
+	}
+	var states []adapters.Health
+	for stateRows.Next() {
+		var state string
+		if err := stateRows.Scan(&state); err != nil {
+			stateRows.Close()
+			return false, fmt.Errorf("apply monitor: scan component state: %w", err)
+		}
+		states = append(states, adapters.Health(state))
+	}
+	stateRows.Close()
+	if err := stateRows.Err(); err != nil {
+		return false, err
+	}
+
+	didChange, err := s.applyServiceState(
+		ctx, tx, serviceID, adapters.Worst(states...), checkedAt, time.Time{})
+	if err != nil {
+		return false, err
+	}
+	changed = changed || didChange
+
+	if _, err := tx.Exec(ctx, `
+		update services set last_polled_at = $2, next_poll_at = null, poll_refusals = 0
+		where id = $1 and kind = $3`, serviceID, checkedAt, ServiceKindMonitor); err != nil {
+		return false, fmt.Errorf("apply monitor: update schedule: %w", err)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return false, fmt.Errorf("apply monitor: commit: %w", err)
+	}
+	return changed, nil
+}
