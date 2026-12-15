@@ -182,6 +182,19 @@ func (s *Store) applyServiceState(
 	ctx context.Context, tx pgx.Tx, serviceID int64,
 	status adapters.Health, changedAt, sourceChangedAt time.Time,
 ) (bool, error) {
+	// A pin is a highlight for a problem. The poll that finds the service
+	// operational again takes it down, in the same transaction as the state.
+	// Only the move into ok clears it: a service somebody pinned while it was
+	// already fine keeps its pin until they take it down by hand.
+	clearPin := func() error {
+		if _, err := tx.Exec(ctx, `
+			update services set pinned_at = null, updated_at = now()
+			where id = $1 and pinned_at is not null`, serviceID); err != nil {
+			return fmt.Errorf("apply: clear the pin: %w", err)
+		}
+		return nil
+	}
+
 	var prev string
 	err := tx.QueryRow(ctx,
 		`select status from service_state where service_id = $1`, serviceID,
@@ -193,6 +206,11 @@ func (s *Store) applyServiceState(
 			insert into service_state (service_id, status, changed_at)
 			values ($1, $2, $3)`, serviceID, string(status), changedAt); err != nil {
 			return false, fmt.Errorf("apply: insert service_state: %w", err)
+		}
+		if status == adapters.HealthOK {
+			if err := clearPin(); err != nil {
+				return false, err
+			}
 		}
 		return true, s.insertEvent(ctx, tx, serviceID, nil, "", status, changedAt, sourceChangedAt)
 
@@ -207,6 +225,11 @@ func (s *Store) applyServiceState(
 			update service_state set status = $2, changed_at = $3, updated_at = now()
 			where service_id = $1`, serviceID, string(status), changedAt); err != nil {
 			return false, fmt.Errorf("apply: update service_state: %w", err)
+		}
+		if status == adapters.HealthOK {
+			if err := clearPin(); err != nil {
+				return false, err
+			}
 		}
 		if err := s.enqueueAlerts(ctx, tx, serviceID, prev, string(status), changedAt); err != nil {
 			return false, err

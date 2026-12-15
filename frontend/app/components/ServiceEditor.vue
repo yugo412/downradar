@@ -6,11 +6,12 @@ const props = withDefaults(
     slug: string
     presetStatus?: ServiceStatus
     heading?: string
-    // The vendor page's quick edit is the only sheet that offers removal; the
-    // services list and detail screens already have their own row actions.
+    // Removal is offered only by the vendor page's quick edit, where the row has
+    // no actions of its own. Pinning is passed wherever the sheet is opened.
     showRemove?: boolean
+    showPin?: boolean
   }>(),
-  { presetStatus: undefined, heading: '', showRemove: false },
+  { presetStatus: undefined, heading: '', showRemove: false, showPin: false },
 )
 
 const emit = defineEmits<{
@@ -40,6 +41,40 @@ const canPause = computed(
     Boolean(service.value?.active) &&
     (service.value?.status === 'published' || service.value?.status === 'no_match'),
 )
+
+// Pinning is the admin's, and the button only appears where the sheet was asked
+// to carry it. Any live, published row can be pinned; a pin taken out during a
+// problem clears itself when the service recovers.
+const pinning = ref(false)
+const pinError = ref('')
+const canPin = computed(
+  () =>
+    props.showPin &&
+    isAdmin.value &&
+    Boolean(service.value?.active) &&
+    service.value?.status === 'published',
+)
+
+async function togglePin() {
+  const current = service.value
+  if (!current) return
+
+  pinning.value = true
+  pinError.value = ''
+  try {
+    const res = await $fetch<{ pinned: boolean }>(`/api/v1/services/${props.slug}/pin`, {
+      method: 'POST',
+      body: { pinned: !current.pinned },
+    })
+    const next = { ...current, pinned: res.pinned }
+    service.value = next
+    emit('changed', next)
+  } catch (err) {
+    pinError.value = apiError(err, 'Could not change the pin.')
+  } finally {
+    pinning.value = false
+  }
+}
 
 // Removing is an admin's alone, and the button only appears where the sheet was
 // asked to carry it. The confirmation says what happens to the row first.
@@ -196,6 +231,34 @@ async function save(payload: ServicePayload) {
             </button>
             <p v-if="pauseError" role="alert" class="w-full text-sm text-error">
               {{ pauseError }}
+            </p>
+          </div>
+
+          <div
+            v-if="canPin && service"
+            class="mb-5 flex flex-wrap items-start justify-between gap-3 rounded-box border border-base-300 p-4"
+          >
+            <div>
+              <p class="text-sm font-medium">Board highlight</p>
+              <p class="text-sm opacity-70">
+                {{
+                  service.pinned
+                    ? 'This service sits above the rest of the board. A pin taken out during a problem clears itself once the service recovers.'
+                    : 'Pin this service above the rest of the board, so it is the first thing a reader sees.'
+                }}
+              </p>
+            </div>
+            <button
+              type="button"
+              class="btn btn-sm gap-2"
+              :disabled="pinning || busy"
+              @click="togglePin"
+            >
+              <span v-if="pinning" class="loading loading-spinner loading-xs" />
+              {{ service.pinned ? 'Unpin' : 'Pin to top' }}
+            </button>
+            <p v-if="pinError" role="alert" class="w-full text-sm text-error">
+              {{ pinError }}
             </p>
           </div>
 

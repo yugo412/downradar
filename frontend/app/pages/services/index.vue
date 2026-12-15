@@ -267,6 +267,7 @@ const actionError = ref('')
 const actionNotice = ref('')
 const retrying = ref('')
 const pausing = ref('')
+const pinBusy = ref('')
 
 // The URL follows the page, so the view on screen is the one that can be linked
 // to. Only the search term is followed the other way, because a shared link is
@@ -397,6 +398,33 @@ async function restore(service: AdminService) {
     await refresh()
   } catch (err) {
     actionError.value = apiError(err)
+  }
+}
+
+// Pinning is the admin's. Any live, published row can be pinned; the poll that
+// finds a pinned service operational again takes the pin down by itself.
+function canPin(service: AdminService) {
+  return isAdmin.value && service.active && service.status === 'published'
+}
+
+async function togglePin(service: AdminService) {
+  actionError.value = ''
+  actionNotice.value = ''
+  pinBusy.value = service.slug
+
+  try {
+    const res = await $fetch<{ pinned: boolean }>(`/api/v1/services/${service.slug}/pin`, {
+      method: 'POST',
+      body: { pinned: !service.pinned },
+    })
+    actionNotice.value = res.pinned
+      ? `${service.name} is pinned to the top of the board.`
+      : `${service.name} is no longer pinned.`
+    await refresh()
+  } catch (err) {
+    actionError.value = apiError(err)
+  } finally {
+    pinBusy.value = ''
   }
 }
 
@@ -587,6 +615,9 @@ async function onSaved() {
                   {{ s.name }}
                 </NuxtLink>
                 <div class="font-mono text-xs opacity-50">/{{ s.slug }}</div>
+                <div v-if="s.pinned" class="mt-1">
+                  <span class="badge badge-primary badge-sm">Pinned</span>
+                </div>
                 <div v-if="s.ownerId && canManageServices" class="mt-1">
                   <span class="badge badge-ghost badge-sm" :title="s.ownerEmail">
                     {{ s.status === 'proposed' ? `suggested by ${s.ownerName}` : `added by ${s.ownerName}` }}
@@ -644,7 +675,10 @@ async function onSaved() {
                     :can-purge="canPurge(s)"
                     :retrying="retrying === s.slug"
                     :pausing="pausing === s.slug"
+                    :can-pin="canPin(s)"
+                    :pinning="pinBusy === s.slug"
                     @edit="editing = s"
+                    @pin="togglePin(s)"
                     @pause="togglePolling(s)"
                     @publish="editing = { ...s, status: 'published' }"
                     @retry="retryDetection(s)"
@@ -713,6 +747,10 @@ async function onSaved() {
             updated <LiveAgo :at="s.updatedAt" />
           </div>
 
+          <div v-if="s.pinned" class="mt-1">
+            <span class="badge badge-primary badge-sm">Pinned</span>
+          </div>
+
           <div v-if="s.ownerId && canManageServices" class="mt-1">
             <span class="badge badge-ghost badge-sm" :title="s.ownerEmail">
               added by {{ s.ownerName }}
@@ -728,7 +766,10 @@ async function onSaved() {
               :can-purge="canPurge(s)"
               :retrying="retrying === s.slug"
               :pausing="pausing === s.slug"
+              :can-pin="canPin(s)"
+              :pinning="pinBusy === s.slug"
               @edit="editing = s"
+              @pin="togglePin(s)"
               @pause="togglePolling(s)"
               @publish="editing = { ...s, status: 'published' }"
               @retry="retryDetection(s)"
@@ -783,6 +824,7 @@ async function onSaved() {
       v-if="editing"
       :slug="editing.slug"
       :preset-status="editing.status"
+      show-pin
       @close="editing = null"
       @saved="onSaved"
     />

@@ -32,6 +32,9 @@ type VendorSummary struct {
 	Components   int        `json:"components"`
 	Degraded     int        `json:"degradedComponents"`
 	LastPolledAt *time.Time `json:"lastPolledAt,omitempty"`
+	// Pinned says staff put this row above the rest of the board while it is
+	// drawing attention. It clears itself when the service is operational.
+	Pinned bool `json:"pinned,omitempty"`
 }
 
 type ComponentView struct {
@@ -97,7 +100,8 @@ func (s *Store) ListVendors(ctx context.Context) ([]VendorSummary, error) {
 		       ss.changed_at,
 		       s.last_polled_at,
 		       coalesce(agg.total, 0),
-		       coalesce(agg.degraded, 0)
+		       coalesce(agg.degraded, 0),
+		       s.pinned_at is not null
 		from services s
 		left join service_state ss on ss.service_id = s.id
 		left join lateral (
@@ -108,7 +112,7 @@ func (s *Store) ListVendors(ctx context.Context) ([]VendorSummary, error) {
 			where c.service_id = s.id and c.active and not c.hidden
 		) agg on true
 		where s.active and s.status = 'published' and s.visibility = 'public'
-		order by s.name`)
+		order by s.pinned_at is not null desc, s.name`)
 	if err != nil {
 		return nil, fmt.Errorf("read: list vendors: %w", err)
 	}
@@ -122,7 +126,7 @@ func scanVendorSummaries(rows pgx.Rows) ([]VendorSummary, error) {
 	for rows.Next() {
 		var v VendorSummary
 		if err := rows.Scan(&v.Slug, &v.Name, &v.URL, &v.Category, &v.LogoURL, &v.Status,
-			&v.ChangedAt, &v.LastPolledAt, &v.Components, &v.Degraded); err != nil {
+			&v.ChangedAt, &v.LastPolledAt, &v.Components, &v.Degraded, &v.Pinned); err != nil {
 			return nil, fmt.Errorf("read: scan vendor: %w", err)
 		}
 		out = append(out, v)
@@ -144,7 +148,8 @@ func (s *Store) OwnedVendors(ctx context.Context, userID int64) ([]VendorSummary
 		       ss.changed_at,
 		       s.last_polled_at,
 		       coalesce(agg.total, 0),
-		       coalesce(agg.degraded, 0)
+		       coalesce(agg.degraded, 0),
+		       s.pinned_at is not null
 		from services s
 		left join service_state ss on ss.service_id = s.id
 		left join lateral (
@@ -155,7 +160,7 @@ func (s *Store) OwnedVendors(ctx context.Context, userID int64) ([]VendorSummary
 			where c.service_id = s.id and c.active and not c.hidden
 		) agg on true
 		where s.active and s.status = 'published' and s.owner_id = $1
-		order by s.name`, userID)
+		order by s.pinned_at is not null desc, s.name`, userID)
 	if err != nil {
 		return nil, fmt.Errorf("read: owned vendors: %w", err)
 	}
@@ -176,6 +181,7 @@ func (s *Store) GetVendor(ctx context.Context, slug string, viewer Viewer) (*Ven
 	err := s.pool.QueryRow(ctx, `
 		select s.id, s.slug, s.name, coalesce(s.url, ''), coalesce(s.category, ''), coalesce(s.logo_url, ''),
 		       coalesce(ss.status, 'unknown'), ss.changed_at, s.last_polled_at, s.paused,
+		       s.pinned_at is not null,
 		       coalesce(sm.summary, ''), sm.generated_at,
 		       coalesce(sm.model, ''), coalesce(sm.input_hash, '')
 		from services s
@@ -186,7 +192,7 @@ func (s *Store) GetVendor(ctx context.Context, slug string, viewer Viewer) (*Ven
 		       or ($2::bigint > 0 and s.owner_id = $2)
 		       or $3::boolean)`, slug, viewer.UserID, viewer.IsStaff,
 	).Scan(&serviceID, &v.Slug, &v.Name, &v.URL, &v.Category, &v.LogoURL, &v.Status, &v.ChangedAt, &v.LastPolledAt, &v.Paused,
-		&summaryText, &summaryAt, &summaryModel, &summaryHash)
+		&v.Pinned, &summaryText, &summaryAt, &summaryModel, &summaryHash)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, ErrNotFound
 	}

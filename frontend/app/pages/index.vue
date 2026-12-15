@@ -186,10 +186,16 @@ const vendors = computed<Vendor[]>(() => {
   return [...catalogue, ...myVendors.value.filter((v) => !catalogueSlugs.value.has(v.slug))]
 })
 
+// A pinned service is shown above the stats rather than in the board, so the
+// same row is not drawn twice and the filters do not hide what staff put in
+// front of everyone.
+const pinnedVendors = computed(() => vendors.value.filter((v) => v.pinned))
+const boardVendors = computed(() => vendors.value.filter((v) => !v.pinned))
+
 const matched = computed(() => {
   const q = query.value.trim().toLowerCase()
-  if (!q) return vendors.value
-  return vendors.value.filter(
+  if (!q) return boardVendors.value
+  return boardVendors.value.filter(
     (v) =>
       v.name.toLowerCase().includes(q) ||
       v.slug.includes(q) ||
@@ -324,6 +330,33 @@ useSeoMeta({
       <p class="mt-2 opacity-70">
         Status taken directly from each service's official status page. No crowdsourced guessing.
       </p>
+    </section>
+
+    <!-- What staff put in front of the board. It sits above the counts on
+         purpose: a pinned service is the first thing a reader should see. -->
+    <section
+      v-if="pinnedVendors.length"
+      class="mb-8 rounded-box border border-primary/40 bg-primary/5 p-4 shadow-sm sm:p-5"
+    >
+      <div class="flex flex-wrap items-center gap-2">
+        <span class="badge badge-primary badge-sm">Pinned</span>
+        <h2 class="text-sm font-semibold">Services under special attention</h2>
+      </div>
+      <div class="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <NuxtLink
+          v-for="v in pinnedVendors"
+          :key="v.slug"
+          :to="ownedSlugs.has(v.slug) ? `/services/${v.slug}` : `/${v.slug}`"
+          class="flex items-center gap-3 rounded-box border border-base-300 bg-base-100 p-3 transition-colors hover:border-primary"
+        >
+          <VendorLogo :src="v.logoUrl" :name="v.name" :size="32" />
+          <div class="min-w-0 flex-1">
+            <p class="truncate font-medium">{{ v.name }}</p>
+            <p class="text-xs opacity-60">{{ v.category || 'service' }}</p>
+          </div>
+          <StatusBadge :status="v.status" size="xs" />
+        </NuxtLink>
+      </div>
     </section>
 
     <section
@@ -519,7 +552,7 @@ useSeoMeta({
         </div>
       </div>
 
-      <div v-else-if="!visible.length" class="card bg-base-100 border border-base-300">
+      <div v-else-if="!visible.length && !pinnedVendors.length" class="card bg-base-100 border border-base-300">
         <div class="card-body">
           <h2 class="text-lg font-semibold">{{ emptyTitle }}</h2>
           <p class="mt-1 text-sm opacity-70">
