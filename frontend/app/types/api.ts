@@ -9,6 +9,9 @@ export interface Vendor {
   components: number
   degradedComponents: number
   lastPolledAt?: string | null
+  // Staff put this row above the rest of the board while it is drawing
+  // attention. The poll that finds it operational again clears it.
+  pinned?: boolean
 }
 
 export interface ComponentStatus {
@@ -123,6 +126,7 @@ export interface AdminService {
   state: string
   active: boolean
   paused: boolean
+  pinned: boolean
   visibility: Visibility
   ownerId?: number
   ownerName?: string

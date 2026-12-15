@@ -284,6 +284,52 @@ func (h *handlers) getService(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"service": current})
 }
 
+type servicePinRequest struct {
+	Pinned *bool `json:"pinned"`
+}
+
+// pinService puts a service above the rest of the board while it is drawing
+// attention. Any live, published row can be pinned, and the poll that finds it
+// operational again clears the pin without anybody asking.
+func (h *handlers) pinService(w http.ResponseWriter, r *http.Request) {
+	var body servicePinRequest
+	if err := json.NewDecoder(io.LimitReader(r.Body, 8<<10)).Decode(&body); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Invalid JSON body"})
+		return
+	}
+	if body.Pinned == nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Pinned is required"})
+		return
+	}
+
+	current := h.findVisibleService(w, r)
+	if current == nil {
+		return
+	}
+
+	if *body.Pinned {
+		switch {
+		case !current.Active || current.Status != string(store.StatusPublished):
+			writeJSON(w, http.StatusConflict, map[string]string{
+				"error": "Only a published service can be pinned",
+			})
+			return
+		}
+	}
+
+	if err := h.store.SetServicePinned(r.Context(), current.Slug, *body.Pinned); err != nil {
+		if errors.Is(err, store.ErrNotFound) {
+			writeJSON(w, http.StatusNotFound, map[string]string{"error": "Service not found"})
+			return
+		}
+		h.fail(w, r, err)
+		return
+	}
+
+	h.log.Info("service pin changed", "slug", current.Slug, "pinned", *body.Pinned, "by", h.user(r).Email)
+	writeJSON(w, http.StatusOK, map[string]any{"slug": current.Slug, "pinned": *body.Pinned})
+}
+
 // serviceStatus is the detail view for a private service, which has no page of
 // its own on the public site.
 func (h *handlers) serviceStatus(w http.ResponseWriter, r *http.Request) {

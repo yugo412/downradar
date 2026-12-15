@@ -28,6 +28,7 @@ type AdminService struct {
 	State                 string     `json:"state"`
 	Active                bool       `json:"active"`
 	Paused                bool       `json:"paused"`
+	Pinned                bool       `json:"pinned"`
 	Visibility            string     `json:"visibility"`
 	OwnerID               *int64     `json:"ownerId,omitempty"`
 	OwnerName             string     `json:"ownerName,omitempty"`
@@ -43,6 +44,7 @@ const adminServiceColumns = `
 	s.id, s.slug, s.name, coalesce(s.url, ''), coalesce(s.category, ''), coalesce(s.logo_url, ''),
 	coalesce(s.profile, ''), coalesce(s.endpoint, ''), s.aliases, s.allow_shared_page,
 	s.poll_interval_seconds, s.active_interval_seconds, s.status, s.active, s.paused, s.visibility,
+	s.pinned_at is not null,
 	coalesce(st.status, 'unknown'),
 	s.last_polled_at, s.created_at, s.updated_at,
 	s.owner_id, coalesce(u.name, ''), coalesce(u.email, ''),
@@ -60,7 +62,7 @@ func scanAdminService(row rowScanner) (*AdminService, error) {
 		&a.ID, &a.Slug, &a.Name, &a.URL, &a.Category, &a.LogoURL,
 		&a.Profile, &a.Endpoint, &a.Aliases, &a.AllowSharedPage,
 		&a.PollIntervalSeconds, &a.ActiveIntervalSeconds, &a.Status, &a.Active, &a.Paused, &a.Visibility,
-		&a.State,
+		&a.Pinned, &a.State,
 		&a.LastPolledAt, &a.CreatedAt, &a.UpdatedAt,
 		&a.OwnerID, &a.OwnerName, &a.OwnerEmail,
 		&a.Components, &a.HasHistory,
@@ -285,6 +287,9 @@ func (s *Store) UpdateService(ctx context.Context, slug string, p ServicePatch) 
 			visibility = coalesce($15::text, visibility),
 			slug       = coalesce($16::text, slug),
 			paused     = coalesce($17::boolean, paused),
+			-- A pause takes the row off the board too: a pinned service that is no
+			-- longer polled would keep a highlight nobody is refreshing.
+			pinned_at  = case when $17::boolean is true then null else pinned_at end,
 			-- Resuming starts the failure count over: the person asked for another
 			-- try, so the attempts before it no longer count against the limit.
 			detection_attempts = case when $17::boolean is false then 0 else detection_attempts end,
@@ -303,6 +308,31 @@ func (s *Store) UpdateService(ctx context.Context, slug string, p ServicePatch) 
 	}
 	if tag.RowsAffected() == 0 {
 		return ErrNotFound
+	}
+	return nil
+}
+
+// SetServicePinned puts a service above the rest of the board, or takes it back
+// down. Only a live, published row can be pinned; unpinning is always allowed,
+// so a row that changed stage while pinned can still be cleared.
+func (s *Store) SetServicePinned(ctx context.Context, slug string, pinned bool) error {
+	var id int64
+	var err error
+	if pinned {
+		err = s.pool.QueryRow(ctx, `
+			update services set pinned_at = now(), updated_at = now()
+			where slug = $1 and active and status = 'published'
+			returning id`, slug).Scan(&id)
+	} else {
+		err = s.pool.QueryRow(ctx, `
+			update services set pinned_at = null, updated_at = now()
+			where slug = $1 returning id`, slug).Scan(&id)
+	}
+	if errors.Is(err, pgx.ErrNoRows) {
+		return ErrNotFound
+	}
+	if err != nil {
+		return fmt.Errorf("services: set pinned %s: %w", slug, err)
 	}
 	return nil
 }
@@ -342,7 +372,7 @@ func (s *Store) DeleteService(ctx context.Context, slug string) (string, error) 
 	}
 
 	if _, err := tx.Exec(ctx, `
-		update services set active = false, updated_at = now() where slug = $1`, slug); err != nil {
+		update services set active = false, pinned_at = null, updated_at = now() where slug = $1`, slug); err != nil {
 		return "", fmt.Errorf("services: deactivate %s: %w", slug, err)
 	}
 	if err := tx.Commit(ctx); err != nil {

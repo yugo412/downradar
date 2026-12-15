@@ -201,6 +201,7 @@ async function onChanged() {
       <ServiceEditor
         v-if="editing"
         :slug="slug"
+        show-pin
         @close="editing = false"
         @saved="onSaved"
         @changed="onChanged"

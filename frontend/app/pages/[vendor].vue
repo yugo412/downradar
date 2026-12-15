@@ -137,6 +137,13 @@ if (vendor.value) {
         </div>
       </header>
 
+      <div v-if="vendor.pinned" class="mb-6 flex flex-wrap items-center gap-2 text-sm">
+        <span class="badge badge-primary badge-sm">Pinned</span>
+        <span class="opacity-70">
+          Staff put this service at the top of the board while it is drawing attention.
+        </span>
+      </div>
+
       <div v-if="vendor.paused" role="status" class="alert alert-warning mb-8">
         <span>
           Polling is paused for this service. The status below is the last known state and may be
@@ -151,6 +158,7 @@ if (vendor.value) {
           v-if="editing && canManageServices"
           :slug="vendor.slug"
           show-remove
+          show-pin
           @close="editing = false"
           @saved="onSaved"
           @changed="onChanged"

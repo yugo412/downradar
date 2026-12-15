@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { AdminService } from '~/types/api'
 
-defineProps<{
+const props = defineProps<{
   service: AdminService
   canRemove: boolean
   canPurge: boolean
@@ -11,6 +11,8 @@ defineProps<{
   canManage: boolean
   retrying: boolean
   pausing: boolean
+  canPin: boolean
+  pinning: boolean
 }>()
 
 const emit = defineEmits<{
@@ -21,82 +23,208 @@ const emit = defineEmits<{
   restore: []
   remove: []
   purge: []
+  pin: []
 }>()
+
+type Action = 'pause' | 'pin' | 'retry' | 'publish' | 'restore' | 'remove' | 'purge'
+
+const open = ref(false)
+const trigger = ref<HTMLElement | null>(null)
+
+// Where the menu is drawn, against the button it belongs to. It is placed in the
+// window rather than in the row, because the table around it scrolls sideways
+// inside its own box and a menu inside that box would be cut off on the rows near
+// the bottom of the list.
+const at = ref({ top: 0, left: 0 })
+const MENU_WIDTH = 192
+
+function place() {
+  const button = trigger.value
+  if (!button) return
+
+  const rect = button.getBoundingClientRect()
+  const widest = window.innerWidth - MENU_WIDTH - 8
+  at.value = {
+    top: Math.round(rect.bottom + 4),
+    left: Math.round(Math.max(8, Math.min(rect.right - MENU_WIDTH, widest))),
+  }
+}
+
+function toggle() {
+  open.value = !open.value
+  if (open.value) place()
+}
+
+function close() {
+  open.value = false
+}
+
+// A menu that floats over the page follows it: a scroll or a resize puts it back
+// under its button rather than leaving it behind.
+function onKey(event: KeyboardEvent) {
+  if (event.key === 'Escape') close()
+}
+
+watch(open, (isOpen) => {
+  window.removeEventListener('scroll', place, true)
+  window.removeEventListener('resize', place)
+  window.removeEventListener('keydown', onKey)
+  if (!isOpen) return
+
+  window.addEventListener('scroll', place, true)
+  window.addEventListener('resize', place)
+  window.addEventListener('keydown', onKey)
+})
+
+onBeforeUnmount(() => {
+  window.removeEventListener('scroll', place, true)
+  window.removeEventListener('resize', place)
+  window.removeEventListener('keydown', onKey)
+})
+
+function run(action: Action) {
+  close()
+  emit(action)
+}
+
+const canPause = computed(
+  () =>
+    props.canManage &&
+    props.service.active &&
+    (props.service.status === 'published' || props.service.status === 'no_match'),
+)
+const canRetry = computed(
+  () => props.canManage && props.service.active && props.service.status === 'no_match',
+)
+const canPublish = computed(
+  () => props.canManage && props.service.active && props.service.status === 'proposed',
+)
+const canRestore = computed(() => props.canManage && !props.service.active)
+
+// Pinning, pausing, deleting and the stage moves are occasional things a row is
+// opened for, so they wait behind one menu. Edit is the one that stays out.
+const hasMenu = computed(
+  () =>
+    canPause.value ||
+    props.canPin ||
+    canRetry.value ||
+    canPublish.value ||
+    canRestore.value ||
+    props.canPurge ||
+    props.service.active,
+)
 </script>
 
 <template>
-  <div class="flex flex-wrap items-center gap-2 text-xs">
+  <div class="flex items-center justify-end gap-3 text-xs">
+    <!-- Editing is the thing a row is most often opened for, so it stays out
+         where it can be found; the rest of what a row can do waits in the menu. -->
     <button v-if="canEdit" type="button" class="link" @click="emit('edit')">Edit</button>
 
-    <button
-      v-if="
-        canManage &&
-        service.active &&
-        (service.status === 'published' || service.status === 'no_match')
-      "
-      type="button"
-      class="link inline-flex items-center gap-1"
-      :disabled="pausing"
-      :title="
-        service.paused
-          ? (service.status === 'no_match'
-            ? 'Let the hourly detection attempts continue.'
-            : 'Start scheduled polls again and refresh its page.')
-          : (service.status === 'no_match'
-            ? 'Stop trying to match a profile for this page.'
-            : 'Stop scheduled polls and keep the last known state on its page.')
-      "
-      @click="emit('pause')"
-    >
-      <span v-if="pausing" class="loading loading-spinner loading-xs" />
-      {{ service.paused ? 'Resume' : 'Pause' }}
-      {{ service.status === 'no_match' ? 'detection' : 'polling' }}
-    </button>
+    <div v-if="hasMenu" class="relative">
+      <button
+        ref="trigger"
+        type="button"
+        class="btn btn-ghost btn-xs px-1.5"
+        aria-haspopup="true"
+        :aria-expanded="open"
+        :aria-label="`More actions for ${service.name}`"
+        @click="toggle"
+      >
+        <svg class="h-4 w-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <circle cx="12" cy="5" r="1.7" />
+          <circle cx="12" cy="12" r="1.7" />
+          <circle cx="12" cy="19" r="1.7" />
+        </svg>
+      </button>
 
-    <button
-      v-if="canManage && service.active && service.status === 'no_match'"
-      type="button"
-      class="link inline-flex items-center gap-1"
-      :disabled="retrying"
-      title="Run the profiles again against this page, for when a new one has been deployed."
-      @click="emit('retry')"
-    >
-      <span v-if="retrying" class="loading loading-spinner loading-xs" />
-      Retry
-    </button>
+      <div v-if="open" class="fixed inset-0 z-40" @click="close" />
 
-    <button
-      v-if="canManage && service.active && service.status === 'proposed'"
-      type="button"
-      class="link"
-      @click="emit('publish')"
-    >
-      Publish
-    </button>
+      <ul
+        v-if="open"
+        class="menu fixed z-50 w-48 rounded-box border border-base-300 bg-base-100 p-2 text-xs shadow-lg"
+        :style="{ top: `${at.top}px`, left: `${at.left}px` }"
+      >
+        <li v-if="canPause">
+          <button
+            type="button"
+            :disabled="pausing"
+            :title="
+              service.paused
+                ? (service.status === 'no_match'
+                  ? 'Let the hourly detection attempts continue.'
+                  : 'Start scheduled polls again and refresh its page.')
+                : (service.status === 'no_match'
+                  ? 'Stop trying to match a profile for this page.'
+                  : 'Stop scheduled polls and keep the last known state on its page.')
+            "
+            @click="run('pause')"
+          >
+            <span v-if="pausing" class="loading loading-spinner loading-xs" />
+            {{ service.paused ? 'Resume' : 'Pause' }}
+            {{ service.status === 'no_match' ? 'detection' : 'polling' }}
+          </button>
+        </li>
 
-    <button v-if="canManage && !service.active" type="button" class="link" @click="emit('restore')">
-      Restore
-    </button>
+        <li v-if="canPin">
+          <button
+            type="button"
+            :disabled="pinning"
+            :title="
+              service.pinned
+                ? 'Take this service off the top of the board.'
+                : 'Put this service above the rest of the board.'
+            "
+            @click="run('pin')"
+          >
+            <span v-if="pinning" class="loading loading-spinner loading-xs" />
+            {{ service.pinned ? 'Unpin' : 'Pin to top' }}
+          </button>
+        </li>
 
-    <button
-      v-if="!service.active && canPurge"
-      type="button"
-      class="link text-error"
-      title="Delete this service and everything it has recorded. This cannot be undone."
-      @click="emit('purge')"
-    >
-      Force delete
-    </button>
+        <li v-if="canRetry">
+          <button
+            type="button"
+            :disabled="retrying"
+            title="Run the profiles again against this page, for when a new one has been deployed."
+            @click="run('retry')"
+          >
+            <span v-if="retrying" class="loading loading-spinner loading-xs" />
+            Retry detection
+          </button>
+        </li>
 
-    <button
-      v-if="service.active"
-      type="button"
-      class="link text-error"
-      :disabled="!canRemove"
-      :title="canRemove ? '' : 'Only an admin can remove a published service'"
-      @click="emit('remove')"
-    >
-      Delete
-    </button>
+        <li v-if="canPublish">
+          <button type="button" @click="run('publish')">Publish</button>
+        </li>
+
+        <li v-if="canRestore">
+          <button type="button" @click="run('restore')">Restore</button>
+        </li>
+
+        <li v-if="service.active">
+          <button
+            type="button"
+            class="text-error"
+            :disabled="!canRemove"
+            :title="canRemove ? '' : 'Only an admin can remove a published service'"
+            @click="run('remove')"
+          >
+            Delete
+          </button>
+        </li>
+
+        <li v-if="!service.active && canPurge">
+          <button
+            type="button"
+            class="text-error"
+            title="Delete this service and everything it has recorded. This cannot be undone."
+            @click="run('purge')"
+          >
+            Force delete
+          </button>
+        </li>
+      </ul>
+    </div>
   </div>
 </template>

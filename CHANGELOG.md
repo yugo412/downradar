@@ -10,6 +10,8 @@ semantic versioning.
 
 - Staff can hide a component from a vendor page without turning the row off,
   filter the list to the hidden ones, and show them again.
+- An admin can pin a service that is drawing attention to the top of the board;
+  the pin clears itself once the service is operational again.
 - The first account registered on a fresh install is made the admin, so the site
   can be set up without the shell.
 - VocalStack status pages, read from the JSON their page calls.
