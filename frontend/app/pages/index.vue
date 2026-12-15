@@ -316,9 +316,10 @@ async function submitSuggestion() {
 useSeoMeta({
   title: 'Real-time status of popular services',
   description:
-    'Aggregated status of popular services, taken directly from their official status pages. See what is down right now.',
+    'Aggregated status of popular services, taken from official status pages and user-run HTTP monitors. See what is down right now.',
   ogTitle: 'DownRadar — is it down right now?',
-  ogDescription: 'Live status of popular services, straight from their official status pages.',
+  ogDescription:
+    'Live status of popular services, from official status pages and user-run HTTP monitors.',
   ogType: 'website',
 })
 </script>
@@ -328,7 +329,8 @@ useSeoMeta({
     <section class="mb-8">
       <h1 class="text-3xl font-bold tracking-tight">Is it down right now?</h1>
       <p class="mt-2 opacity-70">
-        Status taken directly from each service's official status page. No crowdsourced guessing.
+        Status taken from official status pages and user-run HTTP monitors. No crowdsourced
+        guessing.
       </p>
     </section>
 
@@ -352,7 +354,15 @@ useSeoMeta({
           <VendorLogo :src="v.logoUrl" :name="v.name" :size="32" />
           <div class="min-w-0 flex-1">
             <p class="truncate font-medium">{{ v.name }}</p>
-            <p class="text-xs opacity-60">{{ v.category || 'service' }}</p>
+            <p class="text-xs opacity-60">
+              <template v-if="v.kind === 'monitor'">
+                Monitored by {{ v.ownerName || 'a user' }}
+                <template v-if="v.pollIntervalSeconds">
+                  &middot; HTTP ping every {{ monitorIntervalOptionLabel(v.pollIntervalSeconds) }}
+                </template>
+              </template>
+              <template v-else>{{ v.category || 'service' }}</template>
+            </p>
           </div>
           <StatusBadge :status="v.status" size="xs" />
         </NuxtLink>
@@ -586,8 +596,12 @@ useSeoMeta({
                     <StatusBadge :status="v.status" size="sm" />
                   </span>
                 </div>
-                <p class="flex items-center gap-1.5 text-xs opacity-60">
-                  <span>{{ v.category || 'service' }}</span>
+                <p class="flex flex-wrap items-center gap-1.5 text-xs opacity-60">
+                  <template v-if="v.kind === 'monitor'">
+                    <span class="badge badge-info badge-xs">User monitor</span>
+                    <span>Monitored by {{ v.ownerName || 'a user' }}</span>
+                  </template>
+                  <span v-else>{{ v.category || 'service' }}</span>
                   <span
                     v-if="privateSlugs.has(v.slug)"
                     class="badge badge-ghost badge-sm"
@@ -595,6 +609,9 @@ useSeoMeta({
                   >
                     private
                   </span>
+                </p>
+                <p v-if="v.kind === 'monitor' && v.pollIntervalSeconds" class="text-xs opacity-60">
+                  HTTP ping every {{ monitorIntervalOptionLabel(v.pollIntervalSeconds) }}
                 </p>
               </div>
             </div>

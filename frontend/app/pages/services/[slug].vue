@@ -150,12 +150,20 @@ async function onRemoved() {
                 v-if="meta.service.paused"
                 class="badge badge-warning badge-sm"
                 :title="
-                  meta.service.status === 'no_match'
-                    ? 'Detection is paused; the page is not checked for a profile'
-                    : 'Scheduled polls are paused; the last known state is kept'
+                  isMonitor
+                    ? 'Scheduled checks are paused; the last known state is kept'
+                    : meta.service.status === 'no_match'
+                      ? 'Detection is paused; the page is not checked for a profile'
+                      : 'Scheduled polls are paused; the last known state is kept'
                 "
               >
-                {{ meta.service.status === 'no_match' ? 'Detection paused' : 'Polling paused' }}
+                {{
+                  isMonitor
+                    ? 'Checks paused'
+                    : meta.service.status === 'no_match'
+                      ? 'Detection paused'
+                      : 'Polling paused'
+                }}
               </span>
               <span v-if="meta.service.ownerId && canManageServices" class="badge badge-ghost badge-sm">
                 {{ meta.service.status === 'proposed' ? `suggested by ${meta.service.ownerName}` : `added by ${meta.service.ownerName}` }}
@@ -232,6 +240,19 @@ async function onRemoved() {
 
       <p v-if="pauseError" role="alert" class="alert alert-error mb-4">{{ pauseError }}</p>
 
+      <div v-if="meta.service.paused" role="status" class="alert alert-warning mb-4">
+        <span>
+          <template v-if="isMonitor">
+            Checks are paused for this monitor. The status below is the last known state and may be
+            out of date.
+          </template>
+          <template v-else>
+            Polling is paused for this service. The status below is the last known state and may
+            be out of date.
+          </template>
+        </span>
+      </div>
+
       <VendorStatus
         v-if="detail"
         :vendor="detail"
@@ -245,7 +266,7 @@ async function onRemoved() {
         Nothing has been read from this vendor yet.
       </p>
 
-      <FetchLog v-if="!detail" :slug="slug" :owner-id="meta.service.ownerId" />
+      <FetchLog v-if="!detail" :slug="slug" :owner-id="meta.service.ownerId" :monitor="isMonitor" />
 
       <ServiceEditor
         v-if="editing"
