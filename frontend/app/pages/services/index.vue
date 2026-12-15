@@ -59,7 +59,9 @@ const { data, pending, error, refresh } = useFetch<{ services: AdminService[]; c
 // second request. The tab then narrows the rows here, the way the health and
 // profile filters already do.
 const allServices = computed(() => {
-  const rows = data.value?.services ?? []
+  // Self-monitored sites are managed from their own Monitor menu, not mixed
+  // into the status-page catalogue.
+  const rows = (data.value?.services ?? []).filter((service) => service.kind !== 'monitor')
   // A subscriber cannot restore or purge a row once it is off the site, so it
   // leaves their list when it leaves the site. Staff still see it and decide.
   return canManageServices.value ? rows : rows.filter((service) => service.active)
@@ -592,7 +594,7 @@ async function onSaved() {
 
       <!-- A phone cannot hold five columns without scrolling sideways, so the
            table is for wide screens and the same rows are cards below. -->
-      <div class="hidden overflow-x-auto rounded-box border border-base-300 bg-base-100 shadow-sm md:block">
+      <div v-if="paged.length" class="hidden overflow-x-auto rounded-box border border-base-300 bg-base-100 shadow-sm md:block">
         <table class="table">
           <thead>
             <tr>
@@ -693,7 +695,7 @@ async function onSaved() {
         </table>
       </div>
 
-      <ul class="flex flex-col gap-3 md:hidden">
+      <ul v-if="paged.length" class="flex flex-col gap-3 md:hidden">
         <li
           v-for="s in paged"
           :key="s.slug"

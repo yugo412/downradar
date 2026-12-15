@@ -81,7 +81,8 @@ watch(
             </td>
             <td class="text-sm opacity-70">{{ run.httpStatus ?? '—' }}</td>
             <td class="text-sm opacity-70">
-              <template v-if="run.ok">{{ run.componentsFound }}</template>
+              <template v-if="run.component">{{ run.component }}</template>
+              <template v-else-if="run.ok">{{ run.componentsFound }}</template>
               <template v-else>—</template>
               <span
                 v-if="run.unknownStatuses?.length"

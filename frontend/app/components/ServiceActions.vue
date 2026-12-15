@@ -87,12 +87,37 @@ function run(action: Action) {
   emit(action)
 }
 
-const canPause = computed(
-  () =>
+const canPause = computed(() => {
+  if (!props.service.active) return false
+  if (props.service.kind === 'monitor') {
+    return props.canEdit && props.service.status === 'published'
+  }
+  return (
     props.canManage &&
-    props.service.active &&
-    (props.service.status === 'published' || props.service.status === 'no_match'),
-)
+    (props.service.status === 'published' || props.service.status === 'no_match')
+  )
+})
+
+const pauseNoun = computed(() => {
+  if (props.service.kind === 'monitor') return 'checks'
+  return props.service.status === 'no_match' ? 'detection' : 'polling'
+})
+
+const pauseTitle = computed(() => {
+  if (props.service.kind === 'monitor') {
+    return props.service.paused
+      ? 'Start scheduled checks again and run one now.'
+      : 'Stop scheduled checks and keep the last known state.'
+  }
+  if (props.service.paused) {
+    return props.service.status === 'no_match'
+      ? 'Let the hourly detection attempts continue.'
+      : 'Start scheduled polls again and refresh its page.'
+  }
+  return props.service.status === 'no_match'
+    ? 'Stop trying to match a profile for this page.'
+    : 'Stop scheduled polls and keep the last known state on its page.'
+})
 const canRetry = computed(
   () => props.canManage && props.service.active && props.service.status === 'no_match',
 )
@@ -149,20 +174,11 @@ const hasMenu = computed(
           <button
             type="button"
             :disabled="pausing"
-            :title="
-              service.paused
-                ? (service.status === 'no_match'
-                  ? 'Let the hourly detection attempts continue.'
-                  : 'Start scheduled polls again and refresh its page.')
-                : (service.status === 'no_match'
-                  ? 'Stop trying to match a profile for this page.'
-                  : 'Stop scheduled polls and keep the last known state on its page.')
-            "
+            :title="pauseTitle"
             @click="run('pause')"
           >
             <span v-if="pausing" class="loading loading-spinner loading-xs" />
-            {{ service.paused ? 'Resume' : 'Pause' }}
-            {{ service.status === 'no_match' ? 'detection' : 'polling' }}
+            {{ service.paused ? 'Resume' : 'Pause' }} {{ pauseNoun }}
           </button>
         </li>
 
