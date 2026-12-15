@@ -40,8 +40,9 @@ func NewSlack(client *http.Client) *Slack {
 func (s *Slack) Kind() string { return KindSlack }
 
 type slackCurrent struct {
-	Status      string `json:"status"`
-	DateUpdated string `json:"date_updated"`
+	Status          string          `json:"status"`
+	DateUpdated     string          `json:"date_updated"`
+	ActiveIncidents []slackIncident `json:"active_incidents"`
 }
 
 type slackIncident struct {
@@ -73,22 +74,13 @@ func (s *Slack) Fetch(ctx context.Context, t adapters.Target) (adapters.Report, 
 			fmt.Errorf("slack: %s returned no status", base+slackCurrentPath)
 	}
 
-	health, ok := slackStatus[strings.ToLower(current.Status)]
-	if !ok {
-		health = adapters.HealthUnknown
-	}
+	health := slackHealthOf(current)
 
 	rep := adapters.Report{
 		FetchedAt:  time.Now().UTC(),
 		HTTPStatus: status,
 		Raw:        currentBody,
 		Global:     health,
-		Components: []adapters.ComponentStatus{{
-			SourceID: "all-services",
-			Name:     "All services",
-			Position: 1,
-			Status:   health,
-		}},
 	}
 
 	historyBody, status, retryAfter, err := s.get(ctx, base+slackHistoryPath)
@@ -127,6 +119,33 @@ func (s *Slack) Fetch(ctx context.Context, t adapters.Target) (adapters.Report, 
 	}
 
 	return rep, nil
+}
+
+// slackHealthOf reads what Slack says the system is doing. Older answers put
+// the state itself in status; the current API answers "active" whenever there
+// is an open incident and carries the severity on each incident's type.
+func slackHealthOf(current slackCurrent) adapters.Health {
+	status := strings.ToLower(current.Status)
+	if health, ok := slackStatus[status]; ok {
+		return health
+	}
+	if status != "active" {
+		return adapters.HealthUnknown
+	}
+
+	health := adapters.HealthUnknown
+	worst := -1
+	for _, incident := range current.ActiveIncidents {
+		incidentHealth, ok := slackStatus[strings.ToLower(incident.Type)]
+		if !ok {
+			incidentHealth = adapters.HealthUnknown
+		}
+		if incidentHealth.Severity() > worst {
+			health = incidentHealth
+			worst = incidentHealth.Severity()
+		}
+	}
+	return health
 }
 
 func (s *Slack) get(ctx context.Context, url string) ([]byte, int, time.Duration, error) {
