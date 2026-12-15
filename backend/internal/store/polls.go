@@ -34,15 +34,16 @@ func (s *Store) NextPollAt(ctx context.Context, serviceID int64) (*time.Time, er
 }
 
 // RecentPollRuns returns the newest fetches of one service. The caller decides
-// how far back to look, and the index on (service_id, created_at desc) keeps
-// that cheap.
+// how far back to look, and the index on (service_id, created_at desc, id desc)
+// lets the query stop at the limit instead of reading the whole service's log.
+// The service id is looked up as a scalar subquery rather than joined, because
+// that is what lets the planner walk the poll_runs index in that order.
 func (s *Store) RecentPollRuns(ctx context.Context, slug string, limit int) ([]PollRunView, error) {
 	rows, err := s.pool.Query(ctx, `
 		select r.id, r.ok, r.http_status, r.components_found, r.unknown_statuses,
 		       coalesce(r.error, ''), r.duration_ms, r.created_at
 		from poll_runs r
-		join services s on s.id = r.service_id
-		where s.slug = $1
+		where r.service_id = (select id from services where slug = $1)
 		order by r.created_at desc, r.id desc
 		limit $2`, slug, limit)
 	if err != nil {
