@@ -150,3 +150,71 @@ func TestStaffComponentListNeedsAServiceThatExists(t *testing.T) {
 		t.Errorf("components of a missing service = %d, want 404: %s", rec.Code, rec.Body.String())
 	}
 }
+
+type componentHistoryAnswer struct {
+	SourceID string               `json:"sourceId"`
+	Days     []store.ComponentDay `json:"days"`
+}
+
+// The history route serves a bar per day for one component, never stores it,
+// and keeps a hidden component for staff only.
+func TestComponentHistoryServesSixtyDays(t *testing.T) {
+	st, router := testRouter(t)
+	ctx := context.Background()
+	slug := alertVendor(t, st)
+
+	id, _, err := st.PublicService(ctx, slug)
+	if err != nil {
+		t.Fatalf("PublicService: %v", err)
+	}
+	if _, err := st.ApplyReport(ctx, id, adapters.Report{
+		Global:    adapters.HealthOK,
+		FetchedAt: time.Now().UTC(),
+		Components: []adapters.ComponentStatus{
+			{SourceID: "web", Name: "Web", Position: 1, Status: adapters.HealthOK},
+		},
+	}); err != nil {
+		t.Fatalf("ApplyReport: %v", err)
+	}
+
+	path := "/api/v1/vendors/" + slug + "/component-history"
+	rec := call(t, router, http.MethodGet, path+"?sourceId=web&offset=420", "", "")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("history = %d: %s", rec.Code, rec.Body.String())
+	}
+	if got := rec.Header().Get("Cache-Control"); got != "no-store" {
+		t.Errorf("Cache-Control = %q, want no-store", got)
+	}
+	var answer componentHistoryAnswer
+	if err := json.Unmarshal(rec.Body.Bytes(), &answer); err != nil {
+		t.Fatalf("decode history: %v", err)
+	}
+	if len(answer.Days) != 60 {
+		t.Fatalf("days = %d, want 60", len(answer.Days))
+	}
+	wantToday := time.Now().In(time.FixedZone("", 420*60)).Format("2006-01-02")
+	last := answer.Days[len(answer.Days)-1]
+	if last.Date != wantToday || last.Status != "ok" {
+		t.Errorf("today = %s %q, want %s ok", last.Date, last.Status, wantToday)
+	}
+
+	if rec := call(t, router, http.MethodGet, path, "", ""); rec.Code != http.StatusBadRequest {
+		t.Errorf("history without a component = %d, want 400", rec.Code)
+	}
+	if rec := call(t, router, http.MethodGet, path+"?sourceId=missing", "", ""); rec.Code != http.StatusNotFound {
+		t.Errorf("history of an unknown component = %d, want 404", rec.Code)
+	}
+
+	staff := testUser(t, st, auth.RoleAdmin)
+	cookie := sessionFor(t, st, staff)
+	if rec := call(t, router, http.MethodPatch, "/api/v1/services/"+slug+"/components",
+		`{"sourceId":"web","hidden":true}`, cookie); rec.Code != http.StatusOK {
+		t.Fatalf("hiding the component = %d: %s", rec.Code, rec.Body.String())
+	}
+	if rec := call(t, router, http.MethodGet, path+"?sourceId=web", "", ""); rec.Code != http.StatusNotFound {
+		t.Errorf("public history of a hidden component = %d, want 404", rec.Code)
+	}
+	if rec := call(t, router, http.MethodGet, path+"?sourceId=web", "", cookie); rec.Code != http.StatusOK {
+		t.Errorf("staff history of a hidden component = %d: %s", rec.Code, rec.Body.String())
+	}
+}

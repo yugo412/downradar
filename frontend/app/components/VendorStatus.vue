@@ -1,5 +1,12 @@
 <script setup lang="ts">
-import type { AlertState, ChannelDeliveryStatus, ComponentStatus, VendorDetail } from '~/types/api'
+import type {
+  AlertState,
+  ChannelDeliveryStatus,
+  ComponentHistory,
+  ComponentHistoryDay,
+  ComponentStatus,
+  VendorDetail,
+} from '~/types/api'
 
 const props = defineProps<{ vendor: VendorDetail; ownerId?: number }>()
 
@@ -135,6 +142,10 @@ watch(canManageServices, (allowed) => {
 watch(
   () => props.vendor.slug,
   () => {
+    openHistory.value = null
+    historyByComponent.value = {}
+    historyError.value = ''
+    historyBusy.value = ''
     void loadAdminComponents()
   },
 )
@@ -157,6 +168,75 @@ async function setComponentHidden(component: ComponentStatus, hidden: boolean) {
     hideError.value = apiError(err, 'Could not change what the page shows.')
   } finally {
     hideBusy.value = ''
+  }
+}
+
+// A component's 60-day bar is read only when its row is opened, so a vendor
+// with hundreds of components does not carry every bar in its page payload.
+const openHistory = ref<string | null>(null)
+const historyByComponent = ref<Record<string, ComponentHistory>>({})
+const historyBusy = ref('')
+const historyError = ref('')
+
+const openHistoryData = computed(() =>
+  openHistory.value ? (historyByComponent.value[openHistory.value] ?? null) : null,
+)
+const openHistoryEmpty = computed(
+  () => !openHistoryData.value?.days.some((day) => day.status),
+)
+
+// Same colours as the state badges, with the unknown state kept grey as its
+// badge is, and a day with no recorded state faded out.
+const HISTORY_CLASS: Record<string, string> = {
+  ok: 'bg-success',
+  maintenance: 'bg-info',
+  degraded: 'bg-warning',
+  partial: 'bg-warning',
+  major: 'bg-error',
+  unknown: 'bg-base-content/25',
+}
+
+function historyClass(status: string): string {
+  return HISTORY_CLASS[status] ?? 'bg-base-content/10'
+}
+
+function dayLabel(day: string): string {
+  const parsed = new Date(`${day}T00:00:00Z`)
+  if (Number.isNaN(parsed.getTime())) return day
+  return parsed.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' })
+}
+
+function dayTooltip(day: ComponentHistoryDay): string {
+  return `${dayLabel(day.date)} · ${day.status ? statusMeta(day.status).label : 'No data'}`
+}
+
+async function toggleHistory(component: ComponentStatus) {
+  if (openHistory.value === component.sourceId) {
+    openHistory.value = null
+    return
+  }
+
+  openHistory.value = component.sourceId
+  historyError.value = ''
+  if (historyByComponent.value[component.sourceId]) return
+
+  historyBusy.value = component.sourceId
+  try {
+    // The day boundary is the reader's, not the server's: the offset is the
+    // browser's distance from UTC in minutes east of it.
+    const offset = -new Date().getTimezoneOffset()
+    const answer = await $fetch<ComponentHistory>(
+      `/api/v1/vendors/${encodeURIComponent(props.vendor.slug)}/component-history`,
+      { query: { sourceId: component.sourceId, offset } },
+    )
+    historyByComponent.value = {
+      ...historyByComponent.value,
+      [component.sourceId]: answer,
+    }
+  } catch (err) {
+    historyError.value = apiError(err, 'Could not read the component history.')
+  } finally {
+    historyBusy.value = ''
   }
 }
 
@@ -603,25 +683,106 @@ const shownComponents = computed(() => {
               </tr>
             </thead>
             <tbody>
-              <tr v-for="c in shownComponents" :key="c.sourceId">
-                <td class="font-medium">
-                  {{ c.name }}
-                  <span v-if="c.hidden" class="badge badge-ghost badge-sm ml-1">Hidden</span>
-                  <button
-                    v-if="canManageServices"
-                    type="button"
-                    class="link mt-1 block cursor-pointer text-xs opacity-70"
-                    :disabled="hideBusy === c.sourceId"
-                    @click="setComponentHidden(c, !c.hidden)"
-                  >
-                    {{ c.hidden ? 'Show on the page' : 'Hide from the page' }}
-                  </button>
-                </td>
-                <td><StatusBadge :status="c.status" size="sm" /></td>
-                <td class="whitespace-nowrap text-right text-sm opacity-60">
-                  <LiveAgo :at="c.changedAt" />
-                </td>
-              </tr>
+              <template v-for="c in shownComponents" :key="c.sourceId">
+                <tr>
+                  <td class="font-medium">
+                    <button
+                      type="button"
+                      class="link inline-flex items-center gap-1 text-left"
+                      :aria-expanded="openHistory === c.sourceId"
+                      :aria-controls="`component-history-${c.sourceId}`"
+                      @click="toggleHistory(c)"
+                    >
+                      <svg
+                        class="h-3.5 w-3.5 shrink-0 transition-transform"
+                        :class="openHistory === c.sourceId ? 'rotate-90' : ''"
+                        viewBox="0 0 20 20"
+                        fill="currentColor"
+                        aria-hidden="true"
+                      >
+                        <path
+                          fill-rule="evenodd"
+                          d="M7.21 14.77a.75.75 0 01.02-1.06L11.168 10 7.23 6.29a.75.75 0 111.04-1.08l4.5 4.25a.75.75 0 010 1.08l-4.5 4.25a.75.75 0 01-1.06-.02z"
+                          clip-rule="evenodd"
+                        />
+                      </svg>
+                      {{ c.name }}
+                    </button>
+                    <span v-if="c.hidden" class="badge badge-ghost badge-sm ml-1">Hidden</span>
+                  </td>
+                  <td><StatusBadge :status="c.status" size="sm" /></td>
+                  <td class="whitespace-nowrap text-right text-sm opacity-60">
+                    <LiveAgo :at="c.changedAt" />
+                  </td>
+                </tr>
+                <tr v-if="openHistory === c.sourceId" :id="`component-history-${c.sourceId}`">
+                  <td colspan="3" class="bg-base-200/30">
+                    <div class="rounded-box border border-base-300 bg-base-100 p-4">
+                      <div class="flex flex-wrap items-center justify-between gap-2 text-sm">
+                        <div class="flex flex-wrap items-center gap-2">
+                          <span class="font-medium">{{ c.name }}</span>
+                          <span :class="statusMeta(c.status).ink">
+                            {{ statusMeta(c.status).label }}
+                          </span>
+                        </div>
+                        <button
+                          v-if="canManageServices"
+                          type="button"
+                          class="btn btn-ghost btn-xs"
+                          :disabled="hideBusy === c.sourceId"
+                          @click="setComponentHidden(c, !c.hidden)"
+                        >
+                          <span
+                            v-if="hideBusy === c.sourceId"
+                            class="loading loading-spinner loading-xs"
+                          />
+                          {{ c.hidden ? 'Show on the page' : 'Hide from the page' }}
+                        </button>
+                      </div>
+
+                      <div
+                        v-if="historyBusy === c.sourceId"
+                        class="flex justify-center py-6"
+                      >
+                        <span class="loading loading-spinner loading-sm" />
+                      </div>
+                      <p
+                        v-else-if="historyError"
+                        role="alert"
+                        class="py-4 text-sm text-error"
+                      >
+                        {{ historyError }}
+                      </p>
+                      <template v-else-if="openHistoryData">
+                        <div
+                          class="mt-3 flex h-8 items-stretch gap-[2px]"
+                          role="img"
+                          :aria-label="`Status history of ${c.name} over the last ${openHistoryData.days.length} days`"
+                        >
+                          <div
+                            v-for="day in openHistoryData.days"
+                            :key="day.date"
+                            class="tooltip tooltip-top min-w-0 flex-1"
+                            :data-tip="dayTooltip(day)"
+                          >
+                            <span
+                              class="block h-full w-full rounded-[2px]"
+                              :class="historyClass(day.status)"
+                            />
+                          </div>
+                        </div>
+                        <div class="mt-2 flex items-center justify-between text-xs opacity-60">
+                          <span>{{ openHistoryData.days.length }} Days Ago</span>
+                          <span>Today</span>
+                        </div>
+                        <p v-if="openHistoryEmpty" class="mt-2 text-xs opacity-60">
+                          No status has been recorded for this component yet.
+                        </p>
+                      </template>
+                    </div>
+                  </td>
+                </tr>
+              </template>
               <tr v-if="!shownComponents.length">
                 <td colspan="3" class="text-center opacity-60">
                   <template v-if="!components.length">No components reported yet.</template>

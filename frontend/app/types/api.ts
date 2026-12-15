@@ -31,6 +31,18 @@ export interface StatusEvent {
   changedAt: string
 }
 
+// One day of a component's bar. Status is empty for a day before the component
+// had any recorded state.
+export interface ComponentHistoryDay {
+  date: string
+  status: Health | ''
+}
+
+export interface ComponentHistory {
+  sourceId: string
+  days: ComponentHistoryDay[]
+}
+
 export interface Incident {
   sourceId: string
   name: string
