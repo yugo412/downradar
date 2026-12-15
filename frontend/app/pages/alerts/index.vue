@@ -103,6 +103,12 @@ function stateOf(alert: AccountAlert) {
 // What a row watches, which is not always the vendor as a whole: the bell lets
 // the components of a status page be ticked off one by one, and the vendor's own
 // status can be watched alongside them.
+function serviceLink(alert: AccountAlert) {
+  return alert.vendorVisibility === 'private'
+    ? `/services/${alert.vendorSlug}`
+    : `/${alert.vendorSlug}`
+}
+
 function watches(alert: AccountAlert) {
   const parts = alert.wholeService ? ['The whole service'] : []
   parts.push(...(alert.components ?? []))
@@ -516,7 +522,7 @@ watch(
             <tbody>
               <tr v-for="alert in paged" :key="alert.id" class="align-top">
                 <td>
-                  <NuxtLink :to="`/${alert.vendorSlug}`" class="link font-medium">
+                  <NuxtLink :to="serviceLink(alert)" class="link font-medium">
                     {{ alert.vendorName }}
                   </NuxtLink>
                   <div class="mt-1">
@@ -556,7 +562,7 @@ watch(
           >
             <div class="flex items-start justify-between gap-3">
               <div class="min-w-0">
-                <NuxtLink :to="`/${alert.vendorSlug}`" class="link font-medium">
+                <NuxtLink :to="serviceLink(alert)" class="link font-medium">
                   {{ alert.vendorName }}
                 </NuxtLink>
                 <div class="mt-1">

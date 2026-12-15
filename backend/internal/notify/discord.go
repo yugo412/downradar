@@ -92,13 +92,15 @@ func (n *Notifier) TestDiscord(ctx context.Context, serviceID int64, webhookURL 
 	}
 
 	alert := store.PendingAlert{
-		Kind:       store.ChannelDiscord,
-		ServiceID:  serviceID,
-		VendorName: snapshot.Name,
-		VendorSlug: snapshot.Slug,
-		FromStatus: "ok",
-		ToStatus:   "major",
-		ChangedAt:  time.Now(),
+		Kind:             store.ChannelDiscord,
+		ServiceID:        serviceID,
+		VendorName:       snapshot.Name,
+		VendorSlug:       snapshot.Slug,
+		VendorVisibility: snapshot.Visibility,
+		VendorKind:       snapshot.Kind,
+		FromStatus:       "ok",
+		ToStatus:         "major",
+		ChangedAt:        time.Now(),
 	}
 	if len(snapshot.Components) > 0 {
 		alert.ComponentName = snapshot.Components[0].Name
@@ -110,12 +112,12 @@ func (n *Notifier) TestDiscord(ctx context.Context, serviceID int64, webhookURL 
 // WelcomeDiscord posts the message a channel gets the moment it is connected,
 // so the person sees the install worked. It is not a delivery and carries no way
 // out, because nothing has been saved to stop yet.
-func (n *Notifier) WelcomeDiscord(ctx context.Context, webhookURL, vendorName, vendorSlug string) error {
+func (n *Notifier) WelcomeDiscord(ctx context.Context, webhookURL, vendorName, vendorSlug, visibility, kind string) error {
 	if strings.TrimSpace(webhookURL) == "" {
 		return errors.New("the discord webhook is empty")
 	}
 
-	page := fmt.Sprintf("%s/%s", n.publicURL, vendorSlug)
+	page := n.pageURL(vendorSlug, visibility)
 	payload := discordPayload{
 		Embeds: []discordEmbed{{
 			Title:       "downradar.info is connected to this channel",
@@ -129,7 +131,7 @@ func (n *Notifier) WelcomeDiscord(ctx context.Context, webhookURL, vendorName, v
 			Components: []discordButton{{
 				Type:  2,
 				Style: 5,
-				Label: "Open status page",
+				Label: pageLinkLabel(kind),
 				URL:   page,
 			}},
 		}},
@@ -163,7 +165,7 @@ func (n *Notifier) discordMessage(alert store.PendingAlert, test bool) discordPa
 		description = "This is a test message from downradar.info.\n\n" + description
 	}
 
-	page := fmt.Sprintf("%s/%s", n.publicURL, alert.VendorSlug)
+	page := n.pageURL(alert.VendorSlug, alert.VendorVisibility)
 	payload := discordPayload{
 		Embeds: []discordEmbed{{
 			Title:       title,
@@ -178,7 +180,7 @@ func (n *Notifier) discordMessage(alert store.PendingAlert, test bool) discordPa
 			Components: []discordButton{{
 				Type:  2,
 				Style: 5,
-				Label: "Open status page",
+				Label: pageLinkLabel(alert.VendorKind),
 				URL:   page,
 			}},
 		}},

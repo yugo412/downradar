@@ -67,6 +67,32 @@ func (n *Notifier) WithTelegram(apiBase string) *Notifier {
 	return n
 }
 
+// pageURL is where a message sends the reader: a public service has its public
+// page at /slug, while a private one lives in the signed-in dashboard at
+// /services/slug so its recipient can open it.
+func (n *Notifier) pageURL(slug, visibility string) string {
+	if visibility == store.VisibilityPrivate {
+		return fmt.Sprintf("%s/services/%s", n.publicURL, slug)
+	}
+	return fmt.Sprintf("%s/%s", n.publicURL, slug)
+}
+
+// pageLinkLabel keeps a monitor message from calling itself a status page.
+func pageLinkLabel(kind string) string {
+	if kind == store.ServiceKindMonitor {
+		return "Open monitor"
+	}
+	return "Open status page"
+}
+
+// emailActionLabel is the button wording in an alert email.
+func emailActionLabel(kind string) string {
+	if kind == store.ServiceKindMonitor {
+		return "View the monitor"
+	}
+	return "View the live status"
+}
+
 // userAgent names this sender on an outbound call, so a receiver sees the site
 // rather than the Go client's default. A webhook that sets its own User-Agent
 // keeps it.
@@ -268,7 +294,8 @@ func (n *Notifier) message(alert store.PendingAlert) (string, string, error) {
 		From:          badgeFor(alert.FromStatus),
 		To:            badgeFor(alert.ToStatus),
 		ChangedAt:     alert.ChangedAt.UTC().Format("2006-01-02 15:04 MST"),
-		URL:           fmt.Sprintf("%s/%s", n.publicURL, alert.VendorSlug),
+		URL:           n.pageURL(alert.VendorSlug, alert.VendorVisibility),
+		ActionLabel:   emailActionLabel(alert.VendorKind),
 		Unsubscribe:   fmt.Sprintf("%s/alerts/unsubscribe?token=%s", n.publicURL, alert.Token),
 	})
 	if err != nil {
@@ -289,6 +316,7 @@ type alertData struct {
 	To            badge
 	ChangedAt     string
 	URL           string
+	ActionLabel   string
 	Unsubscribe   string
 }
 

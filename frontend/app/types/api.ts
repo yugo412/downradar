@@ -329,6 +329,8 @@ export interface AccountAlert {
   vendorSlug: string
   vendorName: string
   vendorStatus: Health
+  vendorVisibility?: Visibility
+  vendorKind?: ServiceKind
   email: string
   state: 'active' | 'paused' | 'unsubscribed'
   createdAt: string
@@ -347,6 +349,8 @@ export interface FeedNotification {
   body: string
   serviceSlug?: string
   serviceName?: string
+  serviceVisibility?: Visibility
+  serviceKind?: ServiceKind
   alertId?: number
   alertVendorSlug?: string
   createdAt: string
@@ -364,6 +368,8 @@ export interface StaffAlert {
   vendorSlug: string
   vendorName: string
   vendorStatus: Health
+  vendorVisibility?: Visibility
+  vendorKind?: ServiceKind
   state: 'active' | 'paused' | 'unsubscribed'
   createdAt: string
   wholeService: boolean

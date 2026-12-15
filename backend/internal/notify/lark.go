@@ -108,13 +108,15 @@ func (n *Notifier) TestLark(ctx context.Context, serviceID int64, webhookURL, se
 	}
 
 	alert := store.PendingAlert{
-		Kind:       store.ChannelLark,
-		ServiceID:  serviceID,
-		VendorName: snapshot.Name,
-		VendorSlug: snapshot.Slug,
-		FromStatus: "ok",
-		ToStatus:   "major",
-		ChangedAt:  time.Now(),
+		Kind:             store.ChannelLark,
+		ServiceID:        serviceID,
+		VendorName:       snapshot.Name,
+		VendorSlug:       snapshot.Slug,
+		VendorVisibility: snapshot.Visibility,
+		VendorKind:       snapshot.Kind,
+		FromStatus:       "ok",
+		ToStatus:         "major",
+		ChangedAt:        time.Now(),
 	}
 	if len(snapshot.Components) > 0 {
 		alert.ComponentName = snapshot.Components[0].Name
@@ -145,7 +147,7 @@ func (n *Notifier) larkMessage(alert store.PendingAlert, test bool) larkPayload 
 		details = "This is a test message from downradar.info.\n\n" + details
 	}
 
-	page := fmt.Sprintf("%s/%s", n.publicURL, alert.VendorSlug)
+	page := n.pageURL(alert.VendorSlug, alert.VendorVisibility)
 	elements := []any{
 		larkDiv{
 			Tag:  "div",
@@ -155,7 +157,7 @@ func (n *Notifier) larkMessage(alert store.PendingAlert, test bool) larkPayload 
 			Tag: "action",
 			Actions: []larkButton{{
 				Tag:  "button",
-				Text: larkText{Tag: "plain_text", Content: "Open status page"},
+				Text: larkText{Tag: "plain_text", Content: pageLinkLabel(alert.VendorKind)},
 				URL:  page,
 				Type: "primary",
 			}},
