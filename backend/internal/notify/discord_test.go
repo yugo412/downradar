@@ -217,7 +217,7 @@ func TestWelcomeDiscordSaysItIsConnected(t *testing.T) {
 
 	n := New(nil, &fakeSender{}, "https://downradar.info", time.Second, quietLogger())
 	if err := n.WelcomeDiscord(context.Background(), server.URL+"/api/webhooks/100/token",
-		"Zz Discord Vendor", "zz-discord-vendor"); err != nil {
+		"Zz Discord Vendor", "zz-discord-vendor", "public", "status_page"); err != nil {
 		t.Fatalf("WelcomeDiscord: %v", err)
 	}
 

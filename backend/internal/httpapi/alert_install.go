@@ -17,13 +17,15 @@ const (
 )
 
 type alertInstallFlow struct {
-	UserID     int64    `json:"user"`
-	ServiceID  int64    `json:"service"`
-	VendorSlug string   `json:"slug"`
-	VendorName string   `json:"name"`
-	Whole      bool     `json:"whole"`
-	Components []string `json:"components,omitempty"`
-	Expires    int64    `json:"exp"`
+	UserID           int64    `json:"user"`
+	ServiceID        int64    `json:"service"`
+	VendorSlug       string   `json:"slug"`
+	VendorName       string   `json:"name"`
+	VendorVisibility string   `json:"visibility,omitempty"`
+	VendorKind       string   `json:"kind,omitempty"`
+	Whole            bool     `json:"whole"`
+	Components       []string `json:"components,omitempty"`
+	Expires          int64    `json:"exp"`
 }
 
 // alertConnectTargets reads what the page had ticked. The list lives in a cookie

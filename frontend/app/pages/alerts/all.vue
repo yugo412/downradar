@@ -35,6 +35,12 @@ function stateOf(alert: StaffAlert) {
 
 // What a row watches, which is not always the vendor as a whole: an alert can
 // watch the vendor's own status, some of its components, or both.
+function serviceLink(alert: StaffAlert) {
+  return alert.vendorVisibility === 'private'
+    ? `/services/${alert.vendorSlug}`
+    : `/${alert.vendorSlug}`
+}
+
 function watches(alert: StaffAlert) {
   const parts = alert.wholeService ? ['The whole service'] : []
   parts.push(...(alert.components ?? []))
@@ -410,7 +416,7 @@ watch(
                 <div class="text-xs break-all opacity-60">{{ alert.subscriberEmail }}</div>
               </td>
               <td>
-                <NuxtLink :to="`/${alert.vendorSlug}`" class="link font-medium">
+                <NuxtLink :to="serviceLink(alert)" class="link font-medium">
                   {{ alert.vendorName }}
                 </NuxtLink>
                 <div class="mt-1">
@@ -448,7 +454,7 @@ watch(
           </div>
 
           <div class="mt-3">
-            <NuxtLink :to="`/${alert.vendorSlug}`" class="link font-medium">
+            <NuxtLink :to="serviceLink(alert)" class="link font-medium">
               {{ alert.vendorName }}
             </NuxtLink>
             <div class="mt-1">

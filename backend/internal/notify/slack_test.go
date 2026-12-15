@@ -234,7 +234,7 @@ func TestWelcomeSlackSaysItIsConnected(t *testing.T) {
 
 	n := New(nil, &fakeSender{}, "https://downradar.info", time.Second, quietLogger())
 	if err := n.WelcomeSlack(context.Background(), server.URL+"/services/T000/B000/XXXX",
-		"Zz Slack Vendor", "zz-slack-vendor"); err != nil {
+		"Zz Slack Vendor", "zz-slack-vendor", "public", "status_page"); err != nil {
 		t.Fatalf("WelcomeSlack: %v", err)
 	}
 
