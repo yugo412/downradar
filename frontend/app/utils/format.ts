@@ -17,7 +17,11 @@ export function timeAgo(iso?: string | null, now: number = Date.now()): string {
   const days = Math.floor(hours / 24)
   if (days < 30) return `${days}d ago`
 
-  return new Date(iso).toISOString().slice(0, 10)
+  // Past a month the age is still a span rather than a date. Weeks run until
+  // six of them, and from day 45 the span is counted in months, then years.
+  if (days < 45) return `${Math.round(days / 7)}w ago`
+  if (days < 365) return `${Math.max(1, Math.floor(days / 30))}mo ago`
+  return `${Math.floor(days / 365)}y ago`
 }
 
 // The same difference written out, for a place that has room for the words.
@@ -38,7 +42,17 @@ export function timeAgoLong(iso?: string | null, now: number = Date.now()): stri
   const days = Math.floor(hours / 24)
   if (days < 30) return `${days} day${days === 1 ? '' : 's'} ago`
 
-  return new Date(iso).toISOString().slice(0, 10)
+  // The same ladder as the short form, in words.
+  if (days < 45) {
+    const weeks = Math.round(days / 7)
+    return `${weeks} week${weeks === 1 ? '' : 's'} ago`
+  }
+  if (days < 365) {
+    const months = Math.max(1, Math.floor(days / 30))
+    return `${months} month${months === 1 ? '' : 's'} ago`
+  }
+  const years = Math.floor(days / 365)
+  return `${years} year${years === 1 ? '' : 's'} ago`
 }
 
 // The same clock read forwards, for something that has not happened yet.
