@@ -55,3 +55,43 @@ func TestApplyReportUsesTheComponentChangeTime(t *testing.T) {
 		t.Errorf("event source_changed_at = %s, want %s", sourceChangedAt, sourceTime)
 	}
 }
+
+// An adapter that owns its component list and reports none clears whatever an
+// older shape left behind, while one that simply sends no components keeps it.
+func TestApplyReportReplacesComponentsOnlyWhenAsked(t *testing.T) {
+	st := integrationStore(t)
+	ctx := context.Background()
+	id := testService(t, st, "zz-test-replace-components")
+
+	if _, err := st.ApplyReport(ctx, id, adapters.Report{
+		Global:    adapters.HealthOK,
+		FetchedAt: time.Now().UTC(),
+		Components: []adapters.ComponentStatus{{
+			SourceID: "c1", Name: "Web", Position: 1, Status: adapters.HealthOK,
+		}},
+	}); err != nil {
+		t.Fatalf("ApplyReport: %v", err)
+	}
+
+	// A report without components and without the flag leaves the row alone.
+	if _, err := st.ApplyReport(ctx, id, adapters.Report{
+		Global:    adapters.HealthOK,
+		FetchedAt: time.Now().UTC(),
+	}); err != nil {
+		t.Fatalf("ApplyReport without replace: %v", err)
+	}
+	if got := countRows(t, st, `select count(*) from components where service_id = $1 and active`, id); got != 1 {
+		t.Fatal("a report without the flag deactivated the component")
+	}
+
+	if _, err := st.ApplyReport(ctx, id, adapters.Report{
+		Global:            adapters.HealthOK,
+		FetchedAt:         time.Now().UTC(),
+		ReplaceComponents: true,
+	}); err != nil {
+		t.Fatalf("ApplyReport with replace: %v", err)
+	}
+	if got := countRows(t, st, `select count(*) from components where service_id = $1 and active`, id); got != 0 {
+		t.Errorf("active components = %d, want 0 after an owning adapter reported none", got)
+	}
+}

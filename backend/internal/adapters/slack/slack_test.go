@@ -51,11 +51,11 @@ func TestSlackFetchRealFixture(t *testing.T) {
 	if rep.Global != adapters.HealthOK {
 		t.Errorf("Global = %q, want ok", rep.Global)
 	}
-	if len(rep.Components) != 1 {
-		t.Fatalf("components = %d, want 1", len(rep.Components))
+	if len(rep.Components) != 0 {
+		t.Errorf("components = %+v, want none: Slack's API no longer reports a per-component breakdown", rep.Components)
 	}
-	if rep.Components[0].Name != "All services" || rep.Components[0].Status != adapters.HealthOK {
-		t.Errorf("component = %+v", rep.Components[0])
+	if !rep.ReplaceComponents {
+		t.Error("ReplaceComponents = false, want true so an old component row is cleared")
 	}
 	if rep.SourceUpdatedAt.IsZero() {
 		t.Error("SourceUpdatedAt is zero")
@@ -107,8 +107,36 @@ func TestSlackStatusVocabulary(t *testing.T) {
 			if rep.Global != want {
 				t.Errorf("Global = %q, want %q", rep.Global, want)
 			}
-			if rep.Components[0].Status != want {
-				t.Errorf("component = %q, want %q", rep.Components[0].Status, want)
+		})
+	}
+}
+
+// The current API answers "active" with the severity on each open incident's
+// type, not in the status field itself.
+func TestSlackActiveStatusTakesSeverityFromIncidents(t *testing.T) {
+	cases := []struct {
+		name    string
+		current string
+		want    adapters.Health
+	}{
+		{"notice", `{"status":"active","active_incidents":[{"type":"notice"}]}`, adapters.HealthDegraded},
+		{"incident", `{"status":"active","active_incidents":[{"type":"incident"}]}`, adapters.HealthPartial},
+		{"outage", `{"status":"active","active_incidents":[{"type":"outage"}]}`, adapters.HealthMajor},
+		{"maintenance", `{"status":"active","active_incidents":[{"type":"maintenance"}]}`, adapters.HealthMaintenance},
+		{"worst wins", `{"status":"active","active_incidents":[{"type":"notice"},{"type":"outage"}]}`, adapters.HealthMajor},
+		{"unknown type", `{"status":"active","active_incidents":[{"type":"something"}]}`, adapters.HealthUnknown},
+		{"active without incidents", `{"status":"active","active_incidents":[]}`, adapters.HealthUnknown},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			srv, adapter := serveSlack(t, tc.current, `[]`)
+			rep, err := adapter.Fetch(context.Background(), adapters.Target{URL: srv.URL})
+			if err != nil {
+				t.Fatalf("Fetch: %v", err)
+			}
+			if rep.Global != tc.want {
+				t.Errorf("Global = %q, want %q", rep.Global, tc.want)
 			}
 		})
 	}

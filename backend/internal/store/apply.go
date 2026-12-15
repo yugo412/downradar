@@ -83,7 +83,7 @@ func (s *Store) ApplyReport(ctx context.Context, serviceID int64, rep adapters.R
 		changed = changed || didChange
 	}
 
-	if len(seen) > 0 {
+	if len(seen) > 0 || rep.ReplaceComponents {
 		if _, err := tx.Exec(ctx, `
 			update components set active = false, updated_at = now()
 			where service_id = $1 and active and source_id <> all($2)`, serviceID, seen,
