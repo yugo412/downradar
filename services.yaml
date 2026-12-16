@@ -295,6 +295,16 @@ profiles:
     active_interval_seconds: 300
     visible: false
 
+  # Kunavo's status page is a Next.js page rendered on the server; it has no
+  # public JSON endpoint, so the service cards are read from the html. Hidden
+  # because it can only ever be Kunavo's page.
+  kunavo:
+    kind: kunavo
+    description: Kunavo's status page, read from the server-rendered page.
+    poll_interval_seconds: 900
+    active_interval_seconds: 300
+    visible: false
+
   # xAI's status page is a custom Next.js app on status.x.ai, and the data it
   # shows lives on data.x.ai. The adapter reads that JSON rather than the page,
   # which also keeps it working when the page host refuses a poller. Hidden
