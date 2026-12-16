@@ -20,6 +20,8 @@ type Store struct {
 	defaultLimits         map[string]int
 	secrets               *secure.Cipher
 	summariesEnabled      bool
+	defaultPollSeconds    int
+	defaultActiveSeconds  int
 }
 
 type Options struct {
@@ -28,6 +30,12 @@ type Options struct {
 	// of limit, keyed by the Limit* constants. The values come from the
 	// environment; what is read afterwards is the row.
 	DefaultLimits map[string]int
+	// DefaultPollInterval and DefaultActiveInterval are the cadences a service
+	// gets when the caller does not choose one. The first applies while the
+	// service is healthy, the second while it has an issue. They come from the
+	// environment so a deployment can slow fetching down without a migration.
+	DefaultPollInterval   time.Duration
+	DefaultActiveInterval time.Duration
 	// AppKey seals the secrets the database keeps. It is a master value rather
 	// than a key: the key is derived from it and never stored.
 	AppKey string
@@ -35,6 +43,14 @@ type Options struct {
 	// stay in the database so turning summaries back on reuses them.
 	DisableSummaries bool
 }
+
+// A service saved before its profile is known has no cadence of its own yet.
+// These fallbacks match the environment defaults and are replaced the moment a
+// profile is written.
+const (
+	defaultPollInterval   = 15 * time.Minute
+	defaultActiveInterval = 5 * time.Minute
+)
 
 func New(ctx context.Context, dsn string, opts Options) (*Store, error) {
 	cfg, err := pgxpool.ParseConfig(dsn)
@@ -60,6 +76,15 @@ func New(ctx context.Context, dsn string, opts Options) (*Store, error) {
 		interval = time.Hour
 	}
 
+	pollInterval := opts.DefaultPollInterval
+	if pollInterval <= 0 {
+		pollInterval = defaultPollInterval
+	}
+	activeInterval := opts.DefaultActiveInterval
+	if activeInterval <= 0 {
+		activeInterval = defaultActiveInterval
+	}
+
 	var secrets *secure.Cipher
 	if strings.TrimSpace(opts.AppKey) != "" {
 		secrets, err = secure.New(opts.AppKey)
@@ -75,6 +100,8 @@ func New(ctx context.Context, dsn string, opts Options) (*Store, error) {
 		defaultLimits:         opts.DefaultLimits,
 		secrets:               secrets,
 		summariesEnabled:      !opts.DisableSummaries,
+		defaultPollSeconds:    int(pollInterval / time.Second),
+		defaultActiveSeconds:  int(activeInterval / time.Second),
 	}, nil
 }
 

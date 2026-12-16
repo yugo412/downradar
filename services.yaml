@@ -49,14 +49,16 @@ detect:
   - statuscake
 
 profiles:
-  # One profile serves dozens of vendors. Change the interval here and every
-  # vendor using it follows.
+  # A profile is fetched every 15 minutes while healthy and every 5 minutes
+  # while an issue is open. These are the server's cadence, not a per-user
+  # choice; existing rows in the services table can be adjusted by hand when
+  # needed. Change an interval here and every vendor using the profile follows.
   statuspage-v2:
     kind: statuspage
     description: Pages hosted by Atlassian Statuspage, read from /api/v2/summary.json.
     endpoint: /api/v2/summary.json
-    poll_interval_seconds: 300     # while healthy
-    active_interval_seconds: 60    # while degraded or down
+    poll_interval_seconds: 900     # while healthy
+    active_interval_seconds: 300    # while degraded or down
 
   # FlashDuty (flashcat.cloud) status pages. They expose no JSON API, so the
   # data has to be read from the Next.js RSC payload embedded in the HTML.
@@ -64,8 +66,8 @@ profiles:
   flashduty:
     kind: flashduty
     description: FlashDuty (flashcat.cloud) pages, read from the data embedded in the page.
-    poll_interval_seconds: 300
-    active_interval_seconds: 60
+    poll_interval_seconds: 900
+    active_interval_seconds: 300
 
   # Status pages hosted by cron-job.org. The page itself is a React app that
   # POSTs to api.cron-job.org with an X-API-Method header, so there is nothing
@@ -75,8 +77,8 @@ profiles:
     kind: cronjob
     description: Pages hosted by cron-job.org, read from its own API.
     endpoint: https://api.cron-job.org/
-    poll_interval_seconds: 300
-    active_interval_seconds: 60
+    poll_interval_seconds: 900
+    active_interval_seconds: 300
 
   # Slack runs its own status page with a small JSON API. It reports a single
   # system status plus an incident history and no per-component breakdown in
@@ -84,8 +86,8 @@ profiles:
   slack:
     kind: slack
     description: Slack's own status page, which reports one system status rather than components.
-    poll_interval_seconds: 300
-    active_interval_seconds: 60
+    poll_interval_seconds: 900
+    active_interval_seconds: 300
     visible: false
 
   # OpenCode runs a bespoke status page. It is not a Statuspage: /api/v2 does
@@ -97,8 +99,8 @@ profiles:
     kind: opencode
     description: OpenCode's own status page, whose components carry a slug instead of a name.
     endpoint: /api/status
-    poll_interval_seconds: 300
-    active_interval_seconds: 60
+    poll_interval_seconds: 900
+    active_interval_seconds: 300
     visible: false
 
   # Lark's own status page is a React app that fetches its service list from
@@ -109,8 +111,8 @@ profiles:
     kind: lark
     description: Lark's own status page, read from the JSON API its page calls.
     endpoint: /api/service/status
-    poll_interval_seconds: 300
-    active_interval_seconds: 60
+    poll_interval_seconds: 900
+    active_interval_seconds: 300
     visible: false
 
   # Status.io is a platform: its own page is one example and the same API serves
@@ -121,8 +123,8 @@ profiles:
     kind: statusio
     description: Pages hosted by Status.io, whose page id is read from the page itself.
     endpoint: /1.0/status/
-    poll_interval_seconds: 300
-    active_interval_seconds: 60
+    poll_interval_seconds: 900
+    active_interval_seconds: 300
 
   # Hund.io is a platform: every customer page is rendered on the server with
   # the same state bar, component groups and incident notices. The component
@@ -131,8 +133,8 @@ profiles:
   hund:
     kind: hund
     description: Pages hosted by Hund.io, read from the page itself.
-    poll_interval_seconds: 300
-    active_interval_seconds: 60
+    poll_interval_seconds: 900
+    active_interval_seconds: 300
 
   # Instatus is a platform: every page serves the same small JSON API under /v3,
   # with the page state in summary.json and the components in components.json.
@@ -141,8 +143,8 @@ profiles:
     kind: instatus
     description: Pages hosted by Instatus, read from the API the page publishes.
     endpoint: /v3/
-    poll_interval_seconds: 300
-    active_interval_seconds: 60
+    poll_interval_seconds: 900
+    active_interval_seconds: 300
 
   # cState is a static status page generator: every site publishes the same
   # JSON document at /index.json, with the overall state, the systems and the
@@ -151,8 +153,8 @@ profiles:
     kind: cstate
     description: Pages built with cState, read from the JSON the page publishes.
     endpoint: /index.json
-    poll_interval_seconds: 300
-    active_interval_seconds: 60
+    poll_interval_seconds: 900
+    active_interval_seconds: 300
 
   # StatusIQ is Site24x7's status page product: the page carries an encoded id
   # in its inline config, and the components, incidents and maintenance come
@@ -161,8 +163,8 @@ profiles:
     kind: statusiq
     description: Pages built with StatusIQ, read from the page and its JSON API.
     endpoint: /sp/api/
-    poll_interval_seconds: 300
-    active_interval_seconds: 60
+    poll_interval_seconds: 900
+    active_interval_seconds: 300
 
   # Sorry is a platform: Pingdom, Postmark and Sorry's own page all answer the
   # same public API. /api/v1/status gives the page and its overall state,
@@ -172,8 +174,8 @@ profiles:
     kind: sorryapp
     description: Pages hosted by Sorry, such as Pingdom and Postmark.
     endpoint: /api/v1/
-    poll_interval_seconds: 300
-    active_interval_seconds: 60
+    poll_interval_seconds: 900
+    active_interval_seconds: 300
 
   # PagerDuty runs its own status pages and they are a platform too. The page
   # publishes a JSON API at its origin: /api/services is the component list,
@@ -184,8 +186,8 @@ profiles:
     kind: pagerduty
     description: PagerDuty status pages, read from the JSON API the page publishes.
     endpoint: /api/
-    poll_interval_seconds: 300
-    active_interval_seconds: 60
+    poll_interval_seconds: 900
+    active_interval_seconds: 300
 
   # Better Stack hosts status pages on their own domains, such as
   # status.sumopod.com. Each page publishes a JSON:API document at /index.json
@@ -195,8 +197,8 @@ profiles:
     kind: betterstack
     description: Better Stack status pages, read from the JSON document at /index.json.
     endpoint: /index.json
-    poll_interval_seconds: 300
-    active_interval_seconds: 60
+    poll_interval_seconds: 900
+    active_interval_seconds: 300
 
   # SolarWinds (Squadcast) hosts status pages as a product, such as
   # status.flip.id. A page is a Next.js app with no API of its own: its
@@ -206,8 +208,8 @@ profiles:
   solarwinds:
     kind: solarwinds
     description: Pages hosted by SolarWinds (Squadcast), read from the data embedded in the page.
-    poll_interval_seconds: 300
-    active_interval_seconds: 60
+    poll_interval_seconds: 900
+    active_interval_seconds: 300
 
   # UptimeRobot hosts status pages as a product. A page carries the id of the
   # public monitor list it is drawn from, and the adapter reads the list from
@@ -215,8 +217,8 @@ profiles:
   uptimerobot:
     kind: uptimerobot
     description: Pages hosted by UptimeRobot, read from the monitor list the page names.
-    poll_interval_seconds: 300
-    active_interval_seconds: 60
+    poll_interval_seconds: 900
+    active_interval_seconds: 300
 
   # StatusCake hosts status pages too. The page is rendered on the server, so
   # its status bar and its parent services are read from the html. The children
@@ -224,8 +226,8 @@ profiles:
   statuscake:
     kind: statuscake
     description: Pages hosted by StatusCake, read from the page itself.
-    poll_interval_seconds: 300
-    active_interval_seconds: 60
+    poll_interval_seconds: 900
+    active_interval_seconds: 300
 
   # Auth0 runs a Next.js status page. Its regions, their incidents and the
   # planned maintenance sit in the page data. It is offered in the picker rather
@@ -233,8 +235,8 @@ profiles:
   auth0:
     kind: auth0
     description: Auth0's own status page, read from the data embedded in the page.
-    poll_interval_seconds: 300
-    active_interval_seconds: 60
+    poll_interval_seconds: 900
+    active_interval_seconds: 300
 
   # PayPal publishes the components and the events behind its page as json at
   # the top of the host, while the page a reader is sent to is a deep link.
@@ -242,8 +244,8 @@ profiles:
     kind: paypal
     description: PayPal's status page, read from its own JSON API.
     endpoint: /api/v1/components
-    poll_interval_seconds: 300
-    active_interval_seconds: 60
+    poll_interval_seconds: 900
+    active_interval_seconds: 300
 
   # Railway's status page serves its own json: the component groups, the active
   # incidents and the recent history. The uptime months in it are not a current
@@ -252,16 +254,16 @@ profiles:
     kind: railway
     description: Railway's status page, read from its own JSON API.
     endpoint: /api/status
-    poll_interval_seconds: 300
-    active_interval_seconds: 60
+    poll_interval_seconds: 900
+    active_interval_seconds: 300
 
   # Midtrans renders its status page into the page itself: an overall line and
   # one row per service, with the data centre as the group.
   midtrans:
     kind: midtrans
     description: Midtrans' status page, read from the page itself.
-    poll_interval_seconds: 300
-    active_interval_seconds: 60
+    poll_interval_seconds: 900
+    active_interval_seconds: 300
 
   # Indodax renders its status page with a custom WordPress template: one row
   # per feature, with the state carried by the icon's class. It is offered in
@@ -269,8 +271,8 @@ profiles:
   indodax:
     kind: indodax
     description: Indodax's status page, read from its feature table.
-    poll_interval_seconds: 300
-    active_interval_seconds: 60
+    poll_interval_seconds: 900
+    active_interval_seconds: 300
 
   # Microsoft's status page is a single-page app, but the consumer card reads
   # plain json from /api/posts/m365Consumer. It is hidden from the default
@@ -279,8 +281,8 @@ profiles:
     kind: microsoft
     description: Microsoft 365's consumer status page, read from its own JSON API.
     endpoint: /api/posts/m365Consumer
-    poll_interval_seconds: 300
-    active_interval_seconds: 60
+    poll_interval_seconds: 900
+    active_interval_seconds: 300
     visible: false
 
   # xAI's status page is a custom Next.js app on status.x.ai, and the data it
@@ -290,8 +292,8 @@ profiles:
   xai:
     kind: xai
     description: xAI's status page, read from the JSON its page calls.
-    poll_interval_seconds: 300
-    active_interval_seconds: 60
+    poll_interval_seconds: 900
+    active_interval_seconds: 300
     visible: false
 
   # VocalStack's status page is a custom shell too, and the data it draws lives
@@ -299,8 +301,8 @@ profiles:
   vocalstack:
     kind: vocalstack
     description: VocalStack's status page, read from the JSON its page calls.
-    poll_interval_seconds: 300
-    active_interval_seconds: 60
+    poll_interval_seconds: 900
+    active_interval_seconds: 300
     visible: false
 
   # 2GIS's platform status page is a custom Next.js page, and the data it draws
@@ -309,8 +311,8 @@ profiles:
   twogis:
     kind: twogis
     description: 2GIS's platform status page, read from the JSON its page calls.
-    poll_interval_seconds: 300
-    active_interval_seconds: 60
+    poll_interval_seconds: 900
+    active_interval_seconds: 300
     visible: false
 
   # Biznet Gio's status page is an Alpine frontend, and the data it draws lives
@@ -320,8 +322,8 @@ profiles:
     kind: biznetgio
     description: Biznet Gio's status page, read from the JSON its page calls.
     endpoint: https://status.biznetgio.com:8443/api/
-    poll_interval_seconds: 300
-    active_interval_seconds: 60
+    poll_interval_seconds: 900
+    active_interval_seconds: 300
     visible: false
 
   # Meta's business product pages share one JSON: orgs.json lists every product
@@ -331,8 +333,8 @@ profiles:
     kind: meta
     description: Meta business product status pages, read from the JSON their pages call.
     endpoint: https://metastatus.com/data/
-    poll_interval_seconds: 300
-    active_interval_seconds: 60
+    poll_interval_seconds: 900
+    active_interval_seconds: 300
     visible: false
 
   # Microsoft publishes Azure's status as one large server-rendered matrix,
@@ -353,22 +355,22 @@ profiles:
   google-search:
     kind: google
     description: Google Search's status dashboard, read from its product matrix and JSON.
-    poll_interval_seconds: 300
-    active_interval_seconds: 60
+    poll_interval_seconds: 900
+    active_interval_seconds: 300
     visible: false
 
   google-workspace:
     kind: google
     description: Google Workspace's status dashboard, read from its product matrix and JSON.
-    poll_interval_seconds: 300
-    active_interval_seconds: 60
+    poll_interval_seconds: 900
+    active_interval_seconds: 300
     visible: false
 
   google-cloud:
     kind: google
     description: Google Cloud's status dashboard, read from its product matrix and JSON.
-    poll_interval_seconds: 300
-    active_interval_seconds: 60
+    poll_interval_seconds: 900
+    active_interval_seconds: 300
     visible: false
 
   # A profile to choose by hand, not one the detect queue can reach: it answers
@@ -379,5 +381,5 @@ profiles:
   ping:
     kind: ping
     description: Watches any web address by asking for it, for a service with no status page.
-    poll_interval_seconds: 300
-    active_interval_seconds: 60
+    poll_interval_seconds: 900
+    active_interval_seconds: 300

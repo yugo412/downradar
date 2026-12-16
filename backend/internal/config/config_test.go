@@ -54,3 +54,29 @@ func TestSummaryEnabled(t *testing.T) {
 		})
 	}
 }
+
+func TestFetchCadenceComesFromEnv(t *testing.T) {
+	t.Setenv("POLL_INTERVAL", "30m")
+	t.Setenv("ACTIVE_INTERVAL", "90s")
+
+	cfg := Load()
+	if cfg.PollInterval != 30*time.Minute {
+		t.Errorf("PollInterval = %v", cfg.PollInterval)
+	}
+	if cfg.ActiveInterval != 90*time.Second {
+		t.Errorf("ActiveInterval = %v", cfg.ActiveInterval)
+	}
+}
+
+func TestFetchCadenceFallsBackWhenUnsetOrInvalid(t *testing.T) {
+	t.Setenv("POLL_INTERVAL", "")
+	t.Setenv("ACTIVE_INTERVAL", "not-a-duration")
+
+	cfg := Load()
+	if cfg.PollInterval != 15*time.Minute {
+		t.Errorf("PollInterval = %v", cfg.PollInterval)
+	}
+	if cfg.ActiveInterval != 5*time.Minute {
+		t.Errorf("ActiveInterval = %v", cfg.ActiveInterval)
+	}
+}
