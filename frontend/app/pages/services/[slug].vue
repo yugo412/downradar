@@ -3,7 +3,7 @@ import type { AdminService, VendorDetail } from '~/types/api'
 
 definePageMeta({ middleware: 'authenticated', ssr: false })
 
-const { user, canManageServices } = useAuth()
+const { user, canManageServices, isAdmin } = useAuth()
 const now = useNow()
 
 const route = useRoute()
@@ -49,27 +49,41 @@ const canPause = computed(() => {
 const pauseLabel = computed(() => {
   const current = meta.value?.service
   if (!current) return ''
-  const action = current.paused ? 'Resume' : 'Pause'
-  if (current.kind === 'monitor') return `${action} checks`
-  return `${action} ${current.status === 'no_match' ? 'detection' : 'polling'}`
+  if (current.kind === 'monitor') return 'checks'
+  return current.status === 'no_match' ? 'detection' : 'polling'
 })
 
-const pauseTitle = computed(() => {
+const canPin = computed(() => {
+  const current = meta.value?.service
+  if (!current) return false
+  return (
+    isAdmin.value &&
+    current.active &&
+    current.status === 'published' &&
+    (current.kind !== 'monitor' || current.visibility === 'public')
+  )
+})
+
+const canRemove = computed(() => {
+  const current = meta.value?.service
+  if (!current) return false
+  if (current.kind === 'monitor') {
+    return current.active && (canManageServices.value || ownsService.value)
+  }
+  if (current.status === 'proposed') return ownsService.value || canManageServices.value
+  return current.active && (ownsService.value || isAdmin.value)
+})
+
+const removeMessage = computed(() => {
   const current = meta.value?.service
   if (!current) return ''
   if (current.kind === 'monitor') {
-    return current.paused
-      ? 'Start scheduled checks again and run one now.'
-      : 'Stop scheduled checks and keep the last known state.'
+    return `${current.name} is taken off the site and stops being checked. Its history is kept.`
   }
-  if (current.paused) {
-    return current.status === 'no_match'
-      ? 'Let the hourly detection attempts continue.'
-      : 'Start scheduled polls again and refresh its page.'
+  if (current.status === 'proposed') {
+    return `${current.name} was only a suggestion, so it is deleted for good. Nothing else is affected.`
   }
-  return current.status === 'no_match'
-    ? 'Stop trying to match a profile for this page.'
-    : 'Stop scheduled polls and keep the last known state on its page.'
+  return `${current.name} is taken off the site and stops being polled. Its history is kept, and it can be restored from the Removed filter.`
 })
 
 // The row carries the name, so the title can only be filled in once it has
@@ -82,6 +96,11 @@ useSeoMeta({
 const editing = ref(false)
 const pauseBusy = ref(false)
 const pauseError = ref('')
+const pinning = ref(false)
+const pinError = ref('')
+const removing = ref(false)
+const removeBusy = ref(false)
+const removeError = ref('')
 
 async function togglePolling() {
   if (!meta.value) return
@@ -101,6 +120,24 @@ async function togglePolling() {
   }
 }
 
+async function togglePin() {
+  if (!meta.value) return
+
+  pinning.value = true
+  pinError.value = ''
+  try {
+    await $fetch(`/api/v1/services/${slug.value}/pin`, {
+      method: 'POST',
+      body: { pinned: !meta.value.service.pinned },
+    })
+    await Promise.all([refreshMeta(), refreshDetail()])
+  } catch (err) {
+    pinError.value = apiError(err, 'Could not change the pin.')
+  } finally {
+    pinning.value = false
+  }
+}
+
 async function onSaved(service: AdminService) {
   editing.value = false
   // A corrected address is where the row answers from now on.
@@ -111,15 +148,20 @@ async function onSaved(service: AdminService) {
   await Promise.all([refreshMeta(), refreshDetail()])
 }
 
-// A pause is saved from inside the sheet, which stays open. The row and the
-// vendor detail are read again so the badges and the note match it.
-async function onChanged() {
-  await Promise.all([refreshMeta(), refreshDetail()])
-}
+async function confirmRemove() {
+  if (!meta.value) return
 
-async function onRemoved() {
-  editing.value = false
-  await navigateTo(isMonitor.value ? '/monitors' : '/services')
+  removeBusy.value = true
+  removeError.value = ''
+  try {
+    await $fetch(`/api/v1/services/${slug.value}`, { method: 'DELETE' })
+    removing.value = false
+    await navigateTo(isMonitor.value ? '/monitors' : '/services')
+  } catch (err) {
+    removeError.value = apiError(err, 'Could not remove the service.')
+  } finally {
+    removeBusy.value = false
+  }
 }
 </script>
 
@@ -136,9 +178,9 @@ async function onRemoved() {
     <template v-else-if="meta">
       <header class="mt-4 mb-8 flex flex-wrap items-start justify-between gap-4">
         <div class="flex items-start gap-4 min-w-0">
-          <VendorLogo :src="meta.service.logoUrl" :name="meta.service.name" :size="56" />
+          <VendorLogo :src="meta.service.logoUrl" :name="meta.service.name" :size="36" />
           <div class="min-w-0">
-            <h1 class="text-3xl font-bold tracking-tight">{{ meta.service.name }}</h1>
+            <h1 class="text-2xl font-bold tracking-tight sm:text-3xl">{{ meta.service.name }}</h1>
             <div class="mt-1 flex flex-wrap items-center gap-2 text-sm opacity-70">
               <span v-if="isMonitor" class="badge badge-info badge-sm">Monitor</span>
               <span
@@ -169,56 +211,14 @@ async function onRemoved() {
                 {{ meta.service.status === 'proposed' ? `suggested by ${meta.service.ownerName}` : `added by ${meta.service.ownerName}` }}
               </span>
               <span v-if="isMonitor" class="text-xs">
-                {{ monitorIntervalLabel(meta.service.pollIntervalSeconds) }} &middot;
                 {{ monitorCheckCount(meta.service.components) }}
                 <template v-if="meta.service.paused"> &middot; checks paused</template>
                 <template v-else-if="nextCheck"> &middot; next check {{ nextCheck }}</template>
               </span>
-              <a
-                v-if="!isMonitor && meta.service.url"
-                :href="meta.service.url"
-                target="_blank"
-                rel="noopener noreferrer"
-                class="link break-all"
-              >
-                {{ meta.service.url }}
-              </a>
             </div>
           </div>
         </div>
-        <div class="flex flex-wrap items-center gap-2">
-          <button
-            v-if="canPause"
-            type="button"
-            class="btn btn-ghost btn-sm gap-2"
-            :disabled="pauseBusy"
-            :title="pauseTitle"
-            @click="togglePolling"
-          >
-            <span v-if="pauseBusy" class="loading loading-spinner loading-xs" />
-            {{ pauseLabel }}
-          </button>
-          <button
-            v-if="canEdit"
-            type="button"
-            class="btn btn-ghost btn-sm gap-2"
-            @click="editing = true"
-          >
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              class="h-3.5 w-3.5"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              aria-hidden="true"
-            >
-              <path d="m16.862 4.487 1.687-1.688a1.875 1.875 0 1 1 2.652 2.652L6.832 19.82a4.5 4.5 0 0 1-1.897 1.13l-2.685.8.8-2.685a4.5 4.5 0 0 1 1.13-1.897L16.863 4.487Zm0 0L19.5 7.125" />
-            </svg>
-            Quick edit
-          </button>
+        <div class="flex w-full flex-wrap items-center justify-between gap-2 sm:w-auto sm:justify-end">
           <StatusBadge
             v-if="detail"
             :status="detail.status"
@@ -231,6 +231,22 @@ async function onRemoved() {
           >
             {{ serviceStatusLabel(meta.service.status, meta.service.active) }}
           </span>
+          <DetailMenu
+            :name="meta.service.name"
+            :paused="meta.service.paused"
+            :pinned="meta.service.pinned"
+            :can-edit="canEdit"
+            :can-pause="canPause"
+            :can-pin="canPin"
+            :can-remove="canRemove"
+            :pause-label="pauseLabel"
+            :pausing="pauseBusy"
+            :pinning="pinning"
+            @edit="editing = true"
+            @pause="togglePolling"
+            @pin="togglePin"
+            @remove="removing = true"
+          />
         </div>
       </header>
 
@@ -238,7 +254,9 @@ async function onRemoved() {
         First check is pending. Results will appear here after the next check.
       </p>
 
-      <p v-if="pauseError" role="alert" class="alert alert-error mb-4">{{ pauseError }}</p>
+      <p v-if="pauseError || pinError" role="alert" class="alert alert-error mb-4">
+        {{ pauseError || pinError }}
+      </p>
 
       <div v-if="meta.service.paused" role="status" class="alert alert-warning mb-4">
         <span>
@@ -268,14 +286,37 @@ async function onRemoved() {
 
       <FetchLog v-if="!detail" :slug="slug" :owner-id="meta.service.ownerId" :monitor="isMonitor" />
 
+      <p
+        v-if="!detail && !isMonitor && meta.service.url"
+        class="mt-8 text-xs opacity-50"
+      >
+        Source:
+        <a
+          :href="meta.service.url"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="link break-all"
+        >
+          {{ meta.service.url }}
+        </a>
+      </p>
+
       <ServiceEditor
         v-if="editing"
         :slug="slug"
-        show-pin
         @close="editing = false"
         @saved="onSaved"
-        @changed="onChanged"
-        @removed="onRemoved"
+      />
+
+      <ConfirmDialog
+        v-if="removing"
+        :heading="isMonitor ? 'Delete this monitor?' : 'Delete this service?'"
+        :message="removeMessage"
+        :confirm-label="isMonitor ? 'Delete monitor' : 'Delete'"
+        :busy="removeBusy"
+        :error="removeError"
+        @cancel="removing = false"
+        @confirm="confirmRemove"
       />
     </template>
 

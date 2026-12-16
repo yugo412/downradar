@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { AdminService, VendorDetail } from '~/types/api'
 
-const { canManageServices } = useAuth()
+const { user, loaded, canManageServices, isAdmin } = useAuth()
 
 const route = useRoute()
 const slug = computed(() => String(route.params.vendor ?? ''))
@@ -18,7 +18,119 @@ if (error.value?.statusCode === 404) {
 }
 
 const isMonitor = computed(() => vendor.value?.kind === 'monitor')
+
+// The public payload does not carry an owner id, so a signed-in owner asks for
+// their own management row. It says whether the check URLs are theirs to see and
+// which actions the page may offer them.
+const ownerId = ref<number | undefined>(undefined)
+const ownsVendor = ref(false)
+watch(
+  [loaded, user],
+  async () => {
+    ownerId.value = undefined
+    ownsVendor.value = false
+    if (!loaded.value || !user.value || !vendor.value) return
+    try {
+      const res = await $fetch<{ service: AdminService }>(
+        `/api/v1/services/${slug.value}`,
+      )
+      if (res.service.ownerId === user.value.id) {
+        ownerId.value = res.service.ownerId
+        ownsVendor.value = true
+      }
+    } catch {
+      // Not the owner, or the row is not visible to this account.
+    }
+  },
+  { immediate: true },
+)
+
 const editing = ref(false)
+
+// The detail page carries the occasional actions, so the edit sheet is only the
+// fields and Save.
+const canEdit = computed(() => canManageServices.value || ownsVendor.value)
+const canPause = computed(() => {
+  const current = vendor.value
+  if (!current) return false
+  return current.kind === 'monitor' ? canEdit.value : canManageServices.value
+})
+const canPin = computed(() => isAdmin.value && Boolean(vendor.value))
+const canRemove = computed(() => {
+  const current = vendor.value
+  if (!current) return false
+  return current.kind === 'monitor'
+    ? canEdit.value
+    : ownsVendor.value || isAdmin.value
+})
+const pauseLabel = computed(() => (isMonitor.value ? 'checks' : 'polling'))
+const removeMessage = computed(() => {
+  const current = vendor.value
+  if (!current) return ''
+  return current.kind === 'monitor'
+    ? `${current.name} is taken off the site and stops being checked. Its history is kept.`
+    : `${current.name} is taken off the site and stops being polled. Its history is kept.`
+})
+
+const pausing = ref(false)
+const pinning = ref(false)
+const pauseError = ref('')
+const pinError = ref('')
+const removing = ref(false)
+const removeBusy = ref(false)
+const removeError = ref('')
+
+async function togglePolling() {
+  if (!vendor.value) return
+
+  pausing.value = true
+  pauseError.value = ''
+  try {
+    await $fetch(`/api/v1/services/${slug.value}`, {
+      method: 'PATCH',
+      body: { paused: !vendor.value.paused },
+    })
+    await refresh()
+  } catch (err) {
+    pauseError.value = apiError(err, 'Could not change polling.')
+  } finally {
+    pausing.value = false
+  }
+}
+
+async function togglePin() {
+  if (!vendor.value) return
+
+  pinning.value = true
+  pinError.value = ''
+  try {
+    await $fetch(`/api/v1/services/${slug.value}/pin`, {
+      method: 'POST',
+      body: { pinned: !vendor.value.pinned },
+    })
+    await refresh()
+  } catch (err) {
+    pinError.value = apiError(err, 'Could not change the pin.')
+  } finally {
+    pinning.value = false
+  }
+}
+
+async function confirmRemove() {
+  if (!vendor.value) return
+
+  removeBusy.value = true
+  removeError.value = ''
+  try {
+    await $fetch(`/api/v1/services/${slug.value}`, { method: 'DELETE' })
+    removing.value = false
+    await navigateTo(isMonitor.value ? '/monitors' : '/services')
+  } catch (err) {
+    removeError.value = apiError(err, 'Could not remove the service.')
+  } finally {
+    removeBusy.value = false
+  }
+}
 
 async function onSaved(service: AdminService) {
   editing.value = false
@@ -30,38 +142,22 @@ async function onSaved(service: AdminService) {
   await refresh()
 }
 
-// Pausing keeps the sheet open, so the page around it has to pick up the new
-// state on its own: the note above the status is part of what changed.
-async function onChanged() {
-  await refresh()
-}
-
-// A removed service stops having a page to come back to, so the reader lands on
-// the list where it can be restored from the Removed filter.
-async function onRemoved() {
-  editing.value = false
-  await navigateTo(isMonitor.value ? '/monitors' : '/services')
-}
-
 useHead({ titleTemplate: null })
 
 if (vendor.value) {
   const name = vendor.value.name
   const paused = Boolean(vendor.value.paused)
   const monitor = vendor.value.kind === 'monitor'
-  const interval = vendor.value.pollIntervalSeconds
-    ? monitorIntervalOptionLabel(vendor.value.pollIntervalSeconds)
-    : ''
   if (monitor) {
     useSeoMeta({
       title: paused ? `${name} status: checks paused` : `${name} status: user-monitored checks`,
       description: paused
         ? `The last known ${name} status from a user-run HTTP monitor before checks were paused. It may be out of date.`
-        : `Live status of ${name} from a user-run HTTP monitor${interval ? ` checked every ${interval}` : ''}. See component states and recent changes. Not an official status page.`,
+        : `Live status of ${name} from its public monitor, with component states and recent changes.`,
       ogTitle: paused ? `${name} status: checks paused` : `${name} status: user-monitored checks`,
       ogDescription: paused
         ? `Last known status from a user-run HTTP monitor before checks were paused.`
-        : `Live status from a user-run HTTP monitor${interval ? ` checked every ${interval}` : ''}. Not an official status page.`,
+        : `Live status from ${name}'s public monitor.`,
       ogType: 'website',
     })
     defineOgImage(
@@ -71,7 +167,7 @@ if (vendor.value) {
         name,
         description: paused
           ? 'Last known status and components from a user-run HTTP monitor. Checks are paused, so this may be out of date.'
-          : `User-run HTTP checks${interval ? ` every ${interval}` : ''}. Status, components and recent changes.`,
+          : 'Status, components and recent changes from its public monitor.',
         address: `downradar.info/${vendor.value.slug}`,
       },
       { alt: `${name} monitor on DownRadar` },
@@ -115,55 +211,15 @@ if (vendor.value) {
 
     <template v-else-if="vendor">
       <header class="mt-4 mb-8 flex flex-wrap items-start justify-between gap-4">
-        <div class="flex items-start gap-4 min-w-0">
-          <VendorLogo :src="vendor.logoUrl" :name="vendor.name" :size="56" />
-          <div class="min-w-0">
-            <h1 class="text-3xl font-bold tracking-tight">
+        <div class="min-w-0">
+          <div class="flex items-center gap-3">
+            <VendorLogo :src="vendor.logoUrl" :name="vendor.name" :size="36" />
+            <h1 class="text-2xl font-bold tracking-tight sm:text-3xl">
               Is {{ vendor.name }} down right now?
             </h1>
-            <p v-if="vendor.kind !== 'monitor' && vendor.url" class="mt-1 text-sm opacity-70">
-              Source:
-              <a :href="vendor.url" target="_blank" rel="noopener noreferrer" class="link">
-                {{ vendor.url }}
-              </a>
-            </p>
-            <div
-              v-else-if="vendor.kind === 'monitor'"
-              class="mt-2 flex flex-wrap items-center gap-2 text-sm opacity-80"
-            >
-              <span class="badge badge-info badge-sm">User monitor</span>
-              <span>Monitored by {{ vendor.ownerName || 'a DownRadar user' }}</span>
-              <span v-if="vendor.pollIntervalSeconds">
-                &middot; HTTP ping every {{ monitorIntervalOptionLabel(vendor.pollIntervalSeconds) }}
-              </span>
-              <span class="text-xs opacity-70">Not an official status page.</span>
-            </div>
           </div>
         </div>
-        <div class="flex items-center gap-2">
-          <ClientOnly>
-            <button
-              v-if="canManageServices"
-              type="button"
-              class="btn btn-ghost btn-sm gap-2"
-              @click="editing = true"
-            >
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                class="h-3.5 w-3.5"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                aria-hidden="true"
-              >
-                <path d="m16.862 4.487 1.687-1.688a1.875 1.875 0 1 1 2.652 2.652L6.832 19.82a4.5 4.5 0 0 1-1.897 1.13l-2.685.8.8-2.685a4.5 4.5 0 0 1 1.13-1.897L16.863 4.487Zm0 0L19.5 7.125" />
-              </svg>
-              Quick edit
-            </button>
-          </ClientOnly>
+        <div class="flex w-full items-center justify-between gap-2 sm:w-auto sm:justify-end">
           <AlertBell
             :slug="vendor.slug"
             :name="vendor.name"
@@ -175,15 +231,30 @@ if (vendor.value) {
                From md up the whole row sits to the right and the badge goes back
                to the end of it. -->
           <StatusBadge :status="vendor.status" class="order-first md:order-none" />
+          <ClientOnly>
+            <DetailMenu
+              :name="vendor.name"
+              :paused="Boolean(vendor.paused)"
+              :pinned="Boolean(vendor.pinned)"
+              :can-edit="canEdit"
+              :can-pause="canPause"
+              :can-pin="canPin"
+              :can-remove="canRemove"
+              :pause-label="pauseLabel"
+              :pausing="pausing"
+              :pinning="pinning"
+              @edit="editing = true"
+              @pause="togglePolling"
+              @pin="togglePin"
+              @remove="removing = true"
+            />
+          </ClientOnly>
         </div>
       </header>
 
-      <div v-if="vendor.pinned" class="mb-6 flex flex-wrap items-center gap-2 text-sm">
-        <span class="badge badge-primary badge-sm">Pinned</span>
-        <span class="opacity-70">
-          Staff put this service at the top of the board while it is drawing attention.
-        </span>
-      </div>
+      <p v-if="pauseError || pinError" role="alert" class="alert alert-error mb-4">
+        {{ pauseError || pinError }}
+      </p>
 
       <div v-if="vendor.paused" role="status" class="alert alert-warning mb-8">
         <span>
@@ -198,18 +269,27 @@ if (vendor.value) {
         </span>
       </div>
 
-      <VendorStatus :vendor="vendor" />
+      <VendorStatus :vendor="vendor" :owner-id="ownerId" />
 
       <ClientOnly>
         <ServiceEditor
-          v-if="editing && canManageServices"
+          v-if="editing && canEdit"
           :slug="vendor.slug"
-          show-remove
-          show-pin
           @close="editing = false"
           @saved="onSaved"
-          @changed="onChanged"
-          @removed="onRemoved"
+        />
+      </ClientOnly>
+
+      <ClientOnly>
+        <ConfirmDialog
+          v-if="removing"
+          heading="Delete this service?"
+          :message="removeMessage"
+          confirm-label="Delete"
+          :busy="removeBusy"
+          :error="removeError"
+          @cancel="removing = false"
+          @confirm="confirmRemove"
         />
       </ClientOnly>
     </template>

@@ -14,6 +14,14 @@ const { format: formatLocal } = useLocalTime()
 
 const search = ref('')
 const showRemoved = ref(false)
+const expandedChecks = ref(new Set<string>())
+
+function toggleCheckList(slug: string) {
+  const next = new Set(expandedChecks.value)
+  if (next.has(slug)) next.delete(slug)
+  else next.add(slug)
+  expandedChecks.value = next
+}
 
 const adminRows = ref<AdminService[]>([])
 const publicRows = ref<Vendor[]>([])
@@ -83,8 +91,7 @@ const filteredPublic = computed(() => {
   if (!needle) return publicMonitors.value
   return publicMonitors.value.filter((vendor) =>
     vendor.name.toLowerCase().includes(needle) ||
-    vendor.slug.toLowerCase().includes(needle) ||
-    vendor.url.toLowerCase().includes(needle),
+    vendor.slug.toLowerCase().includes(needle),
   )
 })
 
@@ -309,7 +316,6 @@ async function onChanged() {
               <th>Status</th>
               <th>Components</th>
               <th>Last checked</th>
-              <th>Check URL</th>
             </tr>
           </thead>
           <tbody>
@@ -325,18 +331,6 @@ async function onChanged() {
               <td class="whitespace-nowrap text-sm opacity-60">
                 <LiveAgo v-if="m.lastPolledAt" :at="m.lastPolledAt" />
                 <span v-else class="opacity-50">not checked yet</span>
-              </td>
-              <td class="max-w-xs">
-                <a
-                  v-if="m.url"
-                  :href="m.url"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  class="link break-all text-xs"
-                >
-                  {{ m.url }}
-                </a>
-                <span v-else class="text-xs opacity-50">no url</span>
               </td>
             </tr>
           </tbody>
@@ -360,17 +354,6 @@ async function onChanged() {
           </div>
           <div class="mt-2 flex flex-wrap items-center gap-2 text-xs opacity-70">
             <span>{{ m.components }} component{{ m.components === 1 ? '' : 's' }}</span>
-            <span aria-hidden="true">&middot;</span>
-            <a
-              v-if="m.url"
-              :href="m.url"
-              target="_blank"
-              rel="noopener noreferrer"
-              class="link break-all"
-            >
-              {{ m.url }}
-            </a>
-            <span v-else>no url</span>
           </div>
           <div class="mt-1 text-xs opacity-70">
             <template v-if="m.lastPolledAt">checked <LiveAgo :at="m.lastPolledAt" /></template>
@@ -397,12 +380,12 @@ async function onChanged() {
               <th>Status</th>
               <th>Schedule</th>
               <th>Updated</th>
-              <th>Check URL</th>
               <th class="text-right">Actions</th>
             </tr>
           </thead>
           <tbody>
-            <tr v-for="m in filtered" :key="m.slug" class="align-top">
+            <template v-for="m in filtered" :key="m.slug">
+            <tr class="align-top">
               <td>
                 <NuxtLink :to="`/services/${m.slug}`" class="link link-hover font-medium">
                   {{ m.name }}
@@ -435,22 +418,30 @@ async function onChanged() {
               </td>
               <td>
                 <div class="text-xs">{{ monitorIntervalLabel(m.pollIntervalSeconds) }}</div>
-                <div class="text-xs opacity-60">{{ monitorCheckCount(m.components) }}</div>
+                <button
+                  type="button"
+                  class="link mt-0.5 inline-flex items-center gap-1 text-xs"
+                  :aria-expanded="expandedChecks.has(m.slug)"
+                  @click="toggleCheckList(m.slug)"
+                >
+                  {{ monitorCheckCount(m.components) }}
+                  <svg
+                    class="h-3 w-3 transition-transform"
+                    :class="expandedChecks.has(m.slug) ? 'rotate-90' : ''"
+                    viewBox="0 0 20 20"
+                    fill="currentColor"
+                    aria-hidden="true"
+                  >
+                    <path
+                      fill-rule="evenodd"
+                      d="M7.21 14.77a.75.75 0 01.02-1.06L11.168 10 7.23 6.29a.75.75 0 111.04-1.08l4.5 4.25a.75.75 0 010 1.08l-4.5 4.25a.75.75 0 01-1.06-.02z"
+                      clip-rule="evenodd"
+                    />
+                  </svg>
+                </button>
               </td>
               <td class="whitespace-nowrap text-sm opacity-60" :title="formatLocal(m.updatedAt)">
                 <LiveAgo :at="m.updatedAt" />
-              </td>
-              <td class="max-w-xs">
-                <a
-                  v-if="m.url"
-                  :href="m.url"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  class="link break-all text-xs"
-                >
-                  {{ m.url }}
-                </a>
-                <span v-else class="text-xs opacity-50">no url</span>
               </td>
               <td>
                 <div class="flex justify-end">
@@ -474,6 +465,39 @@ async function onChanged() {
                 </div>
               </td>
             </tr>
+            <tr v-if="expandedChecks.has(m.slug)">
+              <td colspan="5" class="bg-base-200/30 p-3">
+                <div class="overflow-hidden rounded-box border border-base-300 bg-base-100">
+                  <table class="table table-sm">
+                    <thead>
+                      <tr>
+                        <th>Component</th>
+                        <th>Check URL</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr v-for="c in m.monitorComponents" :key="c.sourceId">
+                        <td class="font-medium">{{ c.name }}</td>
+                        <td>
+                          <a
+                            :href="c.url"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            class="link break-all font-mono text-xs"
+                          >
+                            {{ c.url }}
+                          </a>
+                        </td>
+                      </tr>
+                      <tr v-if="!m.monitorComponents.length">
+                        <td colspan="2" class="text-sm opacity-70">No checks.</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              </td>
+            </tr>
+            </template>
           </tbody>
         </table>
       </div>
@@ -508,22 +532,54 @@ async function onChanged() {
           </div>
 
           <div class="mt-2 flex flex-wrap items-center gap-2 text-xs opacity-70">
-            <span>
-              {{ monitorIntervalLabel(m.pollIntervalSeconds) }} &middot;
-              {{ monitorCheckCount(m.components) }}
-            </span>
+            <span>{{ monitorIntervalLabel(m.pollIntervalSeconds) }}</span>
             <span aria-hidden="true">&middot;</span>
-            <a
-              v-if="m.url"
-              :href="m.url"
-              target="_blank"
-              rel="noopener noreferrer"
-              class="link break-all"
+            <button
+              type="button"
+              class="link inline-flex items-center gap-1"
+              :aria-expanded="expandedChecks.has(m.slug)"
+              @click="toggleCheckList(m.slug)"
             >
-              {{ m.url }}
-            </a>
-            <span v-else>no url</span>
+              {{ monitorCheckCount(m.components) }}
+              <svg
+                class="h-3 w-3 transition-transform"
+                :class="expandedChecks.has(m.slug) ? 'rotate-90' : ''"
+                viewBox="0 0 20 20"
+                fill="currentColor"
+                aria-hidden="true"
+              >
+                <path
+                  fill-rule="evenodd"
+                  d="M7.21 14.77a.75.75 0 01.02-1.06L11.168 10 7.23 6.29a.75.75 0 111.04-1.08l4.5 4.25a.75.75 0 010 1.08l-4.5 4.25a.75.75 0 01-1.06-.02z"
+                  clip-rule="evenodd"
+                />
+              </svg>
+            </button>
           </div>
+
+          <ul
+            v-if="expandedChecks.has(m.slug)"
+            class="mt-2 divide-y divide-base-300 rounded-box border border-base-300"
+          >
+            <li
+              v-for="c in m.monitorComponents"
+              :key="c.sourceId"
+              class="flex flex-col gap-0.5 p-3"
+            >
+              <span class="text-sm font-medium">{{ c.name }}</span>
+              <a
+                :href="c.url"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="link break-all font-mono text-xs"
+              >
+                {{ c.url }}
+              </a>
+            </li>
+            <li v-if="!m.monitorComponents.length" class="p-3 text-sm opacity-70">
+              No checks.
+            </li>
+          </ul>
 
           <div class="mt-1 text-xs opacity-70" :title="formatLocal(m.updatedAt)">
             updated <LiveAgo :at="m.updatedAt" />
@@ -576,10 +632,8 @@ async function onChanged() {
     <ServiceEditor
       v-if="user && editing"
       :slug="editing.slug"
-      show-pin
       @close="editing = null"
       @saved="onChanged"
-      @removed="onChanged"
     />
 
     <ConfirmDialog

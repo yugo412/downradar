@@ -49,6 +49,12 @@ const rows = ref<Row[]>(
 if (!rows.value.length) rows.value = [newRow()]
 const removedSourceIds = ref<string[]>([])
 
+// Changing a public monitor to private takes it away from everybody but its
+// owner, so the save asks first and says what happens to the other alerts.
+const confirmingPrivate = ref(false)
+const wasPublic = props.initial?.visibility === 'public'
+const goingPrivate = computed(() => wasPublic && visibility.value === 'private')
+
 // Name starts as the first URL's host until the person types their own. Edits
 // keep the saved name; the URL no longer overwrites a name somebody wrote.
 let nameTouched = Boolean(props.initial)
@@ -159,6 +165,14 @@ function validate(): boolean {
 
 function onSubmit() {
   if (!validate()) return
+  if (goingPrivate.value) {
+    confirmingPrivate.value = true
+    return
+  }
+  submit()
+}
+
+function submit() {
   const components: MonitorComponentDraft[] = rows.value.map((row) => ({
     ...(row.sourceId ? { sourceId: row.sourceId } : {}),
     name: row.name.trim(),
@@ -172,6 +186,11 @@ function onSubmit() {
     components,
     removedSourceIds: [...removedSourceIds.value],
   })
+}
+
+function confirmPrivate() {
+  confirmingPrivate.value = false
+  submit()
 }
 </script>
 
@@ -235,6 +254,12 @@ function onSubmit() {
       <span v-if="errors.visibility" role="alert" class="label-text-alt mt-1 text-error">
         {{ errors.visibility }}
       </span>
+      <p
+        v-if="goingPrivate"
+        class="mt-2 rounded-box border border-warning/40 bg-warning/10 p-3 text-xs"
+      >
+        Changing this monitor to private unsubscribes everyone else. Only you keep your alerts.
+      </p>
     </fieldset>
 
     <label class="form-control w-full">
@@ -329,5 +354,15 @@ function onSubmit() {
         {{ submitLabel }}
       </button>
     </div>
+
+    <ConfirmDialog
+      v-if="confirmingPrivate"
+      heading="Make this monitor private?"
+      message="Everyone else who follows this monitor will be unsubscribed. Only your alerts stay."
+      confirm-label="Make private"
+      :busy="busy"
+      @cancel="confirmingPrivate = false"
+      @confirm="confirmPrivate"
+    />
   </form>
 </template>

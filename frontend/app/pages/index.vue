@@ -43,6 +43,13 @@ const privateSlugs = computed(
     ),
 )
 
+// A row that is in the catalogue has a public page, so its card goes there even
+// when the reader owns it. Only a private row, which has no public page, opens
+// the signed in view.
+function vendorLink(v: Vendor) {
+  return privateSlugs.value.has(v.slug) ? `/services/${v.slug}` : `/${v.slug}`
+}
+
 // How a card says the person reading it already watches that service: the bell
 // the site marks an alert with, in the colour of what the alert is doing. A
 // paused alert is still an alert, so the bell stays and says which it is.
@@ -348,20 +355,14 @@ useSeoMeta({
         <NuxtLink
           v-for="v in pinnedVendors"
           :key="v.slug"
-          :to="ownedSlugs.has(v.slug) ? `/services/${v.slug}` : `/${v.slug}`"
+          :to="vendorLink(v)"
           class="flex items-center gap-3 rounded-box border border-base-300 bg-base-100 p-3 transition-colors hover:border-primary"
         >
           <VendorLogo :src="v.logoUrl" :name="v.name" :size="32" />
           <div class="min-w-0 flex-1">
             <p class="truncate font-medium">{{ v.name }}</p>
-            <p class="text-xs opacity-60">
-              <template v-if="v.kind === 'monitor'">
-                Monitored by {{ v.ownerName || 'a user' }}
-                <template v-if="v.pollIntervalSeconds">
-                  &middot; HTTP ping every {{ monitorIntervalOptionLabel(v.pollIntervalSeconds) }}
-                </template>
-              </template>
-              <template v-else>{{ v.category || 'service' }}</template>
+            <p v-if="v.kind !== 'monitor'" class="text-xs opacity-60">
+              {{ v.category || 'service' }}
             </p>
           </div>
           <StatusBadge :status="v.status" size="xs" />
@@ -575,7 +576,7 @@ useSeoMeta({
         <NuxtLink
           v-for="v in visible"
           :key="v.slug"
-          :to="ownedSlugs.has(v.slug) ? `/services/${v.slug}` : `/${v.slug}`"
+          :to="vendorLink(v)"
           class="card bg-base-100 border border-base-300 hover:border-primary transition-colors"
         >
           <div class="card-body p-4">
@@ -596,12 +597,11 @@ useSeoMeta({
                     <StatusBadge :status="v.status" size="sm" />
                   </span>
                 </div>
-                <p class="flex flex-wrap items-center gap-1.5 text-xs opacity-60">
-                  <template v-if="v.kind === 'monitor'">
-                    <span class="badge badge-info badge-xs">User monitor</span>
-                    <span>Monitored by {{ v.ownerName || 'a user' }}</span>
-                  </template>
-                  <span v-else>{{ v.category || 'service' }}</span>
+                <p
+                  v-if="v.kind !== 'monitor' || privateSlugs.has(v.slug)"
+                  class="flex flex-wrap items-center gap-1.5 text-xs opacity-60"
+                >
+                  <span v-if="v.kind !== 'monitor'">{{ v.category || 'service' }}</span>
                   <span
                     v-if="privateSlugs.has(v.slug)"
                     class="badge badge-ghost badge-sm"
@@ -609,9 +609,6 @@ useSeoMeta({
                   >
                     private
                   </span>
-                </p>
-                <p v-if="v.kind === 'monitor' && v.pollIntervalSeconds" class="text-xs opacity-60">
-                  HTTP ping every {{ monitorIntervalOptionLabel(v.pollIntervalSeconds) }}
                 </p>
               </div>
             </div>

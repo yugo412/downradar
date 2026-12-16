@@ -10,6 +10,11 @@ import type {
 
 const props = defineProps<{ vendor: VendorDetail; ownerId?: number }>()
 
+const { user, canManageServices } = useAuth()
+const isOwner = computed(
+  () => props.ownerId != null && props.ownerId === user.value?.id,
+)
+
 const isMonitor = computed(() => props.vendor.kind === 'monitor')
 const incidents = computed(() => props.vendor.incidents ?? [])
 const events = computed(() => props.vendor.recentEvents ?? [])
@@ -26,7 +31,7 @@ const matched = computed(() => {
     (c) =>
       c.name.toLowerCase().includes(needle.value) ||
       (c.group ?? '').toLowerCase().includes(needle.value) ||
-      (c.url ?? '').toLowerCase().includes(needle.value),
+      (isOwner.value && (c.url ?? '').toLowerCase().includes(needle.value)),
   )
 })
 
@@ -71,7 +76,6 @@ const router = useRouter()
 type PublicTab = 'components' | 'incidents' | 'recent'
 type Tab = PublicTab | 'alert' | 'logs'
 
-const { user, canManageServices } = useAuth()
 const tabGroup = useId()
 
 // Staff manage what the public page shows from this same list. The public read
@@ -558,6 +562,7 @@ const shownComponents = computed(() => {
     <details
       v-if="openIncidents.length"
       class="collapse collapse-arrow mb-6 rounded-box border border-base-300 bg-base-100 shadow-sm"
+      open
     >
       <summary class="collapse-title flex items-center gap-2 font-semibold">
         <span class="badge badge-warning badge-sm">{{ openIncidents.length }}</span>
@@ -718,10 +723,11 @@ const shownComponents = computed(() => {
                     </button>
                     <span v-if="c.hidden" class="badge badge-ghost badge-sm ml-1">Hidden</span>
                     <div
-                      v-if="c.url"
+                      v-if="c.url && isOwner"
                       class="mt-0.5 break-all font-mono text-xs font-normal opacity-50"
                     >
                       {{ c.url }}
+                      <span class="ml-1 badge badge-ghost badge-xs">Visible only to you</span>
                     </div>
                   </td>
                   <td><StatusBadge :status="c.status" size="sm" /></td>
@@ -1003,17 +1009,15 @@ const shownComponents = computed(() => {
       </section>
     </LiftedTabs>
 
-    <p v-if="vendor.lastPolledAt" class="mt-8 text-xs opacity-50">
-      Last checked <LiveAgo :at="vendor.lastPolledAt" />.
-      <template v-if="vendor.paused">
-        <template v-if="isMonitor">Checks are paused, so this is the last known state.</template>
-        <template v-else>Polling is paused, so this is the last known state.</template>
-      </template>
-      <template v-else-if="isMonitor && vendor.pollIntervalSeconds">
-        HTTP ping {{ monitorIntervalLabel(vendor.pollIntervalSeconds) }}. Not an official status
-        page.
-      </template>
-      <template v-else>Data is polled every few minutes.</template>
+    <p v-if="isMonitor" class="mt-8 text-xs opacity-50">
+      User monitor<template v-if="vendor.ownerName"> &middot; Monitored by {{ vendor.ownerName }}</template>
+    </p>
+
+    <p v-if="!isMonitor && vendor.url" class="mt-8 text-xs opacity-50">
+      Source:
+      <a :href="vendor.url" target="_blank" rel="noopener noreferrer" class="link break-all">
+        {{ vendor.url }}
+      </a>
     </p>
   </div>
 </template>

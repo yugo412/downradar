@@ -368,9 +368,28 @@ func (s *Store) UpdateMonitor(ctx context.Context, actor Viewer, slug string, pa
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 
-	serviceID, _, err := monitorForEdit(ctx, tx, slug, actor)
+	serviceID, ownerID, err := monitorForEdit(ctx, tx, slug, actor)
 	if err != nil {
 		return err
+	}
+
+	// Making a public monitor private takes it away from everyone who could see
+	// it. Their subscriptions would outlive the access they were made under, so
+	// they are removed here; the owner keeps their own.
+	var previousVisibility string
+	if err := tx.QueryRow(ctx,
+		`select visibility from services where id = $1`, serviceID,
+	).Scan(&previousVisibility); err != nil {
+		return fmt.Errorf("monitors: read visibility of %s: %w", slug, err)
+	}
+	if visibility != nil && *visibility == VisibilityPrivate && previousVisibility != VisibilityPrivate {
+		if _, err := tx.Exec(ctx, `
+			delete from alert_subscriptions
+			where service_id = $1
+			  and (user_id is null or user_id <> $2)`, serviceID, ownerID,
+		); err != nil {
+			return fmt.Errorf("monitors: unsubscribe others from %s: %w", slug, err)
+		}
 	}
 
 	if _, err := tx.Exec(ctx, `

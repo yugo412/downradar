@@ -930,3 +930,65 @@ func TestMonitorTargetValidation(t *testing.T) {
 		t.Errorf("UpdateMonitorComponent with an internal URL = %v, want ErrMonitorURL", err)
 	}
 }
+
+// A public monitor can collect subscribers. When the owner makes it private,
+// everyone else loses their subscription in the same transaction; the owner
+// keeps theirs.
+func TestMakingAMonitorPrivateUnsubscribesEveryoneElse(t *testing.T) {
+	st := integrationStore(t)
+	ctx := context.Background()
+	owner := monitorTestUser(t, st, "subscriber")
+	other := monitorTestUser(t, st, "subscriber")
+
+	slug, err := st.CreateMonitor(ctx, Viewer{UserID: owner.ID}, NewMonitor{
+		Name:       uniqueName("visibility alerts"),
+		Visibility: VisibilityPublic,
+		Components: []MonitorComponentInput{{Name: "Home", URL: "https://visibility-alerts.example.com/"}},
+	})
+	if err != nil {
+		t.Fatalf("CreateMonitor: %v", err)
+	}
+	cleanupMonitorSlug(t, st, slug)
+	serviceID := monitorServiceID(t, st, slug)
+
+	subscriptions := []struct {
+		user  *int64
+		token string
+		email string
+	}{
+		{user: &owner.ID, token: slug + "-owner", email: slug + "-owner@example.com"},
+		{user: &other.ID, token: slug + "-other", email: slug + "-other@example.com"},
+		{user: nil, token: slug + "-guest", email: slug + "-guest@example.com"},
+	}
+	for _, sub := range subscriptions {
+		if err := st.SubscribeAlert(ctx, serviceID, sub.user,
+			EmailOnly(sub.email, sub.token, WholeVendor)); err != nil {
+			t.Fatalf("SubscribeAlert %s: %v", sub.token, err)
+		}
+	}
+
+	private := VisibilityPrivate
+	if err := st.UpdateMonitor(ctx, Viewer{UserID: owner.ID}, slug, MonitorPatch{Visibility: &private}); err != nil {
+		t.Fatalf("UpdateMonitor: %v", err)
+	}
+
+	if got := countRows(t, st, `
+		select count(*) from alert_subscriptions
+		where service_id = $1 and user_id = $2`, serviceID, owner.ID); got != 1 {
+		t.Errorf("owner subscriptions = %d, want 1", got)
+	}
+	if got := countRows(t, st, `
+		select count(*) from alert_subscriptions
+		where service_id = $1 and (user_id is null or user_id <> $2)`, serviceID, owner.ID); got != 0 {
+		t.Errorf("other subscriptions = %d, want none", got)
+	}
+	if got := countRows(t, st, `
+		select count(*) from alert_channels
+		where token = any($1)`, []string{slug + "-other", slug + "-guest"}); got != 0 {
+		t.Errorf("other channels = %d, want none", got)
+	}
+	if got := countRows(t, st, `
+		select count(*) from alert_channels where token = $1`, slug+"-owner"); got != 1 {
+		t.Errorf("owner channel = %d, want it kept", got)
+	}
+}

@@ -855,7 +855,6 @@ async function onSaved() {
       v-if="editing"
       :slug="editing.slug"
       :preset-status="editing.status"
-      show-pin
       @close="editing = null"
       @saved="onSaved"
     />
