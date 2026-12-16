@@ -4,8 +4,10 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"html"
 	"io"
 	"net/http"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -17,6 +19,24 @@ const KindSlack = "slack"
 
 const slackCurrentPath = "/api/v2.0.0/current"
 const slackHistoryPath = "/api/v2.0.0/history"
+
+// The JSON API carries no per-feature states, so the page is read for them.
+const slackPagePath = "/"
+
+var (
+	slackServiceStart = regexp.MustCompile(`<div class="service header align_center">`)
+	slackServiceName  = regexp.MustCompile(`<p class="bold">([^<]+)</p>`)
+	slackServiceState = regexp.MustCompile(`/img/v2/Table(Check|Maintenance|Notice|Incident|Outage)\.png`)
+)
+
+// The page names a feature's state with the little table icon beside it.
+var slackFeature = map[string]adapters.Health{
+	"check":       adapters.HealthOK,
+	"maintenance": adapters.HealthMaintenance,
+	"notice":      adapters.HealthDegraded,
+	"incident":    adapters.HealthPartial,
+	"outage":      adapters.HealthMajor,
+}
 
 var slackStatus = map[string]adapters.Health{
 	"ok":          adapters.HealthOK,
@@ -59,7 +79,7 @@ type slackIncident struct {
 func (s *Slack) Fetch(ctx context.Context, t adapters.Target) (adapters.Report, error) {
 	base := strings.TrimRight(t.URL, "/")
 
-	currentBody, status, retryAfter, err := s.get(ctx, base+slackCurrentPath)
+	currentBody, status, retryAfter, err := s.get(ctx, base+slackCurrentPath, "application/json")
 	if err != nil {
 		return adapters.Report{HTTPStatus: status, RetryAfter: retryAfter, Raw: currentBody}, err
 	}
@@ -84,7 +104,7 @@ func (s *Slack) Fetch(ctx context.Context, t adapters.Target) (adapters.Report, 
 		ReplaceComponents: true,
 	}
 
-	historyBody, status, retryAfter, err := s.get(ctx, base+slackHistoryPath)
+	historyBody, status, retryAfter, err := s.get(ctx, base+slackHistoryPath, "application/json")
 	if err != nil {
 		rep.HTTPStatus = status
 		rep.RetryAfter = retryAfter
@@ -98,6 +118,18 @@ func (s *Slack) Fetch(ctx context.Context, t adapters.Target) (adapters.Report, 
 	if updated, err := time.Parse(time.RFC3339, current.DateUpdated); err == nil {
 		rep.SourceUpdatedAt = updated.UTC()
 	}
+
+	pageBody, status, retryAfter, err := s.get(ctx, base+slackPagePath, "text/html")
+	if err != nil {
+		rep.HTTPStatus = status
+		rep.RetryAfter = retryAfter
+		return rep, err
+	}
+	components, ok := slackComponents(pageBody)
+	if !ok {
+		return rep, fmt.Errorf("slack: %s carried no feature list", base+slackPagePath)
+	}
+	rep.Components = components
 
 	for _, inc := range incidents {
 		item := adapters.Incident{
@@ -149,12 +181,12 @@ func slackHealthOf(current slackCurrent) adapters.Health {
 	return health
 }
 
-func (s *Slack) get(ctx context.Context, url string) ([]byte, int, time.Duration, error) {
+func (s *Slack) get(ctx context.Context, url, accept string) ([]byte, int, time.Duration, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
 		return nil, 0, 0, fmt.Errorf("slack: build request: %w", err)
 	}
-	req.Header.Set("Accept", "application/json")
+	req.Header.Set("Accept", accept)
 	req.Header.Set("User-Agent", adapters.UserAgent)
 
 	resp, err := s.client.Do(req)
@@ -171,6 +203,63 @@ func (s *Slack) get(ctx context.Context, url string) ([]byte, int, time.Duration
 		return body, resp.StatusCode, adapters.RetryAfter(resp), fmt.Errorf("slack: %s returned HTTP %d", url, resp.StatusCode)
 	}
 	return body, resp.StatusCode, 0, nil
+}
+
+// slackComponents reads the Current Status by Feature list. The page wraps each
+// feature in one service header with its name and the table icon that names its
+// state; a page without that section is refused rather than emptying the
+// component list.
+func slackComponents(body []byte) ([]adapters.ComponentStatus, bool) {
+	page := string(body)
+	start := strings.Index(page, `<div id="services">`)
+	if start < 0 {
+		return nil, false
+	}
+	parts := slackServiceStart.Split(page[start:], -1)
+	out := make([]adapters.ComponentStatus, 0, len(parts)-1)
+	for _, part := range parts[1:] {
+		nameMatch := slackServiceName.FindStringSubmatch(part)
+		stateMatch := slackServiceState.FindStringSubmatch(part)
+		if nameMatch == nil || stateMatch == nil {
+			continue
+		}
+		name := strings.TrimSpace(html.UnescapeString(nameMatch[1]))
+		if name == "" {
+			continue
+		}
+		state := strings.ToLower(stateMatch[1])
+		health, ok := slackFeature[state]
+		if !ok {
+			health = adapters.HealthUnknown
+		}
+		out = append(out, adapters.ComponentStatus{
+			SourceID: slackSourceID(name),
+			Name:     name,
+			Group:    "Features",
+			Position: len(out) + 1,
+			Status:   health,
+		})
+	}
+	if len(out) == 0 {
+		return nil, false
+	}
+	return out, true
+}
+
+func slackSourceID(name string) string {
+	var out strings.Builder
+	dash := false
+	for _, r := range strings.ToLower(name) {
+		switch {
+		case r >= 'a' && r <= 'z', r >= '0' && r <= '9':
+			out.WriteRune(r)
+			dash = false
+		case !dash:
+			out.WriteByte('-')
+			dash = true
+		}
+	}
+	return strings.Trim(out.String(), "-")
 }
 
 func init() {

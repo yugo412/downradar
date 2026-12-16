@@ -12,7 +12,13 @@ import (
 	"downradar.info/backend/internal/adapters"
 )
 
-func serveSlack(t *testing.T, current, history string) (*httptest.Server, *Slack) {
+const slackPage = `<div id="services">
+<div class="service header align_center"><p class="bold">Login/SSO</p><img src="/img/v2/TableCheck.png"></div>
+<div class="service header align_center"><p class="bold">Connectivity</p><img src="/img/v2/TableCheck.png"></div>
+<div class="service header align_center"><p class="bold">Messaging</p><img src="/img/v2/TableCheck.png"></div>
+</div>`
+
+func serveSlackPage(t *testing.T, current, history, page string) (*httptest.Server, *Slack) {
 	t.Helper()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
@@ -22,12 +28,20 @@ func serveSlack(t *testing.T, current, history string) (*httptest.Server, *Slack
 		case "/api/v2.0.0/history":
 			w.Header().Set("Content-Type", "application/json")
 			_, _ = w.Write([]byte(history))
+		case "/":
+			w.Header().Set("Content-Type", "text/html")
+			_, _ = w.Write([]byte(page))
 		default:
 			http.NotFound(w, r)
 		}
 	}))
 	t.Cleanup(srv.Close)
 	return srv, NewSlack(srv.Client())
+}
+
+func serveSlack(t *testing.T, current, history string) (*httptest.Server, *Slack) {
+	t.Helper()
+	return serveSlackPage(t, current, history, slackPage)
 }
 
 func TestSlackFetchRealFixture(t *testing.T) {
@@ -51,11 +65,17 @@ func TestSlackFetchRealFixture(t *testing.T) {
 	if rep.Global != adapters.HealthOK {
 		t.Errorf("Global = %q, want ok", rep.Global)
 	}
-	if len(rep.Components) != 0 {
-		t.Errorf("components = %+v, want none: Slack's API no longer reports a per-component breakdown", rep.Components)
+	if len(rep.Components) != 3 {
+		t.Fatalf("components = %d, want the three feature rows", len(rep.Components))
+	}
+	if rep.Components[0].SourceID != "login-sso" || rep.Components[0].Status != adapters.HealthOK {
+		t.Errorf("first feature = %+v", rep.Components[0])
+	}
+	if rep.Components[0].Group != "Features" {
+		t.Errorf("feature group = %q, want Features", rep.Components[0].Group)
 	}
 	if !rep.ReplaceComponents {
-		t.Error("ReplaceComponents = false, want true so an old component row is cleared")
+		t.Error("ReplaceComponents = false, want true so a removed feature is cleared")
 	}
 	if rep.SourceUpdatedAt.IsZero() {
 		t.Error("SourceUpdatedAt is zero")
@@ -159,6 +179,59 @@ func TestSlackUnresolvedIncidentHasNoResolutionTime(t *testing.T) {
 	}
 	if rep.Incidents[0].Impact != "Messaging, Connectivity" {
 		t.Errorf("impact = %q", rep.Incidents[0].Impact)
+	}
+}
+
+func TestSlackReadsFeatureStates(t *testing.T) {
+	features := `<div id="services">
+<div class="service header align_center"><p class="bold">Login/SSO</p><img src="/img/v2/TableCheck.png"></div>
+<div class="service header align_center"><p class="bold">Connectivity</p><img src="/img/v2/TableNotice.png"></div>
+<div class="service header align_center"><p class="bold">Messaging</p><img src="/img/v2/TableIncident.png"></div>
+<div class="service header align_center"><p class="bold">Files</p><img src="/img/v2/TableOutage.png"></div>
+<div class="service header align_center"><p class="bold">Huddles</p><img src="/img/v2/TableMaintenance.png"></div>
+</div>`
+	srv, adapter := serveSlackPage(t, `{"status":"ok"}`, `[]`, features)
+	rep, err := adapter.Fetch(context.Background(), adapters.Target{URL: srv.URL})
+	if err != nil {
+		t.Fatalf("Fetch: %v", err)
+	}
+
+	want := []struct {
+		id     string
+		name   string
+		status adapters.Health
+	}{
+		{"login-sso", "Login/SSO", adapters.HealthOK},
+		{"connectivity", "Connectivity", adapters.HealthDegraded},
+		{"messaging", "Messaging", adapters.HealthPartial},
+		{"files", "Files", adapters.HealthMajor},
+		{"huddles", "Huddles", adapters.HealthMaintenance},
+	}
+	if len(rep.Components) != len(want) {
+		t.Fatalf("components = %d, want %d", len(rep.Components), len(want))
+	}
+	for i, expected := range want {
+		component := rep.Components[i]
+		if component.SourceID != expected.id || component.Name != expected.name ||
+			component.Status != expected.status {
+			t.Errorf("feature %d = %q/%q/%q, want %q/%q/%q", i,
+				component.SourceID, component.Name, component.Status,
+				expected.id, expected.name, expected.status)
+		}
+		if component.Position != i+1 {
+			t.Errorf("feature %d position = %d", i, component.Position)
+		}
+	}
+}
+
+func TestSlackNeedsTheFeatureList(t *testing.T) {
+	srv, adapter := serveSlackPage(t, `{"status":"ok"}`, `[]`, `<html>no feature list</html>`)
+	_, err := adapter.Fetch(context.Background(), adapters.Target{URL: srv.URL})
+	if err == nil {
+		t.Fatal("Fetch returned no error for a page without the feature list")
+	}
+	if !strings.Contains(err.Error(), "no feature list") {
+		t.Errorf("error = %q", err)
 	}
 }
 
