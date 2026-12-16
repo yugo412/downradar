@@ -97,13 +97,15 @@ func (n *Notifier) TestSlack(ctx context.Context, serviceID int64, webhookURL st
 	}
 
 	alert := store.PendingAlert{
-		Kind:       store.ChannelSlack,
-		ServiceID:  serviceID,
-		VendorName: snapshot.Name,
-		VendorSlug: snapshot.Slug,
-		FromStatus: "ok",
-		ToStatus:   "major",
-		ChangedAt:  time.Now(),
+		Kind:             store.ChannelSlack,
+		ServiceID:        serviceID,
+		VendorName:       snapshot.Name,
+		VendorSlug:       snapshot.Slug,
+		VendorVisibility: snapshot.Visibility,
+		VendorKind:       snapshot.Kind,
+		FromStatus:       "ok",
+		ToStatus:         "major",
+		ChangedAt:        time.Now(),
 	}
 	if len(snapshot.Components) > 0 {
 		alert.ComponentName = snapshot.Components[0].Name
@@ -119,7 +121,7 @@ func (n *Notifier) TestSlack(ctx context.Context, serviceID int64, webhookURL st
 // WelcomeSlack posts the message a channel gets the moment it is connected, so
 // the person sees the install worked. It is not a delivery and carries no way
 // out, because nothing has been saved to stop yet.
-func (n *Notifier) WelcomeSlack(ctx context.Context, webhookURL, vendorName, vendorSlug string) error {
+func (n *Notifier) WelcomeSlack(ctx context.Context, webhookURL, vendorName, vendorSlug, visibility, kind string) error {
 	if strings.TrimSpace(webhookURL) == "" {
 		return errors.New("the slack webhook is empty")
 	}
@@ -145,8 +147,8 @@ func (n *Notifier) WelcomeSlack(ctx context.Context, webhookURL, vendorName, ven
 				Type: "actions",
 				Elements: []any{slackButton{
 					Type: "button",
-					Text: slackText{Type: "plain_text", Text: "Open status page", Emoji: true},
-					URL:  fmt.Sprintf("%s/%s", n.publicURL, vendorSlug),
+					Text: slackText{Type: "plain_text", Text: pageLinkLabel(kind), Emoji: true},
+					URL:  n.pageURL(vendorSlug, visibility),
 				}},
 			},
 		},
@@ -195,8 +197,8 @@ func (n *Notifier) slackMessage(alert store.PendingAlert, test bool) (slackPaylo
 				Type: "actions",
 				Elements: []any{slackButton{
 					Type: "button",
-					Text: slackText{Type: "plain_text", Text: "Open status page", Emoji: true},
-					URL:  fmt.Sprintf("%s/%s", n.publicURL, alert.VendorSlug),
+					Text: slackText{Type: "plain_text", Text: pageLinkLabel(alert.VendorKind), Emoji: true},
+					URL:  n.pageURL(alert.VendorSlug, alert.VendorVisibility),
 				}},
 			},
 		},

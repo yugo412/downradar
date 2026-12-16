@@ -13,7 +13,7 @@ const slug = computed(() => String(route.params.vendor ?? ''))
 const origin = useRequestURL().origin
 
 const { data: vendor, error: vendorError } = await useFetch<VendorDetail>(
-  () => `/api/v1/vendors/${slug.value}`,
+  () => `/api/v1/services/${slug.value}/status`,
 )
 
 if (vendorError.value?.statusCode === 404) {

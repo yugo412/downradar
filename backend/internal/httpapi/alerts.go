@@ -118,6 +118,14 @@ type alertRequest struct {
 // subscribeAlert takes what somebody wants to hear about one vendor. An address
 // needs no account, while a webhook hangs off an account; a signed in visitor's id
 // is recorded too. Asking again replaces what is watched with what was chosen.
+
+// alertService resolves a service the signed in caller may manage alerts for:
+// public rows for everyone, private rows for their owner or staff. A row the
+// caller cannot see answers the same not-found as a missing slug.
+func (h *handlers) alertService(r *http.Request, slug string) (store.AlertService, error) {
+	return h.store.AlertService(r.Context(), slug, h.viewer(r))
+}
+
 func (h *handlers) subscribeAlert(w http.ResponseWriter, r *http.Request) {
 	if !h.alertsEnabled {
 		writeJSON(w, http.StatusServiceUnavailable, map[string]string{
@@ -273,7 +281,21 @@ func (h *handlers) subscribeAlert(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	serviceID, name, err := h.store.PublicService(r.Context(), r.PathValue("slug"))
+	var userID *int64
+	var role string
+	var viewer store.Viewer
+	user, err := h.authenticate(r)
+	switch {
+	case err == nil:
+		userID = &user.ID
+		role = user.Role
+		viewer = store.Viewer{UserID: user.ID, IsStaff: auth.CanManageServices(user.Role)}
+	case !errors.Is(err, store.ErrNotFound):
+		h.fail(w, r, err)
+		return
+	}
+
+	svc, err := h.store.AlertService(r.Context(), r.PathValue("slug"), viewer)
 	if errors.Is(err, store.ErrNotFound) {
 		writeJSON(w, http.StatusNotFound, map[string]string{"error": "Vendor not found"})
 		return
@@ -282,6 +304,7 @@ func (h *handlers) subscribeAlert(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, r, err)
 		return
 	}
+	serviceID, name := svc.ID, svc.Name
 
 	// A request that names neither is the older shape and meant the vendor's own
 	// status; the bell only sent that, and an old page sends it still. An empty list
@@ -313,18 +336,6 @@ func (h *handlers) subscribeAlert(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, map[string]string{
 			"error": "Pick at least one thing to be told about",
 		})
-		return
-	}
-
-	var userID *int64
-	var role string
-	user, err := h.authenticate(r)
-	switch {
-	case err == nil:
-		userID = &user.ID
-		role = user.Role
-	case !errors.Is(err, store.ErrNotFound):
-		h.fail(w, r, err)
 		return
 	}
 
@@ -770,7 +781,7 @@ func (h *handlers) testWebhook(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	serviceID, name, err := h.store.PublicService(r.Context(), r.PathValue("slug"))
+	svc, err := h.alertService(r, r.PathValue("slug"))
 	if errors.Is(err, store.ErrNotFound) {
 		writeJSON(w, http.StatusNotFound, map[string]string{"error": "Vendor not found"})
 		return
@@ -779,6 +790,7 @@ func (h *handlers) testWebhook(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, r, err)
 		return
 	}
+	serviceID, name := svc.ID, svc.Name
 
 	user := h.user(r)
 
@@ -854,7 +866,7 @@ func (h *handlers) testTelegram(w http.ResponseWriter, r *http.Request) {
 		botToken = parsed
 	}
 
-	serviceID, name, err := h.store.PublicService(r.Context(), r.PathValue("slug"))
+	svc, err := h.alertService(r, r.PathValue("slug"))
 	if errors.Is(err, store.ErrNotFound) {
 		writeJSON(w, http.StatusNotFound, map[string]string{"error": "Vendor not found"})
 		return
@@ -863,6 +875,7 @@ func (h *handlers) testTelegram(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, r, err)
 		return
 	}
+	serviceID, name := svc.ID, svc.Name
 
 	// The token is a secret a page is never handed back, so a chat that is already
 	// saved is tried with the bot it was saved with.
@@ -914,7 +927,7 @@ func (h *handlers) testSlack(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	serviceID, name, err := h.store.PublicService(r.Context(), r.PathValue("slug"))
+	svc, err := h.alertService(r, r.PathValue("slug"))
 	if errors.Is(err, store.ErrNotFound) {
 		writeJSON(w, http.StatusNotFound, map[string]string{"error": "Vendor not found"})
 		return
@@ -923,6 +936,7 @@ func (h *handlers) testSlack(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, r, err)
 		return
 	}
+	serviceID, name := svc.ID, svc.Name
 
 	// The URL is a secret the page shows masked, so a way that is already saved is
 	// tried with the URL it was saved with when the field is empty.
@@ -973,7 +987,7 @@ func (h *handlers) testDiscord(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	serviceID, name, err := h.store.PublicService(r.Context(), r.PathValue("slug"))
+	svc, err := h.alertService(r, r.PathValue("slug"))
 	if errors.Is(err, store.ErrNotFound) {
 		writeJSON(w, http.StatusNotFound, map[string]string{"error": "Vendor not found"})
 		return
@@ -982,6 +996,7 @@ func (h *handlers) testDiscord(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, r, err)
 		return
 	}
+	serviceID, name := svc.ID, svc.Name
 
 	// A saved URL is tried with the one it was saved with when the field is empty.
 	if webhookURL == "" {
@@ -1031,7 +1046,7 @@ func (h *handlers) testTeams(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	serviceID, name, err := h.store.PublicService(r.Context(), r.PathValue("slug"))
+	svc, err := h.alertService(r, r.PathValue("slug"))
 	if errors.Is(err, store.ErrNotFound) {
 		writeJSON(w, http.StatusNotFound, map[string]string{"error": "Vendor not found"})
 		return
@@ -1040,6 +1055,7 @@ func (h *handlers) testTeams(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, r, err)
 		return
 	}
+	serviceID, name := svc.ID, svc.Name
 
 	// A saved URL is tried with the one it was saved with when the field is empty,
 	// since the page only ever shows it masked.
@@ -1090,7 +1106,7 @@ func (h *handlers) testLark(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	serviceID, name, err := h.store.PublicService(r.Context(), r.PathValue("slug"))
+	svc, err := h.alertService(r, r.PathValue("slug"))
 	if errors.Is(err, store.ErrNotFound) {
 		writeJSON(w, http.StatusNotFound, map[string]string{"error": "Vendor not found"})
 		return
@@ -1099,6 +1115,7 @@ func (h *handlers) testLark(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, r, err)
 		return
 	}
+	serviceID, name := svc.ID, svc.Name
 
 	// A saved URL and its secret are tried when the fields are empty, so the page
 	// does not have to hand back what it shows masked.
@@ -1154,7 +1171,7 @@ func (h *handlers) testNtfy(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	serviceID, name, err := h.store.PublicService(r.Context(), r.PathValue("slug"))
+	svc, err := h.alertService(r, r.PathValue("slug"))
 	if errors.Is(err, store.ErrNotFound) {
 		writeJSON(w, http.StatusNotFound, map[string]string{"error": "Vendor not found"})
 		return
@@ -1163,6 +1180,7 @@ func (h *handlers) testNtfy(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, r, err)
 		return
 	}
+	serviceID, name := svc.ID, svc.Name
 
 	// A saved topic is tried with its token when the fields are empty, so the
 	// page does not have to hand back what it shows masked.
@@ -1226,7 +1244,7 @@ func (h *handlers) setAlertChannelPaused(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
-	serviceID, name, err := h.store.PublicService(r.Context(), r.PathValue("slug"))
+	svc, err := h.alertService(r, r.PathValue("slug"))
 	if errors.Is(err, store.ErrNotFound) {
 		writeJSON(w, http.StatusNotFound, map[string]string{"error": "Vendor not found"})
 		return
@@ -1235,6 +1253,7 @@ func (h *handlers) setAlertChannelPaused(w http.ResponseWriter, r *http.Request)
 		h.fail(w, r, err)
 		return
 	}
+	serviceID, name := svc.ID, svc.Name
 
 	err = h.store.SetChannelPaused(r.Context(), h.user(r).ID, serviceID, body.Kind, body.Paused)
 	if errors.Is(err, store.ErrNotFound) {
@@ -1357,18 +1376,20 @@ func (h *handlers) listStaffAlerts(w http.ResponseWriter, r *http.Request) {
 	views := make([]map[string]any, 0, len(alerts))
 	for _, alert := range alerts {
 		views = append(views, map[string]any{
-			"id":              alert.ID,
-			"subscriberName":  alert.SubscriberName,
-			"subscriberEmail": alert.SubscriberEmail,
-			"guest":           alert.Guest,
-			"vendorSlug":      alert.VendorSlug,
-			"vendorName":      alert.VendorName,
-			"vendorStatus":    alert.VendorStatus,
-			"state":           alert.State(),
-			"createdAt":       alert.CreatedAt,
-			"wholeService":    alert.WholeService,
-			"components":      alert.Components,
-			"channels":        alert.Channels,
+			"id":               alert.ID,
+			"subscriberName":   alert.SubscriberName,
+			"subscriberEmail":  alert.SubscriberEmail,
+			"guest":            alert.Guest,
+			"vendorSlug":       alert.VendorSlug,
+			"vendorName":       alert.VendorName,
+			"vendorStatus":     alert.VendorStatus,
+			"vendorVisibility": alert.VendorVisibility,
+			"vendorKind":       alert.VendorKind,
+			"state":            alert.State(),
+			"createdAt":        alert.CreatedAt,
+			"wholeService":     alert.WholeService,
+			"components":       alert.Components,
+			"channels":         alert.Channels,
 		})
 	}
 
@@ -1390,16 +1411,18 @@ func (h *handlers) listUserAlerts(w http.ResponseWriter, r *http.Request) {
 	views := make([]map[string]any, 0, len(alerts))
 	for _, alert := range alerts {
 		views = append(views, map[string]any{
-			"id":           alert.ID,
-			"vendorSlug":   alert.VendorSlug,
-			"vendorName":   alert.VendorName,
-			"vendorStatus": alert.VendorStatus,
-			"email":        alert.Email,
-			"state":        alert.State(),
-			"createdAt":    alert.CreatedAt,
-			"wholeService": alert.WholeService,
-			"components":   alert.Components,
-			"channels":     alert.Channels,
+			"id":               alert.ID,
+			"vendorSlug":       alert.VendorSlug,
+			"vendorName":       alert.VendorName,
+			"vendorStatus":     alert.VendorStatus,
+			"vendorVisibility": alert.VendorVisibility,
+			"vendorKind":       alert.VendorKind,
+			"email":            alert.Email,
+			"state":            alert.State(),
+			"createdAt":        alert.CreatedAt,
+			"wholeService":     alert.WholeService,
+			"components":       alert.Components,
+			"channels":         alert.Channels,
 		})
 	}
 
@@ -1505,7 +1528,7 @@ func (h *handlers) deleteUserAlertRow(w http.ResponseWriter, r *http.Request) {
 // has here, whether it is paused, what it watches and the last calls. The address is
 // shown in full because it is their own screen; a signed out alert belongs to the address.
 func (h *handlers) getUserAlert(w http.ResponseWriter, r *http.Request) {
-	serviceID, _, err := h.store.PublicService(r.Context(), r.PathValue("slug"))
+	svc, err := h.alertService(r, r.PathValue("slug"))
 	if errors.Is(err, store.ErrNotFound) {
 		writeJSON(w, http.StatusNotFound, map[string]string{"error": "Vendor not found"})
 		return
@@ -1514,6 +1537,7 @@ func (h *handlers) getUserAlert(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, r, err)
 		return
 	}
+	serviceID := svc.ID
 
 	// The calls are read whether or not there is an alert: a webhook can be tried
 	// from the page before anything is saved, and what it answered is worth
@@ -1587,7 +1611,7 @@ func (h *handlers) getUserAlert(w http.ResponseWriter, r *http.Request) {
 // deleteUserAlert is the way out for somebody signed in. The unsubscribe link in
 // an email needs a token; this needs only the account the alert was made with.
 func (h *handlers) deleteUserAlert(w http.ResponseWriter, r *http.Request) {
-	serviceID, name, err := h.store.PublicService(r.Context(), r.PathValue("slug"))
+	svc, err := h.alertService(r, r.PathValue("slug"))
 	if errors.Is(err, store.ErrNotFound) {
 		writeJSON(w, http.StatusNotFound, map[string]string{"error": "Vendor not found"})
 		return
@@ -1596,6 +1620,7 @@ func (h *handlers) deleteUserAlert(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, r, err)
 		return
 	}
+	serviceID, name := svc.ID, svc.Name
 
 	stopped, err := h.store.UnsubscribeUserAlert(r.Context(), h.user(r).ID, serviceID)
 	if err != nil {

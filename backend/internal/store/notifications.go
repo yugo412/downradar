@@ -50,16 +50,18 @@ type NotificationInput struct {
 // ServiceName are for a link to the vendor; AlertID and AlertVendorSlug are for
 // a link to the alert that earned it. ReadAt is nil until the account opens it.
 type NotificationView struct {
-	ID              int64      `json:"id"`
-	Audience        string     `json:"audience"`
-	Title           string     `json:"title"`
-	Body            string     `json:"body"`
-	ServiceSlug     string     `json:"serviceSlug,omitempty"`
-	ServiceName     string     `json:"serviceName,omitempty"`
-	AlertID         *int64     `json:"alertId,omitempty"`
-	AlertVendorSlug string     `json:"alertVendorSlug,omitempty"`
-	CreatedAt       time.Time  `json:"createdAt"`
-	ReadAt          *time.Time `json:"readAt,omitempty"`
+	ID                int64      `json:"id"`
+	Audience          string     `json:"audience"`
+	Title             string     `json:"title"`
+	Body              string     `json:"body"`
+	ServiceSlug       string     `json:"serviceSlug,omitempty"`
+	ServiceName       string     `json:"serviceName,omitempty"`
+	ServiceVisibility string     `json:"serviceVisibility,omitempty"`
+	ServiceKind       string     `json:"serviceKind,omitempty"`
+	AlertID           *int64     `json:"alertId,omitempty"`
+	AlertVendorSlug   string     `json:"alertVendorSlug,omitempty"`
+	CreatedAt         time.Time  `json:"createdAt"`
+	ReadAt            *time.Time `json:"readAt,omitempty"`
 }
 
 // clipText keeps one long error from turning a notice into a wall. It counts
@@ -196,7 +198,7 @@ func notificationRecipients(ctx context.Context, tx pgx.Tx, in NotificationInput
 func (s *Store) Notifications(ctx context.Context, userID int64, limit int) ([]NotificationView, error) {
 	rows, err := s.pool.Query(ctx, `
 		select n.id, n.audience, n.title, n.body,
-		       coalesce(s.slug, ''), coalesce(s.name, ''),
+		       coalesce(s.slug, ''), coalesce(s.name, ''), coalesce(s.visibility, ''), coalesce(s.kind, ''),
 		       n.alert_id, coalesce(av.slug, ''),
 		       n.created_at, r.read_at
 		from notification_recipients r
@@ -216,7 +218,8 @@ func (s *Store) Notifications(ctx context.Context, userID int64, limit int) ([]N
 	for rows.Next() {
 		var n NotificationView
 		if err := rows.Scan(&n.ID, &n.Audience, &n.Title, &n.Body, &n.ServiceSlug,
-			&n.ServiceName, &n.AlertID, &n.AlertVendorSlug, &n.CreatedAt,
+			&n.ServiceName, &n.ServiceVisibility, &n.ServiceKind,
+			&n.AlertID, &n.AlertVendorSlug, &n.CreatedAt,
 			&n.ReadAt); err != nil {
 			return nil, fmt.Errorf("notifications: scan feed: %w", err)
 		}
