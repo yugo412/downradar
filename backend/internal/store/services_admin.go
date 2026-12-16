@@ -178,8 +178,8 @@ type NewService struct {
 // it is given the same intervals the columns declare. They are replaced the
 // moment a profile is written.
 const (
-	defaultPollIntervalSeconds   = 300
-	defaultActiveIntervalSeconds = 60
+	defaultPollIntervalSeconds   = 900
+	defaultActiveIntervalSeconds = 300
 )
 
 // CreateService adds a vendor that is live straight away, which is why the url

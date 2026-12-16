@@ -62,6 +62,12 @@ func TestLoadRealProfiles(t *testing.T) {
 		if p.PollIntervalSeconds <= 0 || p.ActiveIntervalSeconds <= 0 {
 			t.Errorf("%s: invalid interval", name)
 		}
+		if p.PollIntervalSeconds < 900 {
+			t.Errorf("%s: normal interval = %d, want at least 15 minutes", name, p.PollIntervalSeconds)
+		}
+		if p.ActiveIntervalSeconds < 300 {
+			t.Errorf("%s: active interval = %d, want at least 5 minutes", name, p.ActiveIntervalSeconds)
+		}
 		if p.ActiveIntervalSeconds > p.PollIntervalSeconds {
 			t.Errorf("%s: active interval (%d) is slower than normal interval (%d)",
 				name, p.ActiveIntervalSeconds, p.PollIntervalSeconds)
