@@ -285,6 +285,16 @@ profiles:
     active_interval_seconds: 300
     visible: false
 
+  # Shinory's status page is a Vite shell on status.shinory.ru, and the data it
+  # draws lives on status.core.shinory.ru. Hidden because it can only ever be
+  # Shinory's page.
+  shinory:
+    kind: shinory
+    description: Shinory's status page, read from the JSON its page calls.
+    poll_interval_seconds: 900
+    active_interval_seconds: 300
+    visible: false
+
   # xAI's status page is a custom Next.js app on status.x.ai, and the data it
   # shows lives on data.x.ai. The adapter reads that JSON rather than the page,
   # which also keeps it working when the page host refuses a poller. Hidden
