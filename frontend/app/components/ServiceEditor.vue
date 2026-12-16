@@ -118,7 +118,8 @@ const canPin = computed(
     props.showPin &&
     isAdmin.value &&
     Boolean(service.value?.active) &&
-    service.value?.status === 'published',
+    service.value?.status === 'published' &&
+    (service.value?.kind !== 'monitor' || service.value?.visibility === 'public'),
 )
 
 async function togglePin() {

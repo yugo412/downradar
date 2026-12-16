@@ -59,9 +59,12 @@ const { data, pending, error, refresh } = useFetch<{ services: AdminService[]; c
 // second request. The tab then narrows the rows here, the way the health and
 // profile filters already do.
 const allServices = computed(() => {
-  // Self-monitored sites are managed from their own Monitor menu, not mixed
-  // into the status-page catalogue.
-  const rows = (data.value?.services ?? []).filter((service) => service.kind !== 'monitor')
+  // Staff moderate the whole table, monitors included, so a row keeps its owner
+  // and its kind here. A subscriber manages their monitors from /monitors, so
+  // this list stays the status-page catalogue for them.
+  const rows = (data.value?.services ?? []).filter(
+    (service) => canManageServices.value || service.kind !== 'monitor',
+  )
   // A subscriber cannot restore or purge a row once it is off the site, so it
   // leaves their list when it leaves the site. Staff still see it and decide.
   return canManageServices.value ? rows : rows.filter((service) => service.active)
@@ -319,6 +322,9 @@ function ownsService(service: AdminService) {
 // Mirrors what the API enforces: the owner may always remove their own service,
 // staff follow the catalogue rules.
 function canRemove(service: AdminService) {
+  if (service.kind === 'monitor') {
+    return ownsService(service) || canManageServices.value
+  }
   if (ownsService(service)) return true
   if (service.status === 'proposed') return canManageServices.value
   return isAdmin.value
@@ -339,6 +345,9 @@ function detailLink(service: AdminService) {
 
 function removalMessage(service: AdminService | null) {
   if (!service) return ''
+  if (service.kind === 'monitor') {
+    return `${service.name} is taken off the site and stops being checked. Its history is kept.`
+  }
   if (service.status === 'proposed') {
     return `${service.name} was only a suggestion, so it is deleted for good. Nothing else is affected.`
   }
@@ -406,7 +415,12 @@ async function restore(service: AdminService) {
 // Pinning is the admin's. Any live, published row can be pinned; the poll that
 // finds a pinned service operational again takes the pin down by itself.
 function canPin(service: AdminService) {
-  return isAdmin.value && service.active && service.status === 'published'
+  return (
+    isAdmin.value &&
+    service.active &&
+    service.status === 'published' &&
+    (service.kind !== 'monitor' || service.visibility === 'public')
+  )
 }
 
 async function togglePin(service: AdminService) {
@@ -440,13 +454,19 @@ async function togglePolling(service: AdminService) {
       method: 'PATCH',
       body: { paused: !service.paused },
     })
-    actionNotice.value = service.paused
-      ? service.status === 'no_match'
-        ? `${service.name} will be checked for a profile again.`
-        : `${service.name} is being polled again.`
-      : service.status === 'no_match'
-        ? `${service.name} is paused. Detection will not run until it is resumed.`
-        : `${service.name} is paused. Its page keeps the last known state and says it may be out of date.`
+    if (service.kind === 'monitor') {
+      actionNotice.value = service.paused
+        ? `${service.name} is being checked again.`
+        : `${service.name} is paused. Checks stop and the last known state is kept.`
+    } else {
+      actionNotice.value = service.paused
+        ? service.status === 'no_match'
+          ? `${service.name} will be checked for a profile again.`
+          : `${service.name} is being polled again.`
+        : service.status === 'no_match'
+          ? `${service.name} is paused. Detection will not run until it is resumed.`
+          : `${service.name} is paused. Its page keeps the last known state and says it may be out of date.`
+    }
     await refresh()
   } catch (err) {
     actionError.value = apiError(err, 'Could not change polling.')
@@ -493,7 +513,7 @@ async function onSaved() {
         <h1 class="text-2xl font-bold tracking-tight">Services</h1>
         <p class="mt-1 text-sm opacity-70">
           <template v-if="canManageServices">
-            Everything the poller knows about. Suggestions arrive as proposed and wait here.
+            Everything the catalogue holds, monitors included. Suggestions arrive as proposed and wait here.
           </template>
           <template v-else>
             Services you added. A new one is checked against every adapter, and it is published
@@ -617,8 +637,9 @@ async function onSaved() {
                   {{ s.name }}
                 </NuxtLink>
                 <div class="font-mono text-xs opacity-50">/{{ s.slug }}</div>
-                <div v-if="s.pinned" class="mt-1">
-                  <span class="badge badge-primary badge-sm">Pinned</span>
+                <div v-if="s.pinned || s.kind === 'monitor'" class="mt-1 flex flex-wrap gap-1">
+                  <span v-if="s.kind === 'monitor'" class="badge badge-info badge-sm">Monitor</span>
+                  <span v-if="s.pinned" class="badge badge-primary badge-sm">Pinned</span>
                 </div>
                 <div v-if="s.ownerId && canManageServices" class="mt-1">
                   <span class="badge badge-ghost badge-sm" :title="s.ownerEmail">
@@ -641,15 +662,18 @@ async function onSaved() {
                     v-if="s.paused"
                     class="badge badge-warning badge-sm"
                     :title="
-                      s.status === 'no_match'
-                        ? 'Detection is paused; the page is not checked for a profile'
-                        : 'Scheduled polls are paused; the last known state is kept'
+                      s.kind === 'monitor'
+                        ? 'Scheduled checks are paused; the last known state is kept'
+                        : s.status === 'no_match'
+                          ? 'Detection is paused; the page is not checked for a profile'
+                          : 'Scheduled polls are paused; the last known state is kept'
                     "
                   >Paused</span>
                 </div>
               </td>
               <td>
-                <span v-if="s.profile" class="font-mono text-xs">{{ s.profile }}</span>
+                <span v-if="s.kind === 'monitor'" class="text-xs opacity-50">user check</span>
+                <span v-else-if="s.profile" class="font-mono text-xs">{{ s.profile }}</span>
                 <span v-else class="text-xs opacity-50">none</span>
               </td>
               <td class="whitespace-nowrap text-sm opacity-60" :title="formatLocal(s.updatedAt)">
@@ -723,14 +747,19 @@ async function onSaved() {
               <span
                 v-if="s.paused"
                 class="badge badge-warning badge-sm"
-                title="Scheduled polls are paused; the last known state is kept"
+                :title="
+                  s.kind === 'monitor'
+                    ? 'Scheduled checks are paused; the last known state is kept'
+                    : 'Scheduled polls are paused; the last known state is kept'
+                "
               >Paused</span>
             </div>
           </div>
 
           <div class="mt-2 flex flex-wrap items-center gap-2 text-xs opacity-70">
-            <span class="font-mono">{{ s.profile || 'none' }}</span>
-            <span aria-hidden="true">&middot;</span>
+            <span v-if="s.kind === 'monitor'" class="badge badge-info badge-sm">Monitor</span>
+            <span v-if="s.kind !== 'monitor'" class="font-mono">{{ s.profile || 'none' }}</span>
+            <span v-if="s.kind !== 'monitor'" aria-hidden="true">&middot;</span>
             <a
               v-if="s.url"
               :href="s.url"

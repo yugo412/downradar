@@ -119,10 +119,18 @@ const pauseTitle = computed(() => {
     : 'Stop scheduled polls and keep the last known state on its page.'
 })
 const canRetry = computed(
-  () => props.canManage && props.service.active && props.service.status === 'no_match',
+  () =>
+    props.service.kind !== 'monitor' &&
+    props.canManage &&
+    props.service.active &&
+    props.service.status === 'no_match',
 )
 const canPublish = computed(
-  () => props.canManage && props.service.active && props.service.status === 'proposed',
+  () =>
+    props.service.kind !== 'monitor' &&
+    props.canManage &&
+    props.service.active &&
+    props.service.status === 'proposed',
 )
 const canRestore = computed(() => props.canManage && !props.service.active)
 
@@ -223,7 +231,13 @@ const hasMenu = computed(
             type="button"
             class="text-error"
             :disabled="!canRemove"
-            :title="canRemove ? '' : 'Only an admin can remove a published service'"
+            :title="
+              canRemove
+                ? ''
+                : service.kind === 'monitor'
+                  ? 'Only the owner or staff can remove this monitor'
+                  : 'Only an admin can remove a published service'
+            "
             @click="run('remove')"
           >
             Delete
