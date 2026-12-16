@@ -46,8 +46,8 @@ func (s *Store) Services(ctx context.Context) ([]ServiceRow, error) {
 		       s.next_poll_at, s.poll_refusals
 		from services s
 		left join service_state ss on ss.service_id = s.id
-		where s.active and s.status = $1 and not s.paused
-		order by s.slug`, string(StatusPublished))
+		where s.active and s.status = $1 and not s.paused and s.kind = $2
+		order by s.slug`, string(StatusPublished), ServiceKindStatusPage)
 	if err != nil {
 		return nil, fmt.Errorf("services: query: %w", err)
 	}
@@ -91,6 +91,19 @@ func (s *Store) ProposeService(ctx context.Context, name, pageURL string, ownerI
 	return slug, nil
 }
 
+// reservedServiceSlugs are the first path segments the app already answers to.
+// A service with one of these addresses could never be opened at /slug, so the
+// slug picker steps over them as it steps over rows already in the table. The
+// punctuation-stripped forms cover pages served from files with an extension.
+var reservedServiceSlugs = map[string]bool{
+	"about": true, "account": true, "alerts": true, "api": true, "contact": true,
+	"forgot": true, "login": true, "logout": true, "monitor": true, "monitors": true,
+	"notifications": true, "privacy": true, "register": true, "reset": true, "services": true,
+	"terms": true, "tools": true, "users": true, "verify": true, "ping": true,
+	"sitemap-xml": true, "robots-txt": true, "rss-xml": true, "rss-json": true,
+	"favicon-svg": true, "logo-svg": true, "logo-mark-svg": true, "logo-512-png": true,
+}
+
 // uniqueSlug finds a slug that is not taken yet, so two proposals for the same
 // name do not collide.
 func (s *Store) uniqueSlug(ctx context.Context, base string) (string, error) {
@@ -102,6 +115,9 @@ func (s *Store) uniqueSlug(ctx context.Context, base string) (string, error) {
 		candidate := base
 		if i > 1 {
 			candidate = fmt.Sprintf("%s-%d", base, i)
+		}
+		if reservedServiceSlugs[candidate] {
+			continue
 		}
 
 		var exists bool

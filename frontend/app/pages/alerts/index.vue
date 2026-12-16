@@ -103,6 +103,12 @@ function stateOf(alert: AccountAlert) {
 // What a row watches, which is not always the vendor as a whole: the bell lets
 // the components of a status page be ticked off one by one, and the vendor's own
 // status can be watched alongside them.
+function serviceLink(alert: AccountAlert) {
+  return alert.vendorVisibility === 'private'
+    ? `/services/${alert.vendorSlug}`
+    : `/${alert.vendorSlug}`
+}
+
 function watches(alert: AccountAlert) {
   const parts = alert.wholeService ? ['The whole service'] : []
   parts.push(...(alert.components ?? []))
@@ -498,7 +504,7 @@ watch(
 
         <!-- A phone cannot hold five columns without scrolling sideways, so the
              table is for wide screens and the same rows are cards below. -->
-        <div class="hidden overflow-x-auto rounded-box border border-base-300 bg-base-100 shadow-sm md:block">
+        <div v-if="paged.length" class="hidden overflow-x-auto rounded-box border border-base-300 bg-base-100 shadow-sm md:block">
           <table class="table">
             <thead>
               <tr>
@@ -516,7 +522,7 @@ watch(
             <tbody>
               <tr v-for="alert in paged" :key="alert.id" class="align-top">
                 <td>
-                  <NuxtLink :to="`/${alert.vendorSlug}`" class="link font-medium">
+                  <NuxtLink :to="serviceLink(alert)" class="link font-medium">
                     {{ alert.vendorName }}
                   </NuxtLink>
                   <div class="mt-1">
@@ -548,7 +554,7 @@ watch(
           </table>
         </div>
 
-        <ul class="flex flex-col gap-3 md:hidden">
+        <ul v-if="paged.length" class="flex flex-col gap-3 md:hidden">
           <li
             v-for="alert in paged"
             :key="alert.id"
@@ -556,7 +562,7 @@ watch(
           >
             <div class="flex items-start justify-between gap-3">
               <div class="min-w-0">
-                <NuxtLink :to="`/${alert.vendorSlug}`" class="link font-medium">
+                <NuxtLink :to="serviceLink(alert)" class="link font-medium">
                   {{ alert.vendorName }}
                 </NuxtLink>
                 <div class="mt-1">

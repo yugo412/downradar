@@ -35,6 +35,12 @@ function stateOf(alert: StaffAlert) {
 
 // What a row watches, which is not always the vendor as a whole: an alert can
 // watch the vendor's own status, some of its components, or both.
+function serviceLink(alert: StaffAlert) {
+  return alert.vendorVisibility === 'private'
+    ? `/services/${alert.vendorSlug}`
+    : `/${alert.vendorSlug}`
+}
+
 function watches(alert: StaffAlert) {
   const parts = alert.wholeService ? ['The whole service'] : []
   parts.push(...(alert.components ?? []))
@@ -384,7 +390,7 @@ watch(
 
       <!-- A phone cannot hold five columns without scrolling sideways, so the
            table is for wide screens and the same rows are cards below. -->
-      <div class="hidden overflow-x-auto rounded-box border border-base-300 bg-base-100 shadow-sm md:block">
+      <div v-if="paged.length" class="hidden overflow-x-auto rounded-box border border-base-300 bg-base-100 shadow-sm md:block">
         <table class="table">
           <thead>
             <tr>
@@ -410,7 +416,7 @@ watch(
                 <div class="text-xs break-all opacity-60">{{ alert.subscriberEmail }}</div>
               </td>
               <td>
-                <NuxtLink :to="`/${alert.vendorSlug}`" class="link font-medium">
+                <NuxtLink :to="serviceLink(alert)" class="link font-medium">
                   {{ alert.vendorName }}
                 </NuxtLink>
                 <div class="mt-1">
@@ -430,7 +436,7 @@ watch(
         </table>
       </div>
 
-      <ul class="flex flex-col gap-3 md:hidden">
+      <ul v-if="paged.length" class="flex flex-col gap-3 md:hidden">
         <li
           v-for="alert in paged"
           :data-alert-id="alert.id"
@@ -448,7 +454,7 @@ watch(
           </div>
 
           <div class="mt-3">
-            <NuxtLink :to="`/${alert.vendorSlug}`" class="link font-medium">
+            <NuxtLink :to="serviceLink(alert)" class="link font-medium">
               {{ alert.vendorName }}
             </NuxtLink>
             <div class="mt-1">

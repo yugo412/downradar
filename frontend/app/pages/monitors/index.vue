@@ -1,0 +1,661 @@
+<script setup lang="ts">
+import type { AdminService, Vendor } from '~/types/api'
+
+definePageMeta({ ssr: false })
+
+useSeoMeta({
+  title: 'Monitors',
+  description: 'Self-monitored websites checked on a schedule.',
+  robots: 'noindex, nofollow',
+})
+
+const { user, loaded, canManageServices, isAdmin } = useAuth()
+const { format: formatLocal } = useLocalTime()
+
+const search = ref('')
+const showRemoved = ref(false)
+const expandedChecks = ref(new Set<string>())
+
+function toggleCheckList(slug: string) {
+  const next = new Set(expandedChecks.value)
+  if (next.has(slug)) next.delete(slug)
+  else next.add(slug)
+  expandedChecks.value = next
+}
+
+const adminRows = ref<AdminService[]>([])
+const publicRows = ref<Vendor[]>([])
+const pending = ref(true)
+const error = ref(false)
+
+async function load() {
+  pending.value = true
+  error.value = false
+  try {
+    if (user.value) {
+      const res = await $fetch<{ services: AdminService[] }>('/api/v1/services?filter=all')
+      adminRows.value = res.services
+      publicRows.value = []
+    } else {
+      const res = await $fetch<{ vendors: Vendor[] }>('/api/v1/vendors')
+      publicRows.value = res.vendors
+      adminRows.value = []
+    }
+  } catch {
+    error.value = true
+  } finally {
+    pending.value = false
+  }
+}
+
+watch(
+  [loaded, user],
+  () => {
+    if (loaded.value) void load()
+  },
+  { immediate: true },
+)
+
+async function refresh() {
+  await load()
+}
+
+const allMonitors = computed(() =>
+  adminRows.value.filter((service) => service.kind === 'monitor'),
+)
+
+// A subscriber cannot restore a removed monitor, so it leaves their list once
+// it is off the site. Staff still see it and can restore or purge it.
+const scopedMonitors = computed(() => {
+  if (!canManageServices.value) return allMonitors.value.filter((service) => service.active)
+  if (showRemoved.value) return allMonitors.value
+  return allMonitors.value.filter((service) => service.active)
+})
+
+const filtered = computed(() => {
+  const needle = search.value.trim().toLowerCase()
+  if (!needle) return scopedMonitors.value
+  return scopedMonitors.value.filter((service) =>
+    service.name.toLowerCase().includes(needle) ||
+    service.slug.toLowerCase().includes(needle) ||
+    service.url.toLowerCase().includes(needle),
+  )
+})
+
+const publicMonitors = computed(() =>
+  publicRows.value.filter((vendor) => vendor.kind === 'monitor'),
+)
+
+const filteredPublic = computed(() => {
+  const needle = search.value.trim().toLowerCase()
+  if (!needle) return publicMonitors.value
+  return publicMonitors.value.filter((vendor) =>
+    vendor.name.toLowerCase().includes(needle) ||
+    vendor.slug.toLowerCase().includes(needle),
+  )
+})
+
+const matchCount = computed(() =>
+  user.value ? filtered.value.length : filteredPublic.value.length,
+)
+
+const editing = ref<AdminService | null>(null)
+const removing = ref<AdminService | null>(null)
+const removeBusy = ref(false)
+const removeError = ref('')
+const purging = ref<AdminService | null>(null)
+const purgeBusy = ref(false)
+const purgeError = ref('')
+const actionError = ref('')
+const actionNotice = ref('')
+const pausing = ref('')
+const pinBusy = ref('')
+
+function ownsMonitor(monitor: AdminService) {
+  return Boolean(monitor.ownerId && monitor.ownerId === user.value?.id)
+}
+
+function canRemove(monitor: AdminService) {
+  return ownsMonitor(monitor) || canManageServices.value
+}
+
+function canPurge(monitor: AdminService) {
+  return !monitor.active && isAdmin.value
+}
+
+function canPin(monitor: AdminService) {
+  return (
+    isAdmin.value &&
+    monitor.active &&
+    monitor.status === 'published' &&
+    monitor.visibility === 'public'
+  )
+}
+
+function removalMessage(monitor: AdminService | null) {
+  if (!monitor) return ''
+  return `${monitor.name} is taken off the site and stops being checked. Its history is kept.`
+}
+
+function purgeMessage(monitor: AdminService | null) {
+  if (!monitor) return ''
+  return `${monitor.name} is deleted for good, along with its components, status events, poll runs and every alert pointing at it, including alerts that belong to other people. Nothing brings it back.`
+}
+
+async function confirmRemove() {
+  if (!removing.value) return
+  removeBusy.value = true
+  removeError.value = ''
+  try {
+    await $fetch(`/api/v1/services/${removing.value.slug}`, { method: 'DELETE' })
+    actionNotice.value = `${removing.value.name} is taken off the site.`
+    removing.value = null
+    await refresh()
+  } catch (err) {
+    removeError.value = apiError(err)
+  } finally {
+    removeBusy.value = false
+  }
+}
+
+async function confirmPurge() {
+  if (!purging.value) return
+  purgeBusy.value = true
+  purgeError.value = ''
+  try {
+    const name = purging.value.name
+    await $fetch(`/api/v1/services/${purging.value.slug}?force=true`, { method: 'DELETE' })
+    purging.value = null
+    actionError.value = ''
+    actionNotice.value = `${name} and its history are gone for good.`
+    await refresh()
+  } catch (err) {
+    purgeError.value = apiError(err)
+  } finally {
+    purgeBusy.value = false
+  }
+}
+
+async function restore(monitor: AdminService) {
+  actionError.value = ''
+  actionNotice.value = ''
+  try {
+    await $fetch(`/api/v1/services/${monitor.slug}`, {
+      method: 'PATCH',
+      body: { active: true },
+    })
+    actionNotice.value = `${monitor.name} is restored and will be checked again.`
+    await refresh()
+  } catch (err) {
+    actionError.value = apiError(err)
+  }
+}
+
+async function togglePin(monitor: AdminService) {
+  actionError.value = ''
+  actionNotice.value = ''
+  pinBusy.value = monitor.slug
+  try {
+    const res = await $fetch<{ pinned: boolean }>(`/api/v1/services/${monitor.slug}/pin`, {
+      method: 'POST',
+      body: { pinned: !monitor.pinned },
+    })
+    actionNotice.value = res.pinned
+      ? `${monitor.name} is pinned to the top of the board.`
+      : `${monitor.name} is no longer pinned.`
+    await refresh()
+  } catch (err) {
+    actionError.value = apiError(err)
+  } finally {
+    pinBusy.value = ''
+  }
+}
+
+async function toggleChecks(monitor: AdminService) {
+  actionError.value = ''
+  actionNotice.value = ''
+  pausing.value = monitor.slug
+  try {
+    await $fetch(`/api/v1/services/${monitor.slug}`, {
+      method: 'PATCH',
+      body: { paused: !monitor.paused },
+    })
+    actionNotice.value = monitor.paused
+      ? `${monitor.name} is being checked again.`
+      : `${monitor.name} is paused. Checks stop and the last known state is kept.`
+    await refresh()
+  } catch (err) {
+    actionError.value = apiError(err, 'Could not change checks.')
+  } finally {
+    pausing.value = ''
+  }
+}
+
+async function onChanged() {
+  editing.value = null
+  await refresh()
+}
+</script>
+
+<template>
+  <div class="mx-auto max-w-6xl px-4 py-8">
+    <header class="mb-6 flex flex-wrap items-start justify-between gap-4">
+      <div>
+        <h1 class="text-2xl font-bold tracking-tight">Monitors</h1>
+        <p class="mt-1 text-sm opacity-70">
+          <template v-if="!user">
+            Public websites checked on a schedule by the community. Sign in to monitor your own.
+          </template>
+          <template v-else-if="canManageServices">
+            Self-monitored websites, with the URLs they check and their schedule.
+          </template>
+          <template v-else>
+            Websites you check yourself. Each URL is checked on its schedule and keeps its history.
+          </template>
+        </p>
+      </div>
+      <NuxtLink
+        v-if="user"
+        to="/monitors/new"
+        class="btn btn-primary btn-sm"
+      >
+        Monitor a website
+      </NuxtLink>
+      <NuxtLink
+        v-else
+        :to="{ path: '/login', query: { next: '/monitors' } }"
+        class="btn btn-primary btn-sm"
+      >
+        Sign in to monitor a website
+      </NuxtLink>
+    </header>
+
+    <div class="mb-4 flex flex-wrap items-center gap-3">
+      <input
+        v-model="search"
+        type="search"
+        class="input input-bordered w-full sm:max-w-sm"
+        placeholder="Search by name, slug, or url"
+        aria-label="Search monitors"
+      />
+      <label
+        v-if="user && canManageServices"
+        class="label cursor-pointer gap-2 text-sm"
+      >
+        <input v-model="showRemoved" type="checkbox" class="toggle toggle-sm" />
+        Show removed
+      </label>
+      <span v-if="pending" class="loading loading-spinner loading-sm opacity-60" />
+      <span v-else-if="search" class="text-xs opacity-60">
+        {{ matchCount }} match{{ matchCount === 1 ? '' : 'es' }}
+      </span>
+    </div>
+
+    <p v-if="user && actionNotice" role="status" class="alert alert-success mb-4">
+      {{ actionNotice }}
+    </p>
+    <p v-if="user && actionError" role="alert" class="alert alert-error mb-4">
+      {{ actionError }}
+    </p>
+
+    <div v-if="error" role="alert" class="alert alert-error">
+      Could not load the monitors. Try again in a moment.
+    </div>
+
+    <div v-else-if="pending" class="flex justify-center py-16">
+      <span class="loading loading-spinner" />
+    </div>
+
+    <!-- Signed out visitors read the public monitors; managing them needs an account. -->
+    <template v-else-if="!user">
+      <div v-if="filteredPublic.length" class="hidden overflow-x-auto rounded-box border border-base-300 bg-base-100 shadow-sm md:block">
+        <table class="table">
+          <thead>
+            <tr>
+              <th>Monitor</th>
+              <th>Status</th>
+              <th>Components</th>
+              <th>Last checked</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="m in filteredPublic" :key="m.slug" class="align-top">
+              <td>
+                <NuxtLink :to="`/${m.slug}`" class="link link-hover font-medium">
+                  {{ m.name }}
+                </NuxtLink>
+                <div class="font-mono text-xs opacity-50">/{{ m.slug }}</div>
+              </td>
+              <td><StatusBadge :status="m.status" size="sm" /></td>
+              <td class="text-sm opacity-70">{{ m.components }}</td>
+              <td class="whitespace-nowrap text-sm opacity-60">
+                <LiveAgo v-if="m.lastPolledAt" :at="m.lastPolledAt" />
+                <span v-else class="opacity-50">not checked yet</span>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <ul v-if="filteredPublic.length" class="flex flex-col gap-3 md:hidden">
+        <li
+          v-for="m in filteredPublic"
+          :key="m.slug"
+          class="rounded-box border border-base-300 bg-base-100 p-4 shadow-sm"
+        >
+          <div class="flex items-start justify-between gap-3">
+            <div class="min-w-0">
+              <NuxtLink :to="`/${m.slug}`" class="link link-hover font-medium">
+                {{ m.name }}
+              </NuxtLink>
+              <div class="font-mono text-xs opacity-50">/{{ m.slug }}</div>
+            </div>
+            <StatusBadge :status="m.status" size="sm" />
+          </div>
+          <div class="mt-2 flex flex-wrap items-center gap-2 text-xs opacity-70">
+            <span>{{ m.components }} component{{ m.components === 1 ? '' : 's' }}</span>
+          </div>
+          <div class="mt-1 text-xs opacity-70">
+            <template v-if="m.lastPolledAt">checked <LiveAgo :at="m.lastPolledAt" /></template>
+            <template v-else>not checked yet</template>
+          </div>
+        </li>
+      </ul>
+
+      <p
+        v-if="!filteredPublic.length"
+        class="rounded-box border border-base-300 bg-base-100 p-6 text-center text-sm opacity-70 shadow-sm"
+      >
+        <template v-if="search">Nothing matches &ldquo;{{ search }}&rdquo;.</template>
+        <template v-else>No public monitors yet.</template>
+      </p>
+    </template>
+
+    <template v-else>
+      <div v-if="filtered.length" class="hidden overflow-x-auto rounded-box border border-base-300 bg-base-100 shadow-sm md:block">
+        <table class="table">
+          <thead>
+            <tr>
+              <th>Monitor</th>
+              <th>Status</th>
+              <th>Schedule</th>
+              <th>Updated</th>
+              <th class="text-right">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            <template v-for="m in filtered" :key="m.slug">
+            <tr class="align-top">
+              <td>
+                <NuxtLink :to="`/services/${m.slug}`" class="link link-hover font-medium">
+                  {{ m.name }}
+                </NuxtLink>
+                <div class="font-mono text-xs opacity-50">/{{ m.slug }}</div>
+                <div v-if="m.pinned" class="mt-1">
+                  <span class="badge badge-primary badge-sm">Pinned</span>
+                </div>
+                <div v-if="m.ownerId && canManageServices" class="mt-1">
+                  <span class="badge badge-ghost badge-sm" :title="m.ownerEmail">
+                    added by {{ m.ownerName }}
+                  </span>
+                </div>
+              </td>
+              <td>
+                <div class="flex flex-wrap items-center gap-1">
+                  <StatusBadge v-if="m.active" :status="m.state" size="sm" />
+                  <span v-else class="badge badge-ghost badge-sm">removed</span>
+                  <span
+                    v-if="m.visibility === 'private'"
+                    class="badge badge-ghost badge-sm"
+                    title="Only you and the staff can see it"
+                  >Private</span>
+                  <span
+                    v-if="m.paused"
+                    class="badge badge-warning badge-sm"
+                    title="Checks are paused; the last known state is kept"
+                  >Paused</span>
+                </div>
+              </td>
+              <td>
+                <div class="text-xs">{{ monitorIntervalLabel(m.pollIntervalSeconds) }}</div>
+                <button
+                  type="button"
+                  class="link mt-0.5 inline-flex items-center gap-1 text-xs"
+                  :aria-expanded="expandedChecks.has(m.slug)"
+                  @click="toggleCheckList(m.slug)"
+                >
+                  {{ monitorCheckCount(m.components) }}
+                  <svg
+                    class="h-3 w-3 transition-transform"
+                    :class="expandedChecks.has(m.slug) ? 'rotate-90' : ''"
+                    viewBox="0 0 20 20"
+                    fill="currentColor"
+                    aria-hidden="true"
+                  >
+                    <path
+                      fill-rule="evenodd"
+                      d="M7.21 14.77a.75.75 0 01.02-1.06L11.168 10 7.23 6.29a.75.75 0 111.04-1.08l4.5 4.25a.75.75 0 010 1.08l-4.5 4.25a.75.75 0 01-1.06-.02z"
+                      clip-rule="evenodd"
+                    />
+                  </svg>
+                </button>
+              </td>
+              <td class="whitespace-nowrap text-sm opacity-60" :title="formatLocal(m.updatedAt)">
+                <LiveAgo :at="m.updatedAt" />
+              </td>
+              <td>
+                <div class="flex justify-end">
+                  <ServiceActions
+                    :service="m"
+                    :can-edit="canManageServices || ownsMonitor(m)"
+                    :can-manage="canManageServices"
+                    :can-remove="canRemove(m)"
+                    :can-purge="canPurge(m)"
+                    :retrying="false"
+                    :pausing="pausing === m.slug"
+                    :can-pin="canPin(m)"
+                    :pinning="pinBusy === m.slug"
+                    @edit="editing = m"
+                    @pin="togglePin(m)"
+                    @pause="toggleChecks(m)"
+                    @restore="restore(m)"
+                    @remove="removing = m"
+                    @purge="purging = m"
+                  />
+                </div>
+              </td>
+            </tr>
+            <tr v-if="expandedChecks.has(m.slug)">
+              <td colspan="5" class="bg-base-200/30 p-3">
+                <div class="overflow-hidden rounded-box border border-base-300 bg-base-100">
+                  <table class="table table-sm">
+                    <thead>
+                      <tr>
+                        <th>Component</th>
+                        <th>Check URL</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr v-for="c in m.monitorComponents" :key="c.sourceId">
+                        <td class="font-medium">{{ c.name }}</td>
+                        <td>
+                          <a
+                            :href="c.url"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            class="link break-all font-mono text-xs"
+                          >
+                            {{ c.url }}
+                          </a>
+                        </td>
+                      </tr>
+                      <tr v-if="!m.monitorComponents.length">
+                        <td colspan="2" class="text-sm opacity-70">No checks.</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              </td>
+            </tr>
+            </template>
+          </tbody>
+        </table>
+      </div>
+
+      <ul v-if="filtered.length" class="flex flex-col gap-3 md:hidden">
+        <li
+          v-for="m in filtered"
+          :key="m.slug"
+          class="rounded-box border border-base-300 bg-base-100 p-4 shadow-sm"
+        >
+          <div class="flex items-start justify-between gap-3">
+            <div class="min-w-0">
+              <NuxtLink :to="`/services/${m.slug}`" class="link link-hover font-medium">
+                {{ m.name }}
+              </NuxtLink>
+              <div class="font-mono text-xs opacity-50">/{{ m.slug }}</div>
+            </div>
+            <div class="flex shrink-0 flex-wrap items-center justify-end gap-1">
+              <StatusBadge v-if="m.active" :status="m.state" size="sm" />
+              <span v-else class="badge badge-ghost badge-sm">removed</span>
+              <span
+                v-if="m.visibility === 'private'"
+                class="badge badge-ghost badge-sm"
+                title="Only you and the staff can see it"
+              >Private</span>
+              <span
+                v-if="m.paused"
+                class="badge badge-warning badge-sm"
+                title="Checks are paused; the last known state is kept"
+              >Paused</span>
+            </div>
+          </div>
+
+          <div class="mt-2 flex flex-wrap items-center gap-2 text-xs opacity-70">
+            <span>{{ monitorIntervalLabel(m.pollIntervalSeconds) }}</span>
+            <span aria-hidden="true">&middot;</span>
+            <button
+              type="button"
+              class="link inline-flex items-center gap-1"
+              :aria-expanded="expandedChecks.has(m.slug)"
+              @click="toggleCheckList(m.slug)"
+            >
+              {{ monitorCheckCount(m.components) }}
+              <svg
+                class="h-3 w-3 transition-transform"
+                :class="expandedChecks.has(m.slug) ? 'rotate-90' : ''"
+                viewBox="0 0 20 20"
+                fill="currentColor"
+                aria-hidden="true"
+              >
+                <path
+                  fill-rule="evenodd"
+                  d="M7.21 14.77a.75.75 0 01.02-1.06L11.168 10 7.23 6.29a.75.75 0 111.04-1.08l4.5 4.25a.75.75 0 010 1.08l-4.5 4.25a.75.75 0 01-1.06-.02z"
+                  clip-rule="evenodd"
+                />
+              </svg>
+            </button>
+          </div>
+
+          <ul
+            v-if="expandedChecks.has(m.slug)"
+            class="mt-2 divide-y divide-base-300 rounded-box border border-base-300"
+          >
+            <li
+              v-for="c in m.monitorComponents"
+              :key="c.sourceId"
+              class="flex flex-col gap-0.5 p-3"
+            >
+              <span class="text-sm font-medium">{{ c.name }}</span>
+              <a
+                :href="c.url"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="link break-all font-mono text-xs"
+              >
+                {{ c.url }}
+              </a>
+            </li>
+            <li v-if="!m.monitorComponents.length" class="p-3 text-sm opacity-70">
+              No checks.
+            </li>
+          </ul>
+
+          <div class="mt-1 text-xs opacity-70" :title="formatLocal(m.updatedAt)">
+            updated <LiveAgo :at="m.updatedAt" />
+          </div>
+
+          <div v-if="m.pinned" class="mt-1">
+            <span class="badge badge-primary badge-sm">Pinned</span>
+          </div>
+
+          <div v-if="m.ownerId && canManageServices" class="mt-1">
+            <span class="badge badge-ghost badge-sm" :title="m.ownerEmail">
+              added by {{ m.ownerName }}
+            </span>
+          </div>
+
+          <div class="mt-3">
+            <ServiceActions
+              :service="m"
+              :can-edit="canManageServices || ownsMonitor(m)"
+              :can-manage="canManageServices"
+              :can-remove="canRemove(m)"
+              :can-purge="canPurge(m)"
+              :retrying="false"
+              :pausing="pausing === m.slug"
+              :can-pin="canPin(m)"
+              :pinning="pinBusy === m.slug"
+              @edit="editing = m"
+              @pin="togglePin(m)"
+              @pause="toggleChecks(m)"
+              @restore="restore(m)"
+              @remove="removing = m"
+              @purge="purging = m"
+            />
+          </div>
+        </li>
+      </ul>
+
+      <p
+        v-if="!filtered.length"
+        class="rounded-box border border-base-300 bg-base-100 p-6 text-center text-sm opacity-70 shadow-sm"
+      >
+        <template v-if="search">Nothing matches &ldquo;{{ search }}&rdquo;.</template>
+        <template v-else-if="showRemoved && canManageServices">No monitors here.</template>
+        <template v-else>
+          No monitors yet. Use <strong>Monitor a website</strong> to check your first URL.
+        </template>
+      </p>
+    </template>
+
+    <ServiceEditor
+      v-if="user && editing"
+      :slug="editing.slug"
+      @close="editing = null"
+      @saved="onChanged"
+    />
+
+    <ConfirmDialog
+      v-if="user && removing"
+      heading="Delete monitor"
+      :message="removalMessage(removing)"
+      confirm-label="Delete"
+      :busy="removeBusy"
+      :error="removeError"
+      @cancel="removing = null"
+      @confirm="confirmRemove"
+    />
+
+    <ConfirmDialog
+      v-if="user && purging"
+      heading="Force delete"
+      :message="purgeMessage(purging)"
+      confirm-label="Force delete"
+      :busy="purgeBusy"
+      :error="purgeError"
+      @cancel="purging = null"
+      @confirm="confirmPurge"
+    />
+  </div>
+</template>

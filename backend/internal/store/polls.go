@@ -12,6 +12,8 @@ import (
 type PollRunView struct {
 	ID              int64     `json:"id"`
 	OK              bool      `json:"ok"`
+	ComponentID     *int64    `json:"componentId,omitempty"`
+	Component       string    `json:"component,omitempty"`
 	HTTPStatus      *int      `json:"httpStatus,omitempty"`
 	ComponentsFound int       `json:"componentsFound"`
 	UnknownStatuses []string  `json:"unknownStatuses,omitempty"`
@@ -40,9 +42,11 @@ func (s *Store) NextPollAt(ctx context.Context, serviceID int64) (*time.Time, er
 // that is what lets the planner walk the poll_runs index in that order.
 func (s *Store) RecentPollRuns(ctx context.Context, slug string, limit int) ([]PollRunView, error) {
 	rows, err := s.pool.Query(ctx, `
-		select r.id, r.ok, r.http_status, r.components_found, r.unknown_statuses,
+		select r.id, r.ok, r.component_id, coalesce(c.name, ''),
+		       r.http_status, r.components_found, r.unknown_statuses,
 		       coalesce(r.error, ''), r.duration_ms, r.created_at
 		from poll_runs r
+		left join components c on c.id = r.component_id
 		where r.service_id = (select id from services where slug = $1)
 		order by r.created_at desc, r.id desc
 		limit $2`, slug, limit)
@@ -54,7 +58,8 @@ func (s *Store) RecentPollRuns(ctx context.Context, slug string, limit int) ([]P
 	out := []PollRunView{}
 	for rows.Next() {
 		var r PollRunView
-		if err := rows.Scan(&r.ID, &r.OK, &r.HTTPStatus, &r.ComponentsFound,
+		if err := rows.Scan(&r.ID, &r.OK, &r.ComponentID, &r.Component,
+			&r.HTTPStatus, &r.ComponentsFound,
 			&r.UnknownStatuses, &r.Error, &r.DurationMS, &r.FetchedAt); err != nil {
 			return nil, fmt.Errorf("read: scan poll run: %w", err)
 		}

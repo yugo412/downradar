@@ -2,12 +2,24 @@ package store
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"time"
 
 	"github.com/jackc/pgx/v5"
 )
+
+// MonitorComponentView is one active URL a monitor checks, as the dashboard
+// editor sees it. SourceID is the component's public identifier, which the
+// nested component routes take back.
+type MonitorComponentView struct {
+	SourceID  string `json:"sourceId"`
+	Name      string `json:"name"`
+	URL       string `json:"url"`
+	Kind      string `json:"kind"`
+	TimeoutMS int    `json:"timeoutMs"`
+}
 
 // AdminService is a vendor as the management screens see it: every column that
 // can be edited, plus the state needed to decide what the row may do next.
@@ -25,6 +37,7 @@ type AdminService struct {
 	PollIntervalSeconds   int        `json:"pollIntervalSeconds"`
 	ActiveIntervalSeconds int        `json:"activeIntervalSeconds"`
 	Status                string     `json:"status"`
+	Kind                  string     `json:"kind"`
 	State                 string     `json:"state"`
 	Active                bool       `json:"active"`
 	Paused                bool       `json:"paused"`
@@ -34,10 +47,14 @@ type AdminService struct {
 	OwnerName             string     `json:"ownerName,omitempty"`
 	OwnerEmail            string     `json:"ownerEmail,omitempty"`
 	LastPolledAt          *time.Time `json:"lastPolledAt,omitempty"`
+	NextPollAt            *time.Time `json:"nextPollAt,omitempty"`
 	CreatedAt             time.Time  `json:"createdAt"`
 	UpdatedAt             time.Time  `json:"updatedAt"`
 	Components            int        `json:"components"`
 	HasHistory            bool       `json:"hasHistory"`
+	// MonitorComponents carries the active check URLs for a monitor; status-page
+	// rows carry an empty list.
+	MonitorComponents []MonitorComponentView `json:"monitorComponents"`
 }
 
 const adminServiceColumns = `
@@ -46,10 +63,27 @@ const adminServiceColumns = `
 	s.poll_interval_seconds, s.active_interval_seconds, s.status, s.active, s.paused, s.visibility,
 	s.pinned_at is not null,
 	coalesce(st.status, 'unknown'),
-	s.last_polled_at, s.created_at, s.updated_at,
+	s.last_polled_at,
+	case when s.kind = 'monitor' and s.active and s.status = 'published' and not s.paused
+	     then coalesce(s.next_poll_at, s.last_polled_at + s.poll_interval_seconds * interval '1 second')
+	end,
+	s.created_at, s.updated_at,
 	s.owner_id, coalesce(u.name, ''), coalesce(u.email, ''),
 	(select count(*) from components c where c.service_id = s.id),
-	exists (select 1 from status_events e where e.service_id = s.id)`
+	exists (select 1 from status_events e where e.service_id = s.id),
+	s.kind,
+	coalesce((
+		select json_agg(json_build_object(
+			'sourceId', c.source_id,
+			'name', c.name,
+			'url', cc.url,
+			'kind', cc.kind,
+			'timeoutMs', cc.timeout_ms
+		) order by c.position, c.id)
+		from components c
+		join component_checks cc on cc.component_id = c.id
+		where c.service_id = s.id and c.active
+	), '[]'::json)`
 
 const adminServiceFrom = `
 	from services s
@@ -58,19 +92,29 @@ const adminServiceFrom = `
 
 func scanAdminService(row rowScanner) (*AdminService, error) {
 	var a AdminService
+	var monitorComponents []byte
 	if err := row.Scan(
 		&a.ID, &a.Slug, &a.Name, &a.URL, &a.Category, &a.LogoURL,
 		&a.Profile, &a.Endpoint, &a.Aliases, &a.AllowSharedPage,
 		&a.PollIntervalSeconds, &a.ActiveIntervalSeconds, &a.Status, &a.Active, &a.Paused, &a.Visibility,
 		&a.Pinned, &a.State,
-		&a.LastPolledAt, &a.CreatedAt, &a.UpdatedAt,
+		&a.LastPolledAt, &a.NextPollAt, &a.CreatedAt, &a.UpdatedAt,
 		&a.OwnerID, &a.OwnerName, &a.OwnerEmail,
-		&a.Components, &a.HasHistory,
+		&a.Components, &a.HasHistory, &a.Kind, &monitorComponents,
 	); err != nil {
 		return nil, err
 	}
 	if a.Aliases == nil {
 		a.Aliases = []string{}
+	}
+	a.MonitorComponents = []MonitorComponentView{}
+	if len(monitorComponents) > 0 {
+		if err := json.Unmarshal(monitorComponents, &a.MonitorComponents); err != nil {
+			return nil, fmt.Errorf("decode monitor components: %w", err)
+		}
+		if a.MonitorComponents == nil {
+			a.MonitorComponents = []MonitorComponentView{}
+		}
 	}
 	return &a, nil
 }
@@ -286,10 +330,11 @@ func (s *Store) UpdateService(ctx context.Context, slug string, p ServicePatch) 
 			-- try, so the attempts before it no longer count against the limit.
 			detection_attempts = case when $17::boolean is false then 0 else detection_attempts end,
 			updated_at = now()
-		where slug = $1`,
+		where slug = $1 and kind = $18`,
 		slug, p.Name, p.URL, p.Profile, p.Category, p.LogoURL, p.Endpoint,
 		p.Aliases, p.Status, p.Active, p.SetOwner, p.OwnerID,
-		p.PollIntervalSeconds, p.ActiveIntervalSeconds, p.Visibility, p.Slug, p.Paused)
+		p.PollIntervalSeconds, p.ActiveIntervalSeconds, p.Visibility, p.Slug, p.Paused,
+		ServiceKindStatusPage)
 	if err != nil {
 		// The unique index on the address is the only one this statement can
 		// trip, and a taken address is a person's answer to correct, not a fault.

@@ -7,7 +7,7 @@ useSeoMeta({
     'What DownRadar does, where its status data comes from, and what a visitor can do with it.',
   ogTitle: 'About DownRadar',
   ogDescription:
-    'Status read straight from each official status page, with alerts by email, chat, webhook and ntfy, and a free public API.',
+    'Status read straight from official status pages and from HTTP checks their owners run, with alerts by email, chat, webhook and ntfy, and a free public API.',
   ogType: 'website',
 })
 </script>
@@ -18,7 +18,7 @@ useSeoMeta({
       <h1 class="text-3xl font-bold tracking-tight">About DownRadar</h1>
       <p class="mt-2 opacity-70">
         One page showing the current status of popular services, read directly from each service's own
-        status page and checked every few minutes.
+        status page and from HTTP checks their owners run.
       </p>
 
       <section class="mt-10">
@@ -73,15 +73,21 @@ useSeoMeta({
             <strong>Suggest a service.</strong> If something you use is missing, the search box offers
             to send it in, and a person reviews it before it starts being monitored.
           </li>
+          <li>
+            <strong>Monitor a site yourself.</strong> A signed in account can check one or more URLs
+            it is allowed to monitor, keep the page public or private, and follow the result with the
+            same alerts. A public monitor is labelled as a user monitor, not an official status page.
+          </li>
         </ul>
       </section>
 
       <section class="mt-10">
         <h2 class="text-lg font-semibold">Where the data comes from</h2>
         <p class="mt-3 text-sm leading-relaxed opacity-80">
-          Straight from the source: each service's official status page and nothing else. There are no
-          crowd-sourced reports and no user-submitted downtime, so a status here is what the service
-          itself says rather than what a sample of its users is guessing.
+          For a status page, straight from the source: each service's official status page and
+          nothing else. There are no crowd-sourced reports and no user-submitted downtime, so a
+          status here is what the service itself says rather than what a sample of its users is
+          guessing.
         </p>
         <p class="mt-3 text-sm leading-relaxed opacity-80">
           The short summary above a vendor's incidents is generated from that same stored state and
@@ -97,6 +103,23 @@ useSeoMeta({
           do not recognise, is shown as <StatusBadge status="unknown" size="sm" /> rather than as
           operational. A service that is slow to admit a problem is slow here too, so the data is never
           better than the page it came from, and DownRadar is a convenience rather than a contract.
+        </p>
+      </section>
+
+      <section class="mt-10">
+        <h2 class="text-lg font-semibold">Official pages and user monitors</h2>
+        <p class="mt-3 text-sm leading-relaxed opacity-80">
+          Not every row comes from an official status page. Anyone with an account can run a monitor:
+          the owner picks one or more URLs and the site records whether each one answers. That is a
+          user monitor, not an official statement from the service, and it is labelled as one wherever
+          it appears. A public monitor shows the owner's display name as attribution; a private
+          monitor is visible only to its owner and staff.
+        </p>
+        <p class="mt-3 text-sm leading-relaxed opacity-80">
+          The two answer different questions. An official page says what the service reports about
+          itself. A monitor says whether a URL answered from where DownRadar runs, which can fail
+          because of the owner's site, the network in between, or the service itself. Neither is a
+          guarantee of uptime, and a user monitor is never presented as the service's own word.
         </p>
       </section>
 

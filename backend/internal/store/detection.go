@@ -2,8 +2,11 @@ package store
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
+
+	"github.com/jackc/pgx/v5"
 )
 
 // DetectRow is a vendor waiting for a profile: it is live, but no adapter reads
@@ -29,10 +32,11 @@ func (s *Store) PendingDetection(ctx context.Context) ([]DetectRow, error) {
 		from services s
 		where s.active
 		  and not s.paused
+		  and s.kind = $3
 		  and s.status in ($1, $2)
 		  and coalesce(s.profile, '') = ''
 		  and coalesce(s.url, '') <> ''
-		order by s.slug`, string(StatusPublished), string(StatusNoMatch))
+		order by s.slug`, string(StatusPublished), string(StatusNoMatch), ServiceKindStatusPage)
 	if err != nil {
 		return nil, fmt.Errorf("services: pending detection: %w", err)
 	}
@@ -54,7 +58,7 @@ func (s *Store) PendingDetection(ctx context.Context) ([]DetectRow, error) {
 // come from the profile, which is where they are declared. A match is also a
 // manual start, so the pause and the failure count are cleared with it.
 func (s *Store) SetDetectedProfile(ctx context.Context, id int64, profile string, pollSeconds, activeSeconds int) error {
-	_, err := s.pool.Exec(ctx, `
+	tag, err := s.pool.Exec(ctx, `
 		update services set
 			profile                 = $2,
 			poll_interval_seconds   = $3,
@@ -63,10 +67,13 @@ func (s *Store) SetDetectedProfile(ctx context.Context, id int64, profile string
 			paused                  = false,
 			detection_attempts      = 0,
 			updated_at              = now()
-		where id = $1`,
-		id, profile, pollSeconds, activeSeconds, string(StatusPublished))
+		where id = $1 and kind = $6`,
+		id, profile, pollSeconds, activeSeconds, string(StatusPublished), ServiceKindStatusPage)
 	if err != nil {
 		return fmt.Errorf("services: set detected profile %d: %w", id, err)
+	}
+	if tag.RowsAffected() == 0 {
+		return ErrNotFound
 	}
 	return nil
 }
@@ -75,10 +82,14 @@ func (s *Store) SetDetectedProfile(ctx context.Context, id int64, profile string
 // another try. Retry keeps an existing pause, so only a successful match or a
 // resume lifts it.
 func (s *Store) ResetDetectionAttempts(ctx context.Context, id int64) error {
-	_, err := s.pool.Exec(ctx, `
-		update services set detection_attempts = 0, updated_at = now() where id = $1`, id)
+	tag, err := s.pool.Exec(ctx, `
+		update services set detection_attempts = 0, updated_at = now()
+		where id = $1 and kind = $2`, id, ServiceKindStatusPage)
 	if err != nil {
 		return fmt.Errorf("services: reset detection attempts %d: %w", id, err)
+	}
+	if tag.RowsAffected() == 0 {
+		return ErrNotFound
 	}
 	return nil
 }
@@ -107,9 +118,12 @@ func (s *Store) ParkDetection(ctx context.Context, id int64, reason string) (att
 			detection_attempts = detection_attempts + 1,
 			paused             = paused or detection_attempts + 1 >= $3,
 			updated_at         = now()
-		where id = $1
+		where id = $1 and kind = $4
 		returning detection_attempts, paused`,
-		id, string(StatusNoMatch), DetectionAttemptLimit).Scan(&attempts, &paused)
+		id, string(StatusNoMatch), DetectionAttemptLimit, ServiceKindStatusPage).Scan(&attempts, &paused)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return 0, false, ErrNotFound
+	}
 	if err != nil {
 		return 0, false, fmt.Errorf("services: park detection %d: %w", id, err)
 	}

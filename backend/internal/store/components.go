@@ -25,9 +25,10 @@ func (s *Store) ServiceComponents(ctx context.Context, slug string) ([]Component
 
 	rows, err := s.pool.Query(ctx, `
 		select c.source_id, c.name, coalesce(c.group_name, ''), c.position,
-		       coalesce(cs.status, 'unknown'), cs.changed_at, c.hidden
+		       coalesce(cs.status, 'unknown'), cs.changed_at, c.hidden, coalesce(cc.url, '')
 		from components c
 		left join component_state cs on cs.component_id = c.id
+		left join component_checks cc on cc.component_id = c.id
 		where c.service_id = $1 and c.active
 		order by c.position, c.name`, serviceID)
 	if err != nil {
@@ -38,7 +39,7 @@ func (s *Store) ServiceComponents(ctx context.Context, slug string) ([]Component
 	out := []ComponentView{}
 	for rows.Next() {
 		var c ComponentView
-		if err := rows.Scan(&c.SourceID, &c.Name, &c.Group, &c.Position, &c.Status, &c.ChangedAt, &c.Hidden); err != nil {
+		if err := rows.Scan(&c.SourceID, &c.Name, &c.Group, &c.Position, &c.Status, &c.ChangedAt, &c.Hidden, &c.URL); err != nil {
 			return nil, fmt.Errorf("store: scan component: %w", err)
 		}
 		out = append(out, c)

@@ -10,6 +10,12 @@ import type {
 
 const props = defineProps<{ vendor: VendorDetail; ownerId?: number }>()
 
+const { user, canManageServices } = useAuth()
+const isOwner = computed(
+  () => props.ownerId != null && props.ownerId === user.value?.id,
+)
+
+const isMonitor = computed(() => props.vendor.kind === 'monitor')
 const incidents = computed(() => props.vendor.incidents ?? [])
 const events = computed(() => props.vendor.recentEvents ?? [])
 const openIncidents = computed(() => incidents.value.filter((i) => !i.resolvedAt))
@@ -24,7 +30,8 @@ const matched = computed(() => {
   return components.value.filter(
     (c) =>
       c.name.toLowerCase().includes(needle.value) ||
-      (c.group ?? '').toLowerCase().includes(needle.value),
+      (c.group ?? '').toLowerCase().includes(needle.value) ||
+      (isOwner.value && (c.url ?? '').toLowerCase().includes(needle.value)),
   )
 })
 
@@ -69,7 +76,6 @@ const router = useRouter()
 type PublicTab = 'components' | 'incidents' | 'recent'
 type Tab = PublicTab | 'alert' | 'logs'
 
-const { user, canManageServices } = useAuth()
 const tabGroup = useId()
 
 // Staff manage what the public page shows from this same list. The public read
@@ -82,11 +88,14 @@ const components = computed(() =>
     : props.vendor.componentsList ?? [],
 )
 
-const publicTabs = computed<{ value: PublicTab; label: string }[]>(() => [
-  { value: 'components', label: 'Components' },
-  { value: 'incidents', label: 'Incidents' },
-  { value: 'recent', label: 'Recent status' },
-])
+const publicTabs = computed<{ value: PublicTab; label: string }[]>(() => {
+  const tabs: { value: PublicTab; label: string }[] = [
+    { value: 'components', label: 'Components' },
+  ]
+  if (!isMonitor.value) tabs.push({ value: 'incidents', label: 'Incidents' })
+  tabs.push({ value: 'recent', label: 'Recent status' })
+  return tabs
+})
 
 function isPublicTab(value: string): value is PublicTab {
   return publicTabs.value.some((tab) => tab.value === value)
@@ -146,6 +155,9 @@ watch(
     historyByComponent.value = {}
     historyError.value = ''
     historyBusy.value = ''
+    if (isMonitor.value && tab.value === 'incidents') {
+      selectTab('components')
+    }
     void loadAdminComponents()
   },
 )
@@ -550,6 +562,7 @@ const shownComponents = computed(() => {
     <details
       v-if="openIncidents.length"
       class="collapse collapse-arrow mb-6 rounded-box border border-base-300 bg-base-100 shadow-sm"
+      open
     >
       <summary class="collapse-title flex items-center gap-2 font-semibold">
         <span class="badge badge-warning badge-sm">{{ openIncidents.length }}</span>
@@ -709,6 +722,13 @@ const shownComponents = computed(() => {
                       {{ c.name }}
                     </button>
                     <span v-if="c.hidden" class="badge badge-ghost badge-sm ml-1">Hidden</span>
+                    <div
+                      v-if="c.url && isOwner"
+                      class="mt-0.5 break-all font-mono text-xs font-normal opacity-50"
+                    >
+                      {{ c.url }}
+                      <span class="ml-1 badge badge-ghost badge-xs">Visible only to you</span>
+                    </div>
                   </td>
                   <td><StatusBadge :status="c.status" size="sm" /></td>
                   <td class="whitespace-nowrap text-right text-sm opacity-60">
@@ -803,7 +823,7 @@ const shownComponents = computed(() => {
         </div>
       </section>
 
-      <section v-else-if="tab === 'incidents'">
+      <section v-else-if="!isMonitor && tab === 'incidents'">
         <h2 class="mb-3 text-lg font-semibold">Incidents</h2>
 
         <ul
@@ -985,14 +1005,19 @@ const shownComponents = computed(() => {
       </section>
 
       <section v-if="tab === 'logs'">
-        <FetchLog :slug="vendor.slug" :owner-id="ownerId" flush />
+        <FetchLog :slug="vendor.slug" :owner-id="ownerId" :monitor="isMonitor" flush />
       </section>
     </LiftedTabs>
 
-    <p v-if="vendor.lastPolledAt" class="mt-8 text-xs opacity-50">
-      Last checked <LiveAgo :at="vendor.lastPolledAt" />.
-      <template v-if="vendor.paused">Polling is paused, so this is the last known state.</template>
-      <template v-else>Data is polled every few minutes.</template>
+    <p v-if="isMonitor" class="mt-8 text-xs opacity-50">
+      User monitor<template v-if="vendor.ownerName"> &middot; Monitored by {{ vendor.ownerName }}</template>
+    </p>
+
+    <p v-if="!isMonitor && vendor.url" class="mt-8 text-xs opacity-50">
+      Source:
+      <a :href="vendor.url" target="_blank" rel="noopener noreferrer" class="link break-all">
+        {{ vendor.url }}
+      </a>
     </p>
   </div>
 </template>

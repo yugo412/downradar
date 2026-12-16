@@ -43,6 +43,13 @@ const privateSlugs = computed(
     ),
 )
 
+// A row that is in the catalogue has a public page, so its card goes there even
+// when the reader owns it. Only a private row, which has no public page, opens
+// the signed in view.
+function vendorLink(v: Vendor) {
+  return privateSlugs.value.has(v.slug) ? `/services/${v.slug}` : `/${v.slug}`
+}
+
 // How a card says the person reading it already watches that service: the bell
 // the site marks an alert with, in the colour of what the alert is doing. A
 // paused alert is still an alert, so the bell stays and says which it is.
@@ -316,9 +323,10 @@ async function submitSuggestion() {
 useSeoMeta({
   title: 'Real-time status of popular services',
   description:
-    'Aggregated status of popular services, taken directly from their official status pages. See what is down right now.',
+    'Aggregated status of popular services, taken from official status pages and user-run HTTP monitors. See what is down right now.',
   ogTitle: 'DownRadar — is it down right now?',
-  ogDescription: 'Live status of popular services, straight from their official status pages.',
+  ogDescription:
+    'Live status of popular services, from official status pages and user-run HTTP monitors.',
   ogType: 'website',
 })
 </script>
@@ -328,7 +336,8 @@ useSeoMeta({
     <section class="mb-8">
       <h1 class="text-3xl font-bold tracking-tight">Is it down right now?</h1>
       <p class="mt-2 opacity-70">
-        Status taken directly from each service's official status page. No crowdsourced guessing.
+        Status taken from official status pages and user-run HTTP monitors. No crowdsourced
+        guessing.
       </p>
     </section>
 
@@ -346,13 +355,15 @@ useSeoMeta({
         <NuxtLink
           v-for="v in pinnedVendors"
           :key="v.slug"
-          :to="ownedSlugs.has(v.slug) ? `/services/${v.slug}` : `/${v.slug}`"
+          :to="vendorLink(v)"
           class="flex items-center gap-3 rounded-box border border-base-300 bg-base-100 p-3 transition-colors hover:border-primary"
         >
           <VendorLogo :src="v.logoUrl" :name="v.name" :size="32" />
           <div class="min-w-0 flex-1">
             <p class="truncate font-medium">{{ v.name }}</p>
-            <p class="text-xs opacity-60">{{ v.category || 'service' }}</p>
+            <p v-if="v.kind !== 'monitor'" class="text-xs opacity-60">
+              {{ v.category || 'service' }}
+            </p>
           </div>
           <StatusBadge :status="v.status" size="xs" />
         </NuxtLink>
@@ -565,7 +576,7 @@ useSeoMeta({
         <NuxtLink
           v-for="v in visible"
           :key="v.slug"
-          :to="ownedSlugs.has(v.slug) ? `/services/${v.slug}` : `/${v.slug}`"
+          :to="vendorLink(v)"
           class="card bg-base-100 border border-base-300 hover:border-primary transition-colors"
         >
           <div class="card-body p-4">
@@ -586,8 +597,11 @@ useSeoMeta({
                     <StatusBadge :status="v.status" size="sm" />
                   </span>
                 </div>
-                <p class="flex items-center gap-1.5 text-xs opacity-60">
-                  <span>{{ v.category || 'service' }}</span>
+                <p
+                  v-if="v.kind !== 'monitor' || privateSlugs.has(v.slug)"
+                  class="flex flex-wrap items-center gap-1.5 text-xs opacity-60"
+                >
+                  <span v-if="v.kind !== 'monitor'">{{ v.category || 'service' }}</span>
                   <span
                     v-if="privateSlugs.has(v.slug)"
                     class="badge badge-ghost badge-sm"

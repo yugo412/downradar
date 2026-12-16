@@ -5,12 +5,15 @@ const base = siteUrl.replace(/\/$/, '')
 const fields = [
   { name: 'slug', type: 'string', desc: 'Stable identifier. Use it to build the vendor page URL.' },
   { name: 'name', type: 'string', desc: 'Display name of the service.' },
-  { name: 'url', type: 'string', desc: "The service's official status page, the source of the data." },
+  { name: 'kind', type: 'string', desc: 'status_page for an official page, monitor for an owner-run HTTP check. Absent means status_page.' },
+  { name: 'url', type: 'string', desc: "The service's official status page, or the checked URL for a monitor." },
+  { name: 'ownerName', type: 'string', desc: "Display name of a public monitor's owner. Absent on a status page." },
+  { name: 'pollIntervalSeconds', type: 'number', desc: 'Check cadence of a monitor. Absent on a status page.' },
   { name: 'category', type: 'string', desc: 'Optional grouping label, curated by hand.' },
   { name: 'logoUrl', type: 'string', desc: 'Optional logo. May be absent.' },
   { name: 'status', type: 'string', desc: 'One of the status values listed below.' },
   { name: 'changedAt', type: 'string | null', desc: 'When the status last changed. Not the last check time.' },
-  { name: 'components', type: 'number', desc: 'How many components the status page reports.' },
+  { name: 'components', type: 'number', desc: 'How many components the status page reports, or checks a monitor runs.' },
   { name: 'degradedComponents', type: 'number', desc: 'How many of those are not operational.' },
   { name: 'lastPolledAt', type: 'string | null', desc: 'When this service was last checked.' },
 ]
@@ -87,6 +90,13 @@ useSeoMeta({
           last known state. The third returns the newest status changes across
           every service, newest first, with <code class="font-mono">?limit=</code>
           to ask for fewer than the fifty it gives, up to a hundred.
+        </p>
+        <p class="mt-3 text-sm opacity-70">
+          A public user monitor appears in the same answers with
+          <code class="font-mono">kind: "monitor"</code> and its owner's display
+          name. Its <code class="font-mono">url</code> is the checked address,
+          its components are the checks, and its status is whether they answered
+          from where DownRadar runs. It is not an official status page.
         </p>
       </section>
 
@@ -243,8 +253,9 @@ useSeoMeta({
           Free to use, including commercially. Please cache rather than polling
           aggressively, and link back to
           <a :href="base" class="link">{{ base }}</a> where it makes sense. The data
-          comes from each service's own status page, so treat it as a convenience
-          rather than a contract. Read the
+          comes from each service's own status page, or from an owner-run HTTP
+          check for a user monitor, so treat it as a convenience rather than a
+          contract. Read the
           <NuxtLink to="/terms" class="link">Terms of Service</NuxtLink> and
           <NuxtLink to="/privacy" class="link">Privacy Policy</NuxtLink>.
         </p>
