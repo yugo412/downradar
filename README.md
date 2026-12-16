@@ -150,6 +150,10 @@ state changed, then read from the database by the page and by alert emails. A
 healthy vendor keeps no sentence, and a model failure leaves the page with the
 official lists rather than a summary that describes the wrong state.
 
+Umami analytics is optional. `NUXT_PUBLIC_UMAMI_WEBSITE_ID` is empty in
+`.env.example`, so local development loads no Umami script and sends no page
+views. Production supplies the live site id in its environment.
+
 Things that are easy to get wrong:
 
 - **Never read secrets in `nuxt.config.ts`.** Nuxt inlines them into the bundle at
