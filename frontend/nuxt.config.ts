@@ -64,6 +64,9 @@ export default defineNuxtConfig({
       siteName: 'DownRadar',
       siteUrl: 'http://localhost:3000',
       githubRepo: '',
+      // Umami is self-hosted and cookieless. An empty id keeps the script out of
+      // local development; production supplies the live id as an env variable.
+      umamiWebsiteId: '',
     },
   },
 
@@ -82,14 +85,6 @@ export default defineNuxtConfig({
           // purpose is kept.
           innerHTML: `(function(){try{var m=document.cookie.match(/(?:^|;\\s*)theme=(dark|cmyk)/);var t=m?m[1]:(window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'cmyk');document.documentElement.dataset.theme=t}catch(e){document.documentElement.dataset.theme='cmyk'}})()`,
           tagPosition: 'head',
-        },
-        {
-          // Self-hosted and cookieless: this counts page views at micin.web.id
-          // and sets no cookie of its own. The id names the site in Umami and
-          // is public, so it is kept here rather than in a runtime variable.
-          src: 'https://micin.web.id/script.js',
-          defer: true,
-          'data-website-id': 'aa1e5cb6-88df-4100-a395-7ab322d98fac',
         },
       ],
       titleTemplate: '%s - DownRadar',

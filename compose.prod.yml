@@ -96,6 +96,8 @@ services:
       NUXT_TELEMETRY_DISABLED: "1"
       NUXT_PUBLIC_SITE_URL: ${NUXT_PUBLIC_SITE_URL:-https://downradar.info}
       NUXT_PUBLIC_GITHUB_REPO: ${NUXT_PUBLIC_GITHUB_REPO:-}
+      # Production keeps the existing Umami site unless a deployment overrides it.
+      NUXT_PUBLIC_UMAMI_WEBSITE_ID: ${NUXT_PUBLIC_UMAMI_WEBSITE_ID:-aa1e5cb6-88df-4100-a395-7ab322d98fac}
       # Sent as X-Internal-Token by the proxy, so the API knows this traffic is
       # ours. Same value as the API's INTERNAL_TOKEN, under the name Nitro reads.
       NUXT_INTERNAL_TOKEN: ${INTERNAL_TOKEN:?set INTERNAL_TOKEN in .env}

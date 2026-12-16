@@ -180,6 +180,9 @@ services:
       NUXT_API_BASE: http://api:8080
       NUXT_TELEMETRY_DISABLED: "1"
       NUXT_PUBLIC_SITE_URL: ${NUXT_PUBLIC_SITE_URL:-http://localhost:3000}
+      # Empty on purpose: local development must not report page views to the
+      # production Umami dashboard.
+      NUXT_PUBLIC_UMAMI_WEBSITE_ID: ${NUXT_PUBLIC_UMAMI_WEBSITE_ID:-}
       # Sent as X-Internal-Token by the proxy, so the API knows this traffic is
       # ours.
       INTERNAL_TOKEN: ${INTERNAL_TOKEN:-}

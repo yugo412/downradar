@@ -1,5 +1,5 @@
 <script setup lang="ts">
-const { githubRepo, siteName, siteUrl } = useRuntimeConfig().public
+const { githubRepo, siteName, siteUrl, umamiWebsiteId } = useRuntimeConfig().public
 const { user, isAdmin, canManageServices, signOut } = useAuth()
 const { unread, loadUnread, setUnread } = useNotifications()
 
@@ -32,6 +32,17 @@ const canonical = computed(() => {
 
 useHead(() => ({
   link: [{ rel: 'canonical', href: canonical.value }],
+  // Self-hosted Umami is added only where a site id is configured, so a local
+  // dev page does not report to the live dashboard.
+  script: umamiWebsiteId
+    ? [
+        {
+          src: 'https://micin.web.id/script.js',
+          defer: true,
+          'data-website-id': umamiWebsiteId,
+        },
+      ]
+    : [],
 }))
 
 const openMenu = ref<'service' | 'tools' | 'account' | 'nav' | null>(null)
