@@ -51,8 +51,6 @@ export default defineNuxtConfig({
     '/ping': { swr: false, headers: { 'cache-control': 'no-store' } },
     '/services': { swr: false, headers: { 'cache-control': 'no-store' } },
     '/services/**': { swr: false, headers: { 'cache-control': 'no-store' } },
-    '/monitors': { swr: false, headers: { 'cache-control': 'no-store' } },
-    '/monitors/**': { swr: false, headers: { 'cache-control': 'no-store' } },
     '/account': { swr: false, headers: { 'cache-control': 'no-store' } },
     '/account/**': { swr: false, headers: { 'cache-control': 'no-store' } },
     '/users': { swr: false, headers: { 'cache-control': 'no-store' } },

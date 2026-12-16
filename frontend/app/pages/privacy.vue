@@ -1,5 +1,5 @@
 <script setup lang="ts">
-const updated = '16 December 2026, 04:00 UTC'
+const updated = '15 December 2026, 03:52 UTC'
 
 useSeoMeta({
   title: 'Privacy Policy',
@@ -35,11 +35,6 @@ useSeoMeta({
           it.
         </li>
         <li>
-          <strong>Monitor details:</strong> the URLs a monitor owner adds, the owner account they
-          belong to, the check results and history kept for them, and — for a public monitor — the
-          display name shown as attribution.
-        </li>
-        <li>
           <strong>Messages:</strong> the name, address, subject and message you
           send through the contact form.
         </li>
@@ -71,7 +66,6 @@ useSeoMeta({
       <h2 class="text-lg font-semibold">How it is used</h2>
       <ul class="mt-3 list-disc space-y-2 pl-5">
         <li>To create accounts, sign you in, and send confirmation or reset links.</li>
-        <li>To run the monitors you create and show their results on the page you chose.</li>
         <li>To deliver the alerts you ask for to the channels you choose.</li>
         <li>To show in-site notifications for the alerts you follow, site-wide announcements, and operational notices to staff.</li>
         <li>To reply when you write through the contact form.</li>
@@ -114,9 +108,7 @@ useSeoMeta({
         <NuxtLink to="/account/profile" class="link">your profile</NuxtLink>.
         Deleting the account removes its alerts, channels, delivery records and
         notification recipient rows with it. A notice that was sent to other
-        people stays without your copy. A monitor is kept while it exists; removing
-        it takes it off the site and stops its checks, and staff can delete it for
-        good with its history. Server logs are kept for as long as they
+        people stays without your copy. Server logs are kept for as long as they
         are useful for troubleshooting and security, then discarded. Copies in
         backups may take a little longer to disappear.
       </p>
@@ -132,10 +124,9 @@ useSeoMeta({
         pause or remove alerts from
         <NuxtLink to="/alerts" class="link">the alerts page</NuxtLink>, and stop
         any alert from the link in one of its messages. You can delete your
-        account for good from your profile page. A status page you added stays in
-        the catalogue without your name attached; a public monitor keeps your
-        display name as attribution until it is removed. To ask for a copy,
-        correction or other help with your account data, write through the
+        account for good from your profile page. Services you added stay in the
+        catalogue without your name attached. To ask for a copy, correction or
+        other help with your account data, write through the
         <NuxtLink to="/contact" class="link">contact form</NuxtLink>.
       </p>
     </section>

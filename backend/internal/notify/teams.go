@@ -105,15 +105,13 @@ func (n *Notifier) TestTeams(ctx context.Context, serviceID int64, webhookURL st
 	}
 
 	alert := store.PendingAlert{
-		Kind:             store.ChannelTeams,
-		ServiceID:        serviceID,
-		VendorName:       snapshot.Name,
-		VendorSlug:       snapshot.Slug,
-		VendorVisibility: snapshot.Visibility,
-		VendorKind:       snapshot.Kind,
-		FromStatus:       "ok",
-		ToStatus:         "major",
-		ChangedAt:        time.Now(),
+		Kind:       store.ChannelTeams,
+		ServiceID:  serviceID,
+		VendorName: snapshot.Name,
+		VendorSlug: snapshot.Slug,
+		FromStatus: "ok",
+		ToStatus:   "major",
+		ChangedAt:  time.Now(),
 	}
 	if len(snapshot.Components) > 0 {
 		alert.ComponentName = snapshot.Components[0].Name
@@ -171,7 +169,7 @@ func (n *Notifier) teamsMessage(alert store.PendingAlert, test bool) teamsPayloa
 	facts = append(facts, teamsFact{Title: "Status", Value: to.Label})
 	body = append(body, teamsFactSet{Type: "FactSet", Facts: facts})
 
-	page := n.pageURL(alert.VendorSlug, alert.VendorVisibility)
+	page := fmt.Sprintf("%s/%s", n.publicURL, alert.VendorSlug)
 	card := teamsCard{
 		Schema:  "http://adaptivecards.io/schemas/adaptive-card.json",
 		Type:    "AdaptiveCard",
@@ -179,7 +177,7 @@ func (n *Notifier) teamsMessage(alert store.PendingAlert, test bool) teamsPayloa
 		Body:    body,
 		Actions: []teamsAction{{
 			Type:  "Action.OpenUrl",
-			Title: pageLinkLabel(alert.VendorKind),
+			Title: "Open status page",
 			URL:   page,
 		}},
 	}

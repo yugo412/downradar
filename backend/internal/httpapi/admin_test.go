@@ -45,7 +45,7 @@ func TestValidateService(t *testing.T) {
 		{"unknown status", "Some Service", "https://status.example.com", "statuspage-v2", "", "", nil, "draft", "Status must be"},
 		{"unknown profile", "Some Service", "https://status.example.com", "nope", "", "", nil, "published", "Unknown profile"},
 		{"internal url", "Some Service", "http://127.0.0.1:9000", "statuspage-v2", "", "", nil, "published", "not allowed"},
-		{"url without scheme", "Some Service", "status.example.com", "statuspage-v2", "", "", nil, "published", "scheme"},
+		{"url without scheme", "Some Service", "status.example.com", "statuspage-v2", "", "", nil, "published", "Scheme"},
 		{"category too long", "Some Service", "https://status.example.com", "statuspage-v2", strings.Repeat("c", 41), "", nil, "published", "Category"},
 		{"logo is not a url", "Some Service", "https://status.example.com", "statuspage-v2", "", "not a url", nil, "published", "Logo url"},
 		{"too many aliases", "Some Service", "https://status.example.com", "statuspage-v2", "", "", manyAliases(21), "published", "At most 20"},

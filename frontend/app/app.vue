@@ -13,10 +13,10 @@ defineOgImage(
     eyebrow: 'Official status pages, aggregated',
     name: siteName,
     description:
-      'Know when the services you rely on go down, from official status pages and user-run HTTP monitors.',
+      'Know when the services you rely on go down, with status read from each official status page.',
     address: siteHost,
   },
-  { alt: `${siteName}, official status pages and user monitors` },
+  { alt: `${siteName}, official status pages aggregated` },
 )
 
 const route = useRoute()
@@ -140,8 +140,10 @@ async function resend() {
 
             <!-- These stand on their own rather than under the account menu,
                  and are hidden on a narrow screen: there the copies inside the
-                 panel below are the ones that show. Monitor is public; Alerts
-                 and Services belong to a signed in account. -->
+                 panel below are the ones that show. Alerts and Services are
+                 shown to a visitor without an account too, because both pages
+                 are what the site is for; the pages send them to sign in, and
+                 the address they asked for is kept for afterwards. -->
             <NuxtLink
               v-if="isAdmin"
               to="/users"
@@ -150,24 +152,14 @@ async function resend() {
               Users
             </NuxtLink>
 
-            <NuxtLink
-              v-if="user"
-              to="/alerts"
-              class="btn btn-ghost btn-sm hidden md:inline-flex"
-            >
+            <NuxtLink to="/alerts" class="btn btn-ghost btn-sm hidden md:inline-flex">
               Alerts
-            </NuxtLink>
-
-            <!-- Self-monitored sites live apart from the status-page services
-                 and are public to read. -->
-            <NuxtLink to="/monitors" class="btn btn-ghost btn-sm hidden md:inline-flex">
-              Monitor
             </NuxtLink>
 
             <!-- A subscriber looks after the services they added from the same
                  list, which is the menu entry the staff reach through Service. -->
             <NuxtLink
-              v-if="user && !canManageServices"
+              v-if="!canManageServices"
               to="/services"
               class="btn btn-ghost btn-sm hidden md:inline-flex"
             >
@@ -336,20 +328,12 @@ async function resend() {
               v-if="openMenu === 'nav'"
               class="absolute inset-x-0 top-full z-50 border-b border-base-300 bg-base-100 px-4 pb-4 shadow-lg md:hidden"
             >
-              <NuxtLink
-                v-if="user"
-                to="/alerts"
-                class="block rounded-btn px-3 py-2 text-sm hover:bg-base-200"
-              >
+              <NuxtLink to="/alerts" class="block rounded-btn px-3 py-2 text-sm hover:bg-base-200">
                 Alerts
               </NuxtLink>
 
-              <NuxtLink to="/monitors" class="block rounded-btn px-3 py-2 text-sm hover:bg-base-200">
-                Monitor
-              </NuxtLink>
-
               <NuxtLink
-                v-if="user && !canManageServices"
+                v-if="!canManageServices"
                 to="/services"
                 class="block rounded-btn px-3 py-2 text-sm hover:bg-base-200"
               >
@@ -461,8 +445,7 @@ async function resend() {
     <footer class="border-t border-base-300 bg-base-100">
       <div class="mx-auto max-w-6xl px-4 py-6 text-xs opacity-60 space-y-2">
         <p>
-          Status data comes from each service's official status page, plus HTTP checks run by
-        DownRadar users.
+          Status data is taken directly from each service's official status page.
           All names and trademarks belong to their respective owners.
         </p>
         <p>Not affiliated with any of the services listed.</p>

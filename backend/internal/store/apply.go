@@ -23,18 +23,6 @@ func (s *Store) ApplyReport(ctx context.Context, serviceID int64, rep adapters.R
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 
-	var kind string
-	err = tx.QueryRow(ctx, `select kind from services where id = $1`, serviceID).Scan(&kind)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return false, ErrNotFound
-	}
-	if err != nil {
-		return false, fmt.Errorf("apply: read service kind: %w", err)
-	}
-	if kind != ServiceKindStatusPage {
-		return false, ErrNotMonitor
-	}
-
 	changedAt := rep.FetchedAt
 	if changedAt.IsZero() {
 		changedAt = time.Now().UTC()

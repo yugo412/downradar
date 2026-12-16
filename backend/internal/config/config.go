@@ -14,8 +14,6 @@ type Config struct {
 	PollTick                time.Duration
 	PollInterval            time.Duration
 	ActiveInterval          time.Duration
-	MonitorConcurrency      int
-	MonitorTick             time.Duration
 	RequestTimeout          time.Duration
 	RateLimitPerMinute      int
 	RateLimitBurst          int
@@ -54,8 +52,6 @@ type Config struct {
 	AlertTestPerHour        int
 	AlertTestBurst          int
 	AlertLimitPerSubscriber int
-	MonitorLimitPerAccount  int
-	MonitorComponentLimit   int
 	AppKey                  string
 	AccountPerHour          int
 	AccountBurst            int
@@ -79,8 +75,6 @@ func Load() Config {
 		PollTick:                envDuration("POLL_TICK", 5*time.Second),
 		PollInterval:            envDuration("POLL_INTERVAL", 15*time.Minute),
 		ActiveInterval:          envDuration("ACTIVE_INTERVAL", 5*time.Minute),
-		MonitorConcurrency:      envInt("MONITOR_CONCURRENCY", 4),
-		MonitorTick:             envDuration("MONITOR_TICK", 5*time.Second),
 		RequestTimeout:          envDuration("REQUEST_TIMEOUT", 20*time.Second),
 		RateLimitPerMinute:      envInt("RATE_LIMIT_PER_MINUTE", 120),
 		RateLimitBurst:          envInt("RATE_LIMIT_BURST", 30),
@@ -119,8 +113,6 @@ func Load() Config {
 		AlertTestPerHour:        envInt("ALERT_TEST_RATE_LIMIT_PER_HOUR", 60),
 		AlertTestBurst:          envInt("ALERT_TEST_RATE_LIMIT_BURST", 10),
 		AlertLimitPerSubscriber: envInt("ALERT_LIMIT_PER_SUBSCRIBER", 10),
-		MonitorLimitPerAccount:  envInt("MONITOR_LIMIT_PER_ACCOUNT", 5),
-		MonitorComponentLimit:   envInt("MONITOR_COMPONENT_LIMIT", 10),
 		AppKey:                  env("APP_KEY", ""),
 		AccountPerHour:          envInt("ACCOUNT_RATE_LIMIT_PER_HOUR", 5),
 		AccountBurst:            envInt("ACCOUNT_RATE_LIMIT_BURST", 10),

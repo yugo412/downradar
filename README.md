@@ -1,8 +1,7 @@
 # downradar.info
 
 Aggregated status of popular services, taken directly from their **official**
-status pages and from HTTP monitors their owners run, instead of crowdsourced
-reports.
+status pages instead of crowdsourced reports.
 
 ## How it works
 
@@ -285,30 +284,6 @@ endpoint. It offers `list_vendors`, `search_vendors`, `get_vendor` and
 There is no account, management or write path behind it, and its requests share
 the read rate limit, counted per caller even through the Nuxt proxy.
 
-Public user monitors appear in the same answers as status pages, carrying
-`kind: monitor` and the owner's display name. The tools can read one but cannot
-create, check or change it.
-
-## Monitors
-
-A signed in account can add an HTTP monitor from `/monitors`: one or more URLs it
-is allowed to check, a name, a schedule and whether the page is public or private.
-Each URL is checked on the chosen schedule and keeps a status and history like a
-vendor's components, with the same recent changes and alert bell.
-
-A public monitor appears on `/monitors` and the board labelled `User monitor`,
-with its owner's display name as attribution. A private one is visible only to
-its owner and staff and has no public page, so its detail lives at
-`/services/{slug}`. Staff see monitor rows in the services list with their kind
-and owner, and can pause, remove, restore or force delete one, hide a component
-and pin a public monitor. Deleting takes a monitor off the site and keeps its
-history; force delete removes the history too.
-
-Alerts for a public monitor use the same subscription flow as a vendor's. On a
-private monitor the owner manages alerts from the detail page and nobody else can
-read or save them. A monitor counts like any other service against the alert
-limit, and creating one does not subscribe the owner automatically.
-
 ## Private services
 
 `visibility = 'private'` keeps a row out of the public list, vendor pages, stats
@@ -491,7 +466,3 @@ interpret".
 
 Please respect each provider's `robots.txt` and terms. Attribution and a link back
 to the official status page are shown on every vendor page.
-
-User monitors are not adapters: they run an HTTP check against the URLs their
-owners choose and record whether each one answers. They are labelled as user
-monitors everywhere and are never presented as an official status page.

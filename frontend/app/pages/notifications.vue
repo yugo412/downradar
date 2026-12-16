@@ -96,10 +96,7 @@ async function markAllRead() {
 }
 
 function serviceLink(item: FeedNotification) {
-  if (!item.serviceSlug) return ''
-  return item.serviceVisibility === 'private'
-    ? `/services/${item.serviceSlug}`
-    : `/${item.serviceSlug}`
+  return item.serviceSlug ? `/${item.serviceSlug}` : ''
 }
 
 function alertLink(item: FeedNotification) {

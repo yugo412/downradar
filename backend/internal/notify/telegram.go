@@ -90,15 +90,13 @@ func (n *Notifier) TestTelegram(ctx context.Context, serviceID int64, botToken, 
 	}
 
 	alert := store.PendingAlert{
-		Kind:             store.ChannelTelegram,
-		ServiceID:        serviceID,
-		VendorName:       snapshot.Name,
-		VendorSlug:       snapshot.Slug,
-		VendorVisibility: snapshot.Visibility,
-		VendorKind:       snapshot.Kind,
-		FromStatus:       "ok",
-		ToStatus:         "major",
-		ChangedAt:        time.Now(),
+		Kind:       store.ChannelTelegram,
+		ServiceID:  serviceID,
+		VendorName: snapshot.Name,
+		VendorSlug: snapshot.Slug,
+		FromStatus: "ok",
+		ToStatus:   "major",
+		ChangedAt:  time.Now(),
 	}
 	if len(snapshot.Components) > 0 {
 		alert.ComponentName = snapshot.Components[0].Name
@@ -126,7 +124,7 @@ func (n *Notifier) telegramText(alert store.PendingAlert, test bool) (string, er
 		From:       badgeFor(alert.FromStatus).Label,
 		To:         badgeFor(alert.ToStatus).Label,
 		ChangedAt:  alert.ChangedAt.UTC().Format("2006-01-02 15:04 MST"),
-		URL:        n.pageURL(alert.VendorSlug, alert.VendorVisibility),
+		URL:        fmt.Sprintf("%s/%s", n.publicURL, alert.VendorSlug),
 	}
 	if !test && alert.Token != "" {
 		data.Unsubscribe = fmt.Sprintf("%s/alerts/unsubscribe?token=%s", n.publicURL, alert.Token)

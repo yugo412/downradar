@@ -2,9 +2,6 @@ export interface Vendor {
   slug: string
   name: string
   url: string
-  kind?: ServiceKind
-  ownerName?: string
-  pollIntervalSeconds?: number
   category?: string
   logoUrl?: string
   status: Health
@@ -21,7 +18,6 @@ export interface ComponentStatus {
   sourceId: string
   name: string
   group?: string
-  url?: string
   position: number
   status: Health
   changedAt?: string | null
@@ -76,8 +72,6 @@ export interface VendorDetail extends Vendor {
 export interface PollRun {
   id: number
   ok: boolean
-  componentId?: number
-  component?: string
   httpStatus?: number
   componentsFound: number
   unknownStatuses?: string[]
@@ -127,16 +121,6 @@ export interface LinkedLogin extends AuthProvider {
 
 export type ServiceStatus = 'proposed' | 'published' | 'rejected' | 'no_match'
 
-export type ServiceKind = 'status_page' | 'monitor'
-
-export interface MonitorComponent {
-  sourceId: string
-  name: string
-  url: string
-  kind: string
-  timeoutMs: number
-}
-
 export interface AdminService {
   id: number
   slug: string
@@ -151,7 +135,6 @@ export interface AdminService {
   pollIntervalSeconds: number
   activeIntervalSeconds: number
   status: ServiceStatus
-  kind: ServiceKind
   state: string
   active: boolean
   paused: boolean
@@ -161,12 +144,10 @@ export interface AdminService {
   ownerName?: string
   ownerEmail?: string
   lastPolledAt?: string | null
-  nextPollAt?: string | null
   createdAt: string
   updatedAt: string
   components: number
   hasHistory: boolean
-  monitorComponents: MonitorComponent[]
 }
 
 export type Visibility = 'public' | 'private'
@@ -329,8 +310,6 @@ export interface AccountAlert {
   vendorSlug: string
   vendorName: string
   vendorStatus: Health
-  vendorVisibility?: Visibility
-  vendorKind?: ServiceKind
   email: string
   state: 'active' | 'paused' | 'unsubscribed'
   createdAt: string
@@ -349,8 +328,6 @@ export interface FeedNotification {
   body: string
   serviceSlug?: string
   serviceName?: string
-  serviceVisibility?: Visibility
-  serviceKind?: ServiceKind
   alertId?: number
   alertVendorSlug?: string
   createdAt: string
@@ -368,8 +345,6 @@ export interface StaffAlert {
   vendorSlug: string
   vendorName: string
   vendorStatus: Health
-  vendorVisibility?: Visibility
-  vendorKind?: ServiceKind
   state: 'active' | 'paused' | 'unsubscribed'
   createdAt: string
   wholeService: boolean
@@ -390,36 +365,4 @@ export interface ServicePayload {
   // Staff only: stops scheduled polls while keeping the last known state.
   paused?: boolean
   visibility?: Visibility
-}
-
-export interface MonitorComponentPayload {
-  name: string
-  url: string
-  kind?: string
-  timeoutMs?: number
-}
-
-export interface MonitorPayload {
-  name: string
-  visibility?: Visibility
-  pollIntervalSeconds?: number
-  paused?: boolean
-  components?: MonitorComponentPayload[]
-}
-
-// One editable component row in the monitor form. sourceId is present for a
-// component that already exists; a new row has none and is created on save.
-export interface MonitorComponentDraft {
-  sourceId?: string
-  name: string
-  url: string
-  timeoutMs?: number
-}
-
-export interface MonitorFormPayload {
-  name: string
-  visibility: Visibility
-  pollIntervalSeconds: number
-  components: MonitorComponentDraft[]
-  removedSourceIds: string[]
 }

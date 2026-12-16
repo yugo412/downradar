@@ -38,7 +38,7 @@ func (h *handlers) discordRedirectURL() string {
 // it belongs to, so the answer can be saved without asking again.
 func (h *handlers) discordConnect(w http.ResponseWriter, r *http.Request) {
 	slug := r.PathValue("slug")
-	svc, err := h.alertService(r, slug)
+	serviceID, name, err := h.store.PublicService(r.Context(), slug)
 	if errors.Is(err, store.ErrNotFound) {
 		http.Redirect(w, r, "/alerts?discord=failed", http.StatusFound)
 		return
@@ -47,7 +47,6 @@ func (h *handlers) discordConnect(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, r, err)
 		return
 	}
-	serviceID, name := svc.ID, svc.Name
 
 	if h.discord == nil || !h.alertsEnabled {
 		h.discordBack(w, r, slug, "unavailable")
@@ -89,15 +88,13 @@ func (h *handlers) discordConnect(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.setAlertInstallState(w, discordStateCookie, state, alertInstallFlow{
-		UserID:           user.ID,
-		ServiceID:        serviceID,
-		VendorSlug:       slug,
-		VendorName:       name,
-		VendorVisibility: svc.Visibility,
-		VendorKind:       svc.Kind,
-		Whole:            whole,
-		Components:       components,
-		Expires:          time.Now().Add(alertInstallStateTTL).Unix(),
+		UserID:     user.ID,
+		ServiceID:  serviceID,
+		VendorSlug: slug,
+		VendorName: name,
+		Whole:      whole,
+		Components: components,
+		Expires:    time.Now().Add(alertInstallStateTTL).Unix(),
 	})
 
 	h.log.Info("discord install started", "vendor", name, "user", user.Email,
@@ -190,7 +187,7 @@ func (h *handlers) discordCallback(w http.ResponseWriter, r *http.Request) {
 		name = flow.VendorSlug
 	}
 	if h.notifier != nil {
-		if err := h.notifier.WelcomeDiscord(r.Context(), webhookURL, name, flow.VendorSlug, flow.VendorVisibility, flow.VendorKind); err != nil {
+		if err := h.notifier.WelcomeDiscord(r.Context(), webhookURL, name, flow.VendorSlug); err != nil {
 			h.log.Warn("discord welcome message failed", "vendor", flow.VendorSlug, "error", err)
 		}
 	}
