@@ -24,6 +24,7 @@ import (
 	_ "downradar.info/backend/internal/adapters/paypal"
 	_ "downradar.info/backend/internal/adapters/ping"
 	_ "downradar.info/backend/internal/adapters/railway"
+	_ "downradar.info/backend/internal/adapters/shinory"
 	_ "downradar.info/backend/internal/adapters/slack"
 	_ "downradar.info/backend/internal/adapters/solarwinds"
 	_ "downradar.info/backend/internal/adapters/sorryapp"

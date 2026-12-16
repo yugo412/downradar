@@ -1,0 +1,105 @@
+{
+  "total": 5,
+  "up": 2,
+  "degraded": 1,
+  "down": 1,
+  "paused": 1,
+  "pending": 0,
+  "all_ok": false,
+  "generated_at": "2026-12-16T08:04:48.237670367Z",
+  "categories": [
+    {
+      "id": "c1",
+      "name": "Websites",
+      "monitors": [
+        {
+          "id": "m1",
+          "name": "Shinory.ru",
+          "type": "http",
+          "url": "https://shinory.ru",
+          "status": "up",
+          "hide_details": false
+        },
+        {
+          "id": "m2",
+          "name": "Shinory Status",
+          "type": "http",
+          "url": "https://status.shinory.ru",
+          "status": "degraded",
+          "hide_details": false
+        },
+        {
+          "id": "m3",
+          "name": "ShinoryID API",
+          "type": "http",
+          "url": "",
+          "status": "down",
+          "hide_details": true
+        }
+      ]
+    },
+    {
+      "id": "c2",
+      "name": "Infrastructure",
+      "monitors": [
+        {
+          "id": "m4",
+          "name": "CDN",
+          "type": "http",
+          "url": "",
+          "status": "paused",
+          "hide_details": true
+        },
+        {
+          "id": "m5",
+          "name": "Mail",
+          "type": "tls",
+          "url": "",
+          "status": "pending",
+          "hide_details": true
+        }
+      ]
+    }
+  ],
+  "announcements": [
+    {
+      "id": "a1",
+      "type": "incident",
+      "title": "API errors",
+      "status": "investigating",
+      "impact": "major",
+      "scheduled_at": null,
+      "scheduled_until": null,
+      "monitor_ids": ["m3"],
+      "created_at": "2026-12-16T07:00:00Z",
+      "resolved_at": null,
+      "updates": []
+    },
+    {
+      "id": "a2",
+      "type": "maintenance",
+      "title": "Planned work",
+      "status": "scheduled",
+      "impact": "maintenance",
+      "scheduled_at": "2026-12-20T00:00:00Z",
+      "scheduled_until": "2026-12-20T02:00:00Z",
+      "monitor_ids": null,
+      "created_at": "2026-12-15T00:00:00Z",
+      "resolved_at": null,
+      "updates": []
+    },
+    {
+      "id": "a3",
+      "type": "incident",
+      "title": "Old issue",
+      "status": "resolved",
+      "impact": "minor",
+      "scheduled_at": null,
+      "scheduled_until": null,
+      "monitor_ids": null,
+      "created_at": "2026-12-10T00:00:00Z",
+      "resolved_at": "2026-12-10T02:00:00Z",
+      "updates": []
+    }
+  ]
+}
