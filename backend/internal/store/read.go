@@ -28,6 +28,7 @@ type VendorSummary struct {
 	Category     string     `json:"category,omitempty"`
 	LogoURL      string     `json:"logoUrl,omitempty"`
 	Status       string     `json:"status"`
+	Kind         string     `json:"kind,omitempty"`
 	ChangedAt    *time.Time `json:"changedAt,omitempty"`
 	Components   int        `json:"components"`
 	Degraded     int        `json:"degradedComponents"`
@@ -101,7 +102,8 @@ func (s *Store) ListVendors(ctx context.Context) ([]VendorSummary, error) {
 		       s.last_polled_at,
 		       coalesce(agg.total, 0),
 		       coalesce(agg.degraded, 0),
-		       s.pinned_at is not null
+		       s.pinned_at is not null,
+		       s.kind
 		from services s
 		left join service_state ss on ss.service_id = s.id
 		left join lateral (
@@ -126,7 +128,7 @@ func scanVendorSummaries(rows pgx.Rows) ([]VendorSummary, error) {
 	for rows.Next() {
 		var v VendorSummary
 		if err := rows.Scan(&v.Slug, &v.Name, &v.URL, &v.Category, &v.LogoURL, &v.Status,
-			&v.ChangedAt, &v.LastPolledAt, &v.Components, &v.Degraded, &v.Pinned); err != nil {
+			&v.ChangedAt, &v.LastPolledAt, &v.Components, &v.Degraded, &v.Pinned, &v.Kind); err != nil {
 			return nil, fmt.Errorf("read: scan vendor: %w", err)
 		}
 		out = append(out, v)
@@ -149,7 +151,8 @@ func (s *Store) OwnedVendors(ctx context.Context, userID int64) ([]VendorSummary
 		       s.last_polled_at,
 		       coalesce(agg.total, 0),
 		       coalesce(agg.degraded, 0),
-		       s.pinned_at is not null
+		       s.pinned_at is not null,
+		       s.kind
 		from services s
 		left join service_state ss on ss.service_id = s.id
 		left join lateral (
@@ -181,7 +184,7 @@ func (s *Store) GetVendor(ctx context.Context, slug string, viewer Viewer) (*Ven
 	err := s.pool.QueryRow(ctx, `
 		select s.id, s.slug, s.name, coalesce(s.url, ''), coalesce(s.category, ''), coalesce(s.logo_url, ''),
 		       coalesce(ss.status, 'unknown'), ss.changed_at, s.last_polled_at, s.paused,
-		       s.pinned_at is not null,
+		       s.pinned_at is not null, s.kind,
 		       coalesce(sm.summary, ''), sm.generated_at,
 		       coalesce(sm.model, ''), coalesce(sm.input_hash, '')
 		from services s
@@ -192,14 +195,14 @@ func (s *Store) GetVendor(ctx context.Context, slug string, viewer Viewer) (*Ven
 		       or ($2::bigint > 0 and s.owner_id = $2)
 		       or $3::boolean)`, slug, viewer.UserID, viewer.IsStaff,
 	).Scan(&serviceID, &v.Slug, &v.Name, &v.URL, &v.Category, &v.LogoURL, &v.Status, &v.ChangedAt, &v.LastPolledAt, &v.Paused,
-		&v.Pinned, &summaryText, &summaryAt, &summaryModel, &summaryHash)
+		&v.Pinned, &v.Kind, &summaryText, &summaryAt, &summaryModel, &summaryHash)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, ErrNotFound
 	}
 	if err != nil {
 		return nil, fmt.Errorf("read: get vendor %s: %w", slug, err)
 	}
-	if summaryText != "" && summaryAt != nil && s.summariesEnabled {
+	if v.Kind == ServiceKindStatusPage && summaryText != "" && summaryAt != nil && s.summariesEnabled {
 		v.GeneratedSummary = &GeneratedSummary{
 			Text:        summaryText,
 			GeneratedAt: *summaryAt,
