@@ -1,5 +1,5 @@
 <script setup lang="ts">
-const updated = '30 October 2026, 13:44 UTC'
+const updated = '16 December 2026, 04:00 UTC'
 
 useSeoMeta({
   title: 'Terms of Service',
@@ -29,6 +29,11 @@ useSeoMeta({
       <p class="mt-3">
         The site is provided as it is and may change, pause or stop at any time.
       </p>
+      <p class="mt-3">
+        Some pages are user monitors rather than official status pages. A monitor
+        records whether a URL its owner chose answered from where DownRadar runs;
+        it is labelled as a user monitor and is not the service's own statement.
+      </p>
     </section>
 
     <section>
@@ -38,6 +43,23 @@ useSeoMeta({
         yourself, and take responsibility for activity under your account. We may
         suspend or remove an account that breaks these terms or puts the site or
         other people at risk.
+      </p>
+    </section>
+
+    <section>
+      <h2 class="text-lg font-semibold">User monitors</h2>
+      <p class="mt-3">
+        You may create monitors only for sites you own or are authorised to check.
+        Do not point a monitor at private or internal systems that belong to
+        someone else, and do not use one to probe, overload or work around another
+        site's access controls. The URLs, the schedule and the visibility you
+        choose are your responsibility, and so is what you do with the results.
+      </p>
+      <p class="mt-3">
+        A monitor is not a guarantee of uptime, and its results are only as good as
+        the network between DownRadar and the URL. Staff may pause or remove a
+        monitor that abuses the service, strains another site, or breaks these
+        terms, and may delete a removed monitor for good with its history.
       </p>
     </section>
 
@@ -75,8 +97,9 @@ useSeoMeta({
       <p class="mt-3">
         The site's design, code and written content belong to DownRadar or the
         people who provided them. Status data belongs to the service that
-        published it. You may use the public API, feeds and MCP server as offered;
-        they do not transfer ownership of the data.
+        published it. A monitor's URLs and check results belong to its owner,
+        who is responsible for them. You may use the public API, feeds and MCP
+        server as offered; they do not transfer ownership of the data.
       </p>
     </section>
 

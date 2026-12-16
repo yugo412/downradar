@@ -262,10 +262,12 @@ func TestMonitorUpdateAndComponentChanges(t *testing.T) {
 		]
 	}`)
 	slug := created.Slug
+	other := testUser(t, st, auth.RoleSubscriber)
 
 	// The owner changes monitor fields. Status-page fields in the same body are
-	// ignored, not stored.
-	rec := call(t, router, http.MethodPatch, "/api/v1/monitors/"+slug, `{
+	// ignored, not stored, and the address, kind and owner are not the owner's
+	// to change.
+	rec := call(t, router, http.MethodPatch, "/api/v1/monitors/"+slug, fmt.Sprintf(`{
 		"name":"zz-edit-monitor-renamed",
 		"visibility":"public",
 		"pollIntervalSeconds":900,
@@ -273,8 +275,11 @@ func TestMonitorUpdateAndComponentChanges(t *testing.T) {
 		"endpoint":"/api/v2/summary.json",
 		"status":"rejected",
 		"active":false,
-		"category":"tools"
-	}`, cookie)
+		"category":"tools",
+		"slug":"zz-hijacked-monitor",
+		"kind":"status_page",
+		"ownerId":%d
+	}`, other.ID), cookie)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("update monitor = %d, want 200: %s", rec.Code, rec.Body.String())
 	}
@@ -293,12 +298,18 @@ func TestMonitorUpdateAndComponentChanges(t *testing.T) {
 		updated.Service.Category != "" {
 		t.Errorf("status-page fields changed on a monitor: %+v", updated.Service)
 	}
+	if updated.Service.Slug != slug || updated.Service.Kind != store.ServiceKindMonitor ||
+		updated.Service.OwnerID == nil || *updated.Service.OwnerID != owner.ID {
+		t.Errorf("address, kind or owner changed on a monitor: %+v", updated.Service)
+	}
 
 	// The existing services PATCH can pause and resume a monitor for its owner,
-	// and ignores status-page fields there too.
-	rec = call(t, router, http.MethodPatch, "/api/v1/services/"+slug, `{
-		"paused":true,"profile":"statuspage-v2","status":"rejected","active":false
-	}`, cookie)
+	// and ignores status-page fields there too. The address, kind and owner stay
+	// as they were, including a slug that would land on a reserved path.
+	rec = call(t, router, http.MethodPatch, "/api/v1/services/"+slug, fmt.Sprintf(`{
+		"paused":true,"profile":"statuspage-v2","status":"rejected","active":false,
+		"slug":"about","kind":"status_page","ownerId":%d
+	}`, other.ID), cookie)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("pause via services = %d, want 200: %s", rec.Code, rec.Body.String())
 	}
@@ -308,6 +319,10 @@ func TestMonitorUpdateAndComponentChanges(t *testing.T) {
 	if !updated.Service.Paused || !updated.Service.Active ||
 		updated.Service.Profile != "" || updated.Service.Status != string(store.StatusPublished) {
 		t.Errorf("paused monitor = %+v", updated.Service)
+	}
+	if updated.Service.Slug != slug || updated.Service.Kind != store.ServiceKindMonitor ||
+		updated.Service.OwnerID == nil || *updated.Service.OwnerID != owner.ID {
+		t.Errorf("address, kind or owner changed through the services route: %+v", updated.Service)
 	}
 	rec = call(t, router, http.MethodPatch, "/api/v1/services/"+slug, `{"paused":false}`, cookie)
 	if rec.Code != http.StatusOK {
@@ -496,6 +511,84 @@ func TestPrivateMonitorIsInvisibleToOthers(t *testing.T) {
 	if rec := call(t, router, http.MethodPatch, "/api/v1/services/"+public.Slug,
 		`{"active":true}`, modCookie); rec.Code != http.StatusOK {
 		t.Errorf("moderator restoring monitor via services = %d, want 200: %s", rec.Code, rec.Body.String())
+	}
+	if rec := call(t, router, http.MethodPatch, "/api/v1/services/"+public.Slug,
+		`{"paused":true}`, modCookie); rec.Code != http.StatusOK {
+		t.Errorf("moderator pausing monitor = %d, want 200: %s", rec.Code, rec.Body.String())
+	}
+	if rec := call(t, router, http.MethodDelete, "/api/v1/services/"+public.Slug, "", modCookie); rec.Code != http.StatusOK {
+		t.Errorf("moderator deleting monitor = %d, want 200: %s", rec.Code, rec.Body.String())
+	}
+}
+
+// Only an admin pins a monitor, and only while it is public: a private row has
+// no board to sit on.
+func TestOnlyAPublicMonitorCanBePinned(t *testing.T) {
+	st, router := testRouter(t)
+	owner := testUser(t, st, auth.RoleSubscriber)
+	cookie := sessionFor(t, st, owner)
+	public := createMonitorRequest(t, st, router, cookie, `{
+		"name":"zz-pin-public-monitor",
+		"visibility":"public",
+		"components":[{"name":"Home","url":"https://pin-public.example.com/"}]
+	}`)
+	private := createMonitorRequest(t, st, router, cookie, `{
+		"name":"zz-pin-private-monitor",
+		"visibility":"private",
+		"components":[{"name":"Home","url":"https://pin-private.example.com/"}]
+	}`)
+
+	subscriber := testUser(t, st, auth.RoleSubscriber)
+	subscriberCookie := sessionFor(t, st, subscriber)
+	moderator := testUser(t, st, auth.RoleModerator)
+	modCookie := sessionFor(t, st, moderator)
+	admin := testUser(t, st, auth.RoleAdmin)
+	adminCookie := sessionFor(t, st, admin)
+
+	for _, attempt := range []struct {
+		name   string
+		cookie string
+	}{
+		{name: "subscriber", cookie: subscriberCookie},
+		{name: "moderator", cookie: modCookie},
+	} {
+		if rec := call(t, router, http.MethodPost, "/api/v1/services/"+public.Slug+"/pin",
+			`{"pinned":true}`, attempt.cookie); rec.Code != http.StatusForbidden {
+			t.Errorf("%s pinning a monitor = %d, want 403", attempt.name, rec.Code)
+		}
+	}
+
+	if rec := call(t, router, http.MethodPost, "/api/v1/services/"+private.Slug+"/pin",
+		`{"pinned":true}`, adminCookie); rec.Code != http.StatusConflict {
+		t.Errorf("pinning a private monitor = %d, want 409: %s", rec.Code, rec.Body.String())
+	}
+	if rec := call(t, router, http.MethodPost, "/api/v1/services/"+public.Slug+"/pin",
+		`{"pinned":true}`, adminCookie); rec.Code != http.StatusOK {
+		t.Fatalf("pinning a public monitor = %d, want 200: %s", rec.Code, rec.Body.String())
+	}
+
+	rec := call(t, router, http.MethodGet, "/api/v1/vendors", "", "")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("vendors = %d: %s", rec.Code, rec.Body.String())
+	}
+	var list struct {
+		Vendors []struct {
+			Slug   string `json:"slug"`
+			Kind   string `json:"kind"`
+			Pinned bool   `json:"pinned"`
+		} `json:"vendors"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &list); err != nil {
+		t.Fatalf("decode vendors: %v", err)
+	}
+	found := false
+	for _, v := range list.Vendors {
+		if v.Slug == public.Slug {
+			found = v.Pinned && v.Kind == store.ServiceKindMonitor
+		}
+	}
+	if !found {
+		t.Errorf("the public list does not show %s as a pinned monitor", public.Slug)
 	}
 }
 

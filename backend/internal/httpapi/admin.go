@@ -314,6 +314,11 @@ func (h *handlers) pinService(w http.ResponseWriter, r *http.Request) {
 				"error": "Only a published service can be pinned",
 			})
 			return
+		case current.Kind == store.ServiceKindMonitor && current.Visibility != store.VisibilityPublic:
+			writeJSON(w, http.StatusConflict, map[string]string{
+				"error": "Only a public monitor can be pinned",
+			})
+			return
 		}
 	}
 

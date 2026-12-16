@@ -117,7 +117,12 @@ function canPurge(monitor: AdminService) {
 }
 
 function canPin(monitor: AdminService) {
-  return isAdmin.value && monitor.active && monitor.status === 'published'
+  return (
+    isAdmin.value &&
+    monitor.active &&
+    monitor.status === 'published' &&
+    monitor.visibility === 'public'
+  )
 }
 
 function removalMessage(monitor: AdminService | null) {
