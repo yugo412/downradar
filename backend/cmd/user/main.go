@@ -68,9 +68,7 @@ func run(email, name, role, password string, reset bool, log *slog.Logger) error
 	cfg := config.Load()
 	st, err := store.New(ctx, cfg.DatabaseURL, store.Options{
 		DefaultLimits: map[string]int{
-			store.LimitAlert:            cfg.AlertLimitPerSubscriber,
-			store.LimitMonitor:          cfg.MonitorLimitPerAccount,
-			store.LimitMonitorComponent: cfg.MonitorComponentLimit,
+			store.LimitAlert: cfg.AlertLimitPerSubscriber,
 		},
 	})
 	if err != nil {

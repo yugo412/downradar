@@ -77,17 +77,15 @@ func AlertStateValid(state string) bool {
 // doing. Its state comes from its channels, since a live one keeps it active,
 // and it carries VendorStatus so a row says more than the vendor's name.
 type AlertView struct {
-	ID               int64      `json:"id"`
-	UserID           *int64     `json:"-"`
-	VendorSlug       string     `json:"vendorSlug"`
-	VendorName       string     `json:"vendorName"`
-	VendorStatus     string     `json:"vendorStatus,omitempty"`
-	VendorVisibility string     `json:"vendorVisibility,omitempty"`
-	VendorKind       string     `json:"vendorKind,omitempty"`
-	Email            string     `json:"-"`
-	CreatedAt        time.Time  `json:"createdAt"`
-	PausedAt         *time.Time `json:"pausedAt,omitempty"`
-	UnsubscribedAt   *time.Time `json:"unsubscribedAt,omitempty"`
+	ID             int64      `json:"id"`
+	UserID         *int64     `json:"-"`
+	VendorSlug     string     `json:"vendorSlug"`
+	VendorName     string     `json:"vendorName"`
+	VendorStatus   string     `json:"vendorStatus,omitempty"`
+	Email          string     `json:"-"`
+	CreatedAt      time.Time  `json:"createdAt"`
+	PausedAt       *time.Time `json:"pausedAt,omitempty"`
+	UnsubscribedAt *time.Time `json:"unsubscribedAt,omitempty"`
 
 	// Whether a way that is set up is quiet. A way can be paused on its own,
 	// which is how one of them is stopped without taking its address or its URL
@@ -162,7 +160,7 @@ type StaffAlertView struct {
 // again. A row shows its channel kinds, its email address and what it watches.
 func (s *Store) UserAlerts(ctx context.Context, userID int64) ([]AlertView, error) {
 	rows, err := s.pool.Query(ctx, `
-		select a.id, v.slug, v.name, coalesce(ss.status, 'unknown'), v.visibility, v.kind,
+		select a.id, v.slug, v.name, coalesce(ss.status, 'unknown'),
 		       coalesce(ch.address, ''), a.created_at,
 		       case when ch.total > 0 and ch.ended < ch.total and ch.live = 0
 		            then ch.last_paused end,
@@ -211,7 +209,6 @@ func (s *Store) UserAlerts(ctx context.Context, userID int64) ([]AlertView, erro
 	for rows.Next() {
 		var v AlertView
 		if err := rows.Scan(&v.ID, &v.VendorSlug, &v.VendorName, &v.VendorStatus,
-			&v.VendorVisibility, &v.VendorKind,
 			&v.Email, &v.CreatedAt, &v.PausedAt, &v.UnsubscribedAt,
 			&v.WholeService, &v.Components, &v.EmailPaused, &v.WebhookPaused,
 			&v.Channels); err != nil {
@@ -227,7 +224,7 @@ func (s *Store) UserAlerts(ctx context.Context, userID int64) ([]AlertView, erro
 // the address they subscribed with stands in for their name.
 func (s *Store) StaffAlerts(ctx context.Context) ([]StaffAlertView, error) {
 	rows, err := s.pool.Query(ctx, `
-		select a.id, v.slug, v.name, coalesce(ss.status, 'unknown'), v.visibility, v.kind,
+		select a.id, v.slug, v.name, coalesce(ss.status, 'unknown'),
 		       a.created_at,
 		       case when ch.total > 0 and ch.ended < ch.total and ch.live = 0
 		            then ch.last_paused end,
@@ -274,7 +271,6 @@ func (s *Store) StaffAlerts(ctx context.Context) ([]StaffAlertView, error) {
 	for rows.Next() {
 		var v StaffAlertView
 		if err := rows.Scan(&v.ID, &v.VendorSlug, &v.VendorName, &v.VendorStatus,
-			&v.VendorVisibility, &v.VendorKind,
 			&v.CreatedAt, &v.PausedAt, &v.UnsubscribedAt,
 			&v.WholeService, &v.Components, &v.Channels,
 			&v.SubscriberName, &v.SubscriberEmail, &v.Guest); err != nil {
@@ -484,17 +480,15 @@ type PendingAlert struct {
 	// UserID is the account the subscription belongs to, which is who a webhook
 	// call is recorded for so the page can show what happened. It is nil for a
 	// subscription whose owner is gone, which has nobody to show a log to.
-	UserID           *int64
-	VendorName       string
-	VendorSlug       string
-	VendorVisibility string
-	VendorKind       string
-	ComponentName    string
-	Token            string
-	FromStatus       string
-	ToStatus         string
-	ChangedAt        time.Time
-	Attempts         int
+	UserID        *int64
+	VendorName    string
+	VendorSlug    string
+	ComponentName string
+	Token         string
+	FromStatus    string
+	ToStatus      string
+	ChangedAt     time.Time
+	Attempts      int
 	// GeneratedSummary is the vendor sentence stored when the state changed.
 	// SummaryGeneratedAt says when it was written, so the sender can leave it out
 	// if the row is older than the change the alert is about.
@@ -520,34 +514,6 @@ func (s *Store) PublicService(ctx context.Context, slug string) (int64, string, 
 		return 0, "", fmt.Errorf("alerts: public service %s: %w", slug, err)
 	}
 	return id, name, nil
-}
-
-// AlertService is a service whose alerts the caller may manage: public rows for
-// everyone, and private rows for their owner or staff. A private monitor's slug
-// must not become a way for another account to learn it exists.
-type AlertService struct {
-	ID         int64
-	Name       string
-	Visibility string
-	Kind       string
-}
-
-func (s *Store) AlertService(ctx context.Context, slug string, viewer Viewer) (AlertService, error) {
-	var svc AlertService
-	err := s.pool.QueryRow(ctx, `
-		select id, name, visibility, kind from services
-		where slug = $1 and active and status = 'published'
-		  and (visibility = 'public'
-		       or ($2::bigint > 0 and owner_id = $2)
-		       or $3::boolean)`, slug, viewer.UserID, viewer.IsStaff,
-	).Scan(&svc.ID, &svc.Name, &svc.Visibility, &svc.Kind)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return AlertService{}, ErrNotFound
-	}
-	if err != nil {
-		return AlertService{}, fmt.Errorf("alerts: service %s: %w", slug, err)
-	}
-	return svc, nil
 }
 
 // AlertTargets is what the ways that report on a pick send about: the vendor's
@@ -1831,7 +1797,7 @@ func (s *Store) WatchedServiceCount(ctx context.Context, userID int64) (int, err
 		from alert_subscriptions a
 		join services v on v.id = a.service_id
 		where a.user_id = $1
-		  and v.active and v.status = 'published'
+		  and v.active and v.status = 'published' and v.visibility = 'public'
 		  and exists (
 			select 1 from alert_channels c
 			where c.subscription_id = a.id and c.unsubscribed_at is null
@@ -2123,7 +2089,7 @@ func (s *Store) UnsubscribeUserAlert(ctx context.Context, userID, serviceID int6
 func (s *Store) PendingAlerts(ctx context.Context, maxAttempts, limit int) ([]PendingAlert, error) {
 	rows, err := s.pool.Query(ctx, `
 		select d.id, c.id, a.id, c.kind, c.address, c.settings, d.service_id,
-		       coalesce(d.component_id, 0), s.name, s.slug, s.visibility, s.kind,
+		       coalesce(d.component_id, 0), s.name, s.slug,
 		       coalesce(cm.name, ''), c.token, a.user_id,
 		       d.from_status, d.to_status, d.changed_at, d.attempts,
 		       coalesce(sm.summary, ''), sm.generated_at
@@ -2149,8 +2115,7 @@ func (s *Store) PendingAlerts(ctx context.Context, maxAttempts, limit int) ([]Pe
 		var address string
 		var settings []byte
 		if err := rows.Scan(&p.ID, &p.ChannelID, &p.SubscriptionID, &p.Kind, &address, &settings, &p.ServiceID,
-			&p.ComponentID, &p.VendorName, &p.VendorSlug, &p.VendorVisibility, &p.VendorKind,
-			&p.ComponentName, &p.Token, &p.UserID,
+			&p.ComponentID, &p.VendorName, &p.VendorSlug, &p.ComponentName, &p.Token, &p.UserID,
 			&p.FromStatus, &p.ToStatus, &p.ChangedAt, &p.Attempts,
 			&p.GeneratedSummary, &p.SummaryGeneratedAt); err != nil {
 			return nil, fmt.Errorf("alerts: scan pending: %w", err)
@@ -2218,8 +2183,6 @@ type ServiceComponent struct {
 type ServiceSnapshot struct {
 	Name       string
 	Slug       string
-	Visibility string
-	Kind       string
 	Status     string
 	Components []ServiceComponent
 }
@@ -2229,10 +2192,10 @@ type ServiceSnapshot struct {
 func (s *Store) ServiceSnapshot(ctx context.Context, serviceID int64) (ServiceSnapshot, error) {
 	var snapshot ServiceSnapshot
 	err := s.pool.QueryRow(ctx, `
-		select s.name, s.slug, s.visibility, s.kind, coalesce(ss.status, 'unknown')
+		select s.name, s.slug, coalesce(ss.status, 'unknown')
 		from services s
 		left join service_state ss on ss.service_id = s.id
-		where s.id = $1`, serviceID).Scan(&snapshot.Name, &snapshot.Slug, &snapshot.Visibility, &snapshot.Kind, &snapshot.Status)
+		where s.id = $1`, serviceID).Scan(&snapshot.Name, &snapshot.Slug, &snapshot.Status)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return snapshot, ErrNotFound
 	}

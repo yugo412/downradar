@@ -4,20 +4,6 @@ All notable changes to DownRadar are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and releases use
 semantic versioning.
 
-## [Unreleased]
-
-### Added
-
-- Signed-in accounts can create HTTP monitors for their own sites, with one or
-  more URL checks, a schedule and a public or private page.
-- Public monitors take alerts through the same channels as a vendor, and the
-  owner of a private monitor can read and manage its alerts from its detail page.
-- Staff see monitor rows in the services list with their kind and owner, and can
-  pause, remove, restore or force delete one, hide a component and pin a public
-  monitor.
-- `/about`, `/privacy` and `/terms` describe user monitors, their attribution and
-  the owner's responsibility.
-
 ## [0.9.0]
 
 ### Added

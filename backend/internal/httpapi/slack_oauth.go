@@ -38,7 +38,7 @@ func (h *handlers) slackRedirectURL() string {
 // it belongs to, so the answer can be saved without asking again.
 func (h *handlers) slackConnect(w http.ResponseWriter, r *http.Request) {
 	slug := r.PathValue("slug")
-	svc, err := h.alertService(r, slug)
+	serviceID, name, err := h.store.PublicService(r.Context(), slug)
 	if errors.Is(err, store.ErrNotFound) {
 		http.Redirect(w, r, "/alerts?slack=failed", http.StatusFound)
 		return
@@ -47,7 +47,6 @@ func (h *handlers) slackConnect(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, r, err)
 		return
 	}
-	serviceID, name := svc.ID, svc.Name
 
 	if h.slack == nil || !h.alertsEnabled {
 		h.slackBack(w, r, slug, "unavailable")
@@ -89,15 +88,13 @@ func (h *handlers) slackConnect(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.setAlertInstallState(w, slackStateCookie, state, alertInstallFlow{
-		UserID:           user.ID,
-		ServiceID:        serviceID,
-		VendorSlug:       slug,
-		VendorName:       name,
-		VendorVisibility: svc.Visibility,
-		VendorKind:       svc.Kind,
-		Whole:            whole,
-		Components:       components,
-		Expires:          time.Now().Add(alertInstallStateTTL).Unix(),
+		UserID:     user.ID,
+		ServiceID:  serviceID,
+		VendorSlug: slug,
+		VendorName: name,
+		Whole:      whole,
+		Components: components,
+		Expires:    time.Now().Add(alertInstallStateTTL).Unix(),
 	})
 
 	h.log.Info("slack install started", "vendor", name, "user", user.Email,
@@ -190,7 +187,7 @@ func (h *handlers) slackCallback(w http.ResponseWriter, r *http.Request) {
 		name = flow.VendorSlug
 	}
 	if h.notifier != nil {
-		if err := h.notifier.WelcomeSlack(r.Context(), webhookURL, name, flow.VendorSlug, flow.VendorVisibility, flow.VendorKind); err != nil {
+		if err := h.notifier.WelcomeSlack(r.Context(), webhookURL, name, flow.VendorSlug); err != nil {
 			h.log.Warn("slack welcome message failed", "vendor", flow.VendorSlug, "error", err)
 		}
 	}

@@ -65,11 +65,9 @@ func NewServer(reader Reader, log *slog.Logger) *sdk.Server {
 		WebsiteURL:  "https://downradar.info",
 	}, &sdk.ServerOptions{
 		Instructions: "DownRadar collects the current status of public services " +
-			"from their official status pages, plus HTTP monitors run by their owners. " +
-			"Use list_vendors or search_vendors " +
+			"from their official status pages. Use list_vendors or search_vendors " +
 			"to find a service, get_vendor for its generated summary, components, " +
-			"recent events and incidents, and recent_changes for the public change feed. " +
-			"A user monitor carries kind monitor and its owner's display name; it is not an official status page.",
+			"recent events and incidents, and recent_changes for the public change feed.",
 	})
 
 	sdk.AddTool(server, &sdk.Tool{

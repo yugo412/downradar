@@ -13,15 +13,14 @@ func (s *Store) SaveGeneratedSummary(ctx context.Context, serviceID int64, text,
 	_, err := s.pool.Exec(ctx, `
 		insert into service_summaries
 			(service_id, summary, model, input_hash, generated_at, updated_at)
-		select $1, $2, $3, $4, $5, now()
-		where exists (select 1 from services where id = $1 and kind = $6)
+		values ($1, $2, $3, $4, $5, now())
 		on conflict (service_id) do update set
 			summary      = excluded.summary,
 			model        = excluded.model,
 			input_hash   = excluded.input_hash,
 			generated_at = excluded.generated_at,
 			updated_at   = now()`,
-		serviceID, text, model, inputHash, generatedAt, ServiceKindStatusPage,
+		serviceID, text, model, inputHash, generatedAt,
 	)
 	if err != nil {
 		return fmt.Errorf("summaries: save for service %d: %w", serviceID, err)

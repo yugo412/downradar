@@ -56,15 +56,13 @@ func (n *Notifier) TestNtfy(ctx context.Context, serviceID int64, topicURL, toke
 	}
 
 	alert := store.PendingAlert{
-		Kind:             store.ChannelNtfy,
-		ServiceID:        serviceID,
-		VendorName:       snapshot.Name,
-		VendorSlug:       snapshot.Slug,
-		VendorVisibility: snapshot.Visibility,
-		VendorKind:       snapshot.Kind,
-		FromStatus:       "ok",
-		ToStatus:         "major",
-		ChangedAt:        time.Now(),
+		Kind:       store.ChannelNtfy,
+		ServiceID:  serviceID,
+		VendorName: snapshot.Name,
+		VendorSlug: snapshot.Slug,
+		FromStatus: "ok",
+		ToStatus:   "major",
+		ChangedAt:  time.Now(),
 	}
 	if len(snapshot.Components) > 0 {
 		alert.ComponentName = snapshot.Components[0].Name
@@ -86,7 +84,7 @@ func (n *Notifier) ntfyMessage(alert store.PendingAlert, test bool) ntfyMessage 
 		title = "Test: " + title
 	}
 
-	url := n.pageURL(alert.VendorSlug, alert.VendorVisibility)
+	url := fmt.Sprintf("%s/%s", n.publicURL, alert.VendorSlug)
 	body := []string{}
 	if test {
 		body = append(body, "This is a test message from DownRadar.")
@@ -96,7 +94,7 @@ func (n *Notifier) ntfyMessage(alert store.PendingAlert, test bool) ntfyMessage 
 			badgeFor(alert.ToStatus).Label, alert.ChangedAt.UTC().Format("2006-01-02 15:04 MST")),
 	)
 
-	actions := fmt.Sprintf("view, %s, %s", pageLinkLabel(alert.VendorKind), url)
+	actions := fmt.Sprintf("view, Open status page, %s", url)
 	if !test {
 		unsubscribe := fmt.Sprintf("%s/alerts/unsubscribe?token=%s", n.publicURL, alert.Token)
 		actions += fmt.Sprintf("; view, Stop alerts, %s", unsubscribe)

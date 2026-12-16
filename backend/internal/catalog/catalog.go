@@ -2,6 +2,8 @@ package catalog
 
 import (
 	"fmt"
+	"net"
+	"net/url"
 	"os"
 	"strings"
 
@@ -9,7 +11,6 @@ import (
 
 	"downradar.info/backend/internal/adapters"
 	_ "downradar.info/backend/internal/adapters/all"
-	"downradar.info/backend/internal/outbound"
 )
 
 // Profile describes how one platform is polled. Vendors reference a profile by
@@ -133,8 +134,27 @@ func Load(path string) (Catalog, error) {
 
 // ValidateURL rejects schemes other than http/https and hosts on the internal
 // network. It used to guard services.yaml; now it guards whatever writes a
-// vendor row, so that a bad url cannot reach the poller. The rules live in
-// internal/outbound so monitor targets are checked the same way.
+// vendor row, so that a bad url cannot reach the poller.
 func ValidateURL(raw string) error {
-	return outbound.ValidateURL(raw)
+	u, err := url.Parse(raw)
+	if err != nil {
+		return fmt.Errorf("Invalid url: %w", err)
+	}
+	if u.Scheme != "http" && u.Scheme != "https" {
+		return fmt.Errorf("Scheme %q is not supported (http/https only)", u.Scheme)
+	}
+	host := u.Hostname()
+	if host == "" {
+		return fmt.Errorf("Url has no host")
+	}
+
+	lower := strings.ToLower(host)
+	if lower == "localhost" || strings.HasSuffix(lower, ".localhost") ||
+		strings.HasSuffix(lower, ".internal") {
+		return fmt.Errorf("Host %q is not allowed", host)
+	}
+	if ip := net.ParseIP(host); ip != nil && (ip.IsLoopback() || ip.IsPrivate() || ip.IsUnspecified()) {
+		return fmt.Errorf("Host %q is an internal address and is not allowed", host)
+	}
+	return nil
 }

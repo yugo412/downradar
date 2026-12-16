@@ -104,15 +104,13 @@ func (n *Notifier) TestWebhook(ctx context.Context, serviceID int64, hook store.
 	// receiver routing on a `{{component}}` header gets one filled in, and a
 	// vendor with no components is tried as its own status instead.
 	alert := store.PendingAlert{
-		Kind:             store.ChannelWebhook,
-		ServiceID:        serviceID,
-		VendorName:       snapshot.Name,
-		VendorSlug:       snapshot.Slug,
-		VendorVisibility: snapshot.Visibility,
-		VendorKind:       snapshot.Kind,
-		FromStatus:       "ok",
-		ToStatus:         "major",
-		ChangedAt:        time.Now(),
+		Kind:       store.ChannelWebhook,
+		ServiceID:  serviceID,
+		VendorName: snapshot.Name,
+		VendorSlug: snapshot.Slug,
+		FromStatus: "ok",
+		ToStatus:   "major",
+		ChangedAt:  time.Now(),
 	}
 	if len(snapshot.Components) > 0 {
 		alert.ComponentName = snapshot.Components[0].Name
@@ -256,7 +254,7 @@ func (n *Notifier) webhookData(alert store.PendingAlert) webhookData {
 		From:      badgeFor(alert.FromStatus).Label,
 		To:        to,
 		At:        alert.ChangedAt.UTC().Format(time.RFC3339),
-		URL:       n.pageURL(alert.VendorSlug, alert.VendorVisibility),
+		URL:       fmt.Sprintf("%s/%s", n.publicURL, alert.VendorSlug),
 		Text:      fmt.Sprintf("%s is now %s", what, to),
 	}
 }
