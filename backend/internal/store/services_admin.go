@@ -174,14 +174,6 @@ type NewService struct {
 	OwnerID    *int64
 }
 
-// A vendor saved before its profile is known has no cadence of its own yet, so
-// it is given the same intervals the columns declare. They are replaced the
-// moment a profile is written.
-const (
-	defaultPollIntervalSeconds   = 900
-	defaultActiveIntervalSeconds = 300
-)
-
 // CreateService adds a vendor that is live straight away, which is why the url
 // and profile are validated by the caller: a published row without a profile is
 // silently skipped by the poller.
@@ -211,11 +203,11 @@ func (s *Store) CreateService(ctx context.Context, in NewService) (string, error
 
 	pollSeconds := in.PollIntervalSeconds
 	if pollSeconds <= 0 {
-		pollSeconds = defaultPollIntervalSeconds
+		pollSeconds = s.defaultPollSeconds
 	}
 	activeSeconds := in.ActiveIntervalSeconds
 	if activeSeconds <= 0 {
-		activeSeconds = defaultActiveIntervalSeconds
+		activeSeconds = s.defaultActiveSeconds
 	}
 
 	if _, err := s.pool.Exec(ctx, `

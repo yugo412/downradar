@@ -456,3 +456,54 @@ func TestUpdateServiceRenamesToAFreeSlugOnly(t *testing.T) {
 		t.Error("a refused rename still changed the rest of the row")
 	}
 }
+
+// The cadence a saved service gets when no profile is known comes from the
+// deployment's configuration, not from a constant baked into the store.
+func TestCreateServiceUsesTheConfiguredDefaultCadence(t *testing.T) {
+	st := integrationStoreWith(t, Options{
+		DefaultPollInterval:   20 * time.Minute,
+		DefaultActiveInterval: 2 * time.Minute,
+	})
+	ctx := context.Background()
+
+	slug, err := st.CreateService(ctx, NewService{
+		Name: uniqueName("configured cadence"), URL: "https://status.example.com",
+	})
+	if err != nil {
+		t.Fatalf("CreateService: %v", err)
+	}
+	t.Cleanup(func() { dropServices(context.Background(), st, slug) })
+
+	row, err := st.AdminGetService(ctx, slug)
+	if err != nil {
+		t.Fatalf("AdminGetService: %v", err)
+	}
+	if row.PollIntervalSeconds != 1200 || row.ActiveIntervalSeconds != 120 {
+		t.Errorf("intervals = %d/%d, want 1200/120 from the options",
+			row.PollIntervalSeconds, row.ActiveIntervalSeconds)
+	}
+}
+
+// A zero option is what a caller that does not care passes; the store still has
+// to save a usable cadence.
+func TestCreateServiceFallsBackToFifteenMinutes(t *testing.T) {
+	st := integrationStore(t)
+	ctx := context.Background()
+
+	slug, err := st.CreateService(ctx, NewService{
+		Name: uniqueName("fallback cadence"), URL: "https://status.example.com",
+	})
+	if err != nil {
+		t.Fatalf("CreateService: %v", err)
+	}
+	t.Cleanup(func() { dropServices(context.Background(), st, slug) })
+
+	row, err := st.AdminGetService(ctx, slug)
+	if err != nil {
+		t.Fatalf("AdminGetService: %v", err)
+	}
+	if row.PollIntervalSeconds != 900 || row.ActiveIntervalSeconds != 300 {
+		t.Errorf("intervals = %d/%d, want 900/300",
+			row.PollIntervalSeconds, row.ActiveIntervalSeconds)
+	}
+}

@@ -59,6 +59,8 @@ func run() error {
 
 	st, err := store.New(ctx, cfg.DatabaseURL, store.Options{
 		RawPayloadMinInterval: cfg.RawPayloadMinInterval,
+		DefaultPollInterval:   cfg.PollInterval,
+		DefaultActiveInterval: cfg.ActiveInterval,
 		DefaultLimits: map[string]int{
 			store.LimitAlert: cfg.AlertLimitPerSubscriber,
 		},

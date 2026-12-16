@@ -63,11 +63,11 @@ func TestCreateServiceKeepsTheStatusItIsGiven(t *testing.T) {
 	if row.Profile != "" {
 		t.Errorf("profile = %q, want it left empty", row.Profile)
 	}
-	if row.PollIntervalSeconds != defaultPollIntervalSeconds ||
-		row.ActiveIntervalSeconds != defaultActiveIntervalSeconds {
+	if row.PollIntervalSeconds != st.defaultPollSeconds ||
+		row.ActiveIntervalSeconds != st.defaultActiveSeconds {
 		t.Errorf("intervals = %d/%d, want the defaults %d/%d",
 			row.PollIntervalSeconds, row.ActiveIntervalSeconds,
-			defaultPollIntervalSeconds, defaultActiveIntervalSeconds)
+			st.defaultPollSeconds, st.defaultActiveSeconds)
 	}
 }
 
