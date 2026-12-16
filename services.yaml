@@ -80,12 +80,12 @@ profiles:
     poll_interval_seconds: 900
     active_interval_seconds: 300
 
-  # Slack runs its own status page with a small JSON API. It reports a single
-  # system status plus an incident history and no per-component breakdown in
-  # that API, so the adapter reports the service without components.
+  # Slack runs its own status page with a small JSON API and a server-rendered
+  # feature list. The API carries the system status and incident history, and the
+  # page carries the per-feature states, so both are read.
   slack:
     kind: slack
-    description: Slack's own status page, which reports one system status rather than components.
+    description: Slack's status page, with its feature states read from the page.
     poll_interval_seconds: 900
     active_interval_seconds: 300
     visible: false
