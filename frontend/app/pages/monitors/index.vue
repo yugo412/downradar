@@ -431,6 +431,7 @@ async function onChanged() {
               <td>
                 <div class="text-xs">{{ monitorIntervalLabel(m.pollIntervalSeconds) }}</div>
                 <div class="text-xs opacity-60">{{ monitorCheckCount(m.components) }}</div>
+                <div class="text-xs opacity-50">{{ monitorIssueCadence() }}</div>
               </td>
               <td class="whitespace-nowrap text-sm opacity-60" :title="formatLocal(m.updatedAt)">
                 <LiveAgo :at="m.updatedAt" />

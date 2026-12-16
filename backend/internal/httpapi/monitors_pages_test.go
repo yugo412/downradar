@@ -32,7 +32,7 @@ func TestPublicMonitorDetailCarriesMonitorMetadata(t *testing.T) {
 	created := createMonitorRequest(t, st, router, ownerCookie, `{
 		"name":"zz-public-pages",
 		"visibility":"public",
-		"pollIntervalSeconds":600,
+		"pollIntervalSeconds":1800,
 		"components":[
 			{"name":"Home","url":"https://pages-home.example.com/"},
 			{"name":"API","url":"https://pages-api.example.com/health"}
@@ -60,8 +60,8 @@ func TestPublicMonitorDetailCarriesMonitorMetadata(t *testing.T) {
 	if listed.OwnerName != owner.Name {
 		t.Errorf("list ownerName = %q, want %q", listed.OwnerName, owner.Name)
 	}
-	if listed.PollIntervalSeconds != 600 {
-		t.Errorf("list pollIntervalSeconds = %d, want 600", listed.PollIntervalSeconds)
+	if listed.PollIntervalSeconds != 1800 {
+		t.Errorf("list pollIntervalSeconds = %d, want 1800", listed.PollIntervalSeconds)
 	}
 	if strings.Contains(rec.Body.String(), owner.Email) {
 		t.Error("public vendor list exposes the owner's email address")
@@ -81,8 +81,8 @@ func TestPublicMonitorDetailCarriesMonitorMetadata(t *testing.T) {
 	if detail.OwnerName != owner.Name {
 		t.Errorf("detail ownerName = %q, want %q", detail.OwnerName, owner.Name)
 	}
-	if detail.PollIntervalSeconds != 600 {
-		t.Errorf("detail pollIntervalSeconds = %d, want 600", detail.PollIntervalSeconds)
+	if detail.PollIntervalSeconds != 1800 {
+		t.Errorf("detail pollIntervalSeconds = %d, want 1800", detail.PollIntervalSeconds)
 	}
 	if detail.Components != 2 || len(detail.ComponentsList) != 2 {
 		t.Fatalf("detail components = %d/%d, want two", detail.Components, len(detail.ComponentsList))

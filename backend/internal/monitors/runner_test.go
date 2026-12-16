@@ -67,7 +67,7 @@ func (e *runnerEnv) createMonitor(t *testing.T, components ...store.MonitorCompo
 	slug, err := e.st.CreateMonitor(ctx, store.Viewer{UserID: e.user.ID}, store.NewMonitor{
 		Name:                fmt.Sprintf("runner %d", time.Now().UnixNano()),
 		Visibility:          store.VisibilityPrivate,
-		PollIntervalSeconds: 300,
+		PollIntervalSeconds: 900,
 		Components:          components,
 	})
 	if err != nil {
@@ -77,6 +77,7 @@ func (e *runnerEnv) createMonitor(t *testing.T, components ...store.MonitorCompo
 	if err != nil {
 		t.Fatalf("AdminGetService: %v", err)
 	}
+	t.Cleanup(func() { _ = e.st.PurgeService(context.Background(), slug) })
 	return slug, service.ID
 }
 
@@ -255,8 +256,8 @@ func TestRunnerChecksComponentsAcrossStatuses(t *testing.T) {
 		t.Errorf("status_events = %d, want four component events and one service event", got)
 	}
 
-	// An error result still keeps the chosen interval; it is a check result,
-	// not a refusal to back off from.
+	// An error result still keeps the active interval; it is a check result, not
+	// a refusal to back off from.
 	service, err := env.st.AdminGetService(ctx, slug)
 	if err != nil {
 		t.Fatalf("AdminGetService: %v", err)
@@ -318,7 +319,7 @@ func TestRunnerQueuesAlertOnlyWhenStateChanges(t *testing.T) {
 	}
 
 	target.setStatus("/a", http.StatusInternalServerError)
-	current = t0.Add(301 * time.Second)
+	current = t0.Add(901 * time.Second)
 	if err := runner.runOnce(ctx); err != nil {
 		t.Fatalf("transition runOnce: %v", err)
 	}
@@ -341,7 +342,7 @@ func TestRunnerQueuesAlertOnlyWhenStateChanges(t *testing.T) {
 	}
 
 	// The same state again writes no event and no extra delivery.
-	current = t0.Add(602 * time.Second)
+	current = t0.Add(1202 * time.Second)
 	if err := runner.runOnce(ctx); err != nil {
 		t.Fatalf("unchanged runOnce: %v", err)
 	}

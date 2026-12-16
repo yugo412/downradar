@@ -392,6 +392,12 @@ export interface ServicePayload {
   visibility?: Visibility
 }
 
+export interface MonitorConfig {
+  defaultIntervalSeconds: number
+  activeIntervalSeconds: number
+  intervals: number[]
+}
+
 export interface MonitorComponentPayload {
   name: string
   url: string

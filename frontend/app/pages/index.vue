@@ -358,7 +358,8 @@ useSeoMeta({
               <template v-if="v.kind === 'monitor'">
                 Monitored by {{ v.ownerName || 'a user' }}
                 <template v-if="v.pollIntervalSeconds">
-                  &middot; HTTP ping every {{ monitorIntervalOptionLabel(v.pollIntervalSeconds) }}
+                  &middot; HTTP ping every {{ monitorIntervalOptionLabel(v.pollIntervalSeconds) }},
+                  {{ monitorIssueCadence() }}
                 </template>
               </template>
               <template v-else>{{ v.category || 'service' }}</template>
@@ -611,7 +612,8 @@ useSeoMeta({
                   </span>
                 </p>
                 <p v-if="v.kind === 'monitor' && v.pollIntervalSeconds" class="text-xs opacity-60">
-                  HTTP ping every {{ monitorIntervalOptionLabel(v.pollIntervalSeconds) }}
+                  HTTP ping every {{ monitorIntervalOptionLabel(v.pollIntervalSeconds) }},
+                  {{ monitorIssueCadence() }}
                 </p>
               </div>
             </div>

@@ -12,8 +12,9 @@ const props = withDefaults(
     submitLabel?: string
     busy?: boolean
     error?: string
+    defaultInterval?: number
   }>(),
-  { initial: null, submitLabel: 'Save', busy: false, error: '' },
+  { initial: null, submitLabel: 'Save', busy: false, error: '', defaultInterval: 900 },
 )
 
 const emit = defineEmits<{
@@ -36,7 +37,7 @@ function newRow(): Row {
 
 const name = ref(props.initial?.name ?? '')
 const visibility = ref<Visibility>(props.initial?.visibility ?? 'private')
-const interval = ref(props.initial?.pollIntervalSeconds ?? 300)
+const interval = ref(props.initial?.pollIntervalSeconds ?? props.defaultInterval)
 const rows = ref<Row[]>(
   (props.initial?.monitorComponents ?? []).map((component) => ({
     key: component.sourceId,
@@ -245,7 +246,8 @@ function onSubmit() {
         </option>
       </select>
       <span class="label-text-alt mt-1 opacity-60">
-        Every URL on this monitor is checked once per interval.
+        Every URL is checked once per interval. Checks shorten to
+        {{ monitorIssueCadence() }}.
       </span>
       <span v-if="errors.interval" role="alert" class="label-text-alt mt-1 text-error">
         {{ errors.interval }}

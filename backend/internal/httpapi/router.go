@@ -425,6 +425,7 @@ func NewRouter(st *store.Store, log *slog.Logger, opts Options) http.Handler {
 	// User monitors share the read side with services but are created and
 	// changed through these owner-scoped routes. Components are managed one at a
 	// time so an edit keeps history and identifiers.
+	mux.HandleFunc("GET /api/v1/monitors/config", h.requireAuth(h.monitorConfig))
 	mux.HandleFunc("POST /api/v1/monitors", h.requireAuth(h.createMonitor))
 	mux.HandleFunc("PATCH /api/v1/monitors/{slug}", h.requireAuth(h.updateMonitor))
 	mux.HandleFunc("DELETE /api/v1/monitors/{slug}", h.requireAuth(h.deleteMonitor))

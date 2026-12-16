@@ -115,6 +115,16 @@ func (h *handlers) writeMonitorError(w http.ResponseWriter, r *http.Request, err
 	}
 }
 
+// monitorConfig gives the form the cadence this deployment uses, so a default
+// changed through the environment is reflected without a frontend build.
+func (h *handlers) monitorConfig(w http.ResponseWriter, r *http.Request) {
+	writeJSON(w, http.StatusOK, map[string]any{
+		"defaultIntervalSeconds": h.store.MonitorDefaultIntervalSeconds(),
+		"activeIntervalSeconds":  store.MonitorActiveIntervalSeconds,
+		"intervals":              store.MonitorIntervals(),
+	})
+}
+
 func (h *handlers) monitorService(ctx context.Context, slug string) (*store.AdminService, error) {
 	return h.store.AdminGetService(ctx, slug)
 }

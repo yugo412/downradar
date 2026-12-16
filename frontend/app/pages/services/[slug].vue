@@ -170,7 +170,8 @@ async function onRemoved() {
               </span>
               <span v-if="isMonitor" class="text-xs">
                 {{ monitorIntervalLabel(meta.service.pollIntervalSeconds) }} &middot;
-                {{ monitorCheckCount(meta.service.components) }}
+                {{ monitorCheckCount(meta.service.components) }} &middot;
+                {{ monitorIssueCadence() }}
                 <template v-if="meta.service.paused"> &middot; checks paused</template>
                 <template v-else-if="nextCheck"> &middot; next check {{ nextCheck }}</template>
               </span>

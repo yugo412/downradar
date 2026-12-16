@@ -48,7 +48,7 @@ func TestCreateMonitorReturnsDashboardShapeAndSchedulesFirstCheck(t *testing.T) 
 	body := fmt.Sprintf(`{
 		"name": %q,
 		"visibility": "public",
-		"pollIntervalSeconds": 600,
+		"pollIntervalSeconds": 1800,
 		"components": [
 			{"name": "Home", "url": "https://home.example.com/"},
 			{"name": "API", "url": "https://api.example.com/health", "timeoutMs": 5000}
@@ -62,8 +62,8 @@ func TestCreateMonitorReturnsDashboardShapeAndSchedulesFirstCheck(t *testing.T) 
 	if created.Name != name || created.Visibility != store.VisibilityPublic {
 		t.Errorf("name/visibility = %q/%q", created.Name, created.Visibility)
 	}
-	if created.PollIntervalSeconds != 600 {
-		t.Errorf("pollIntervalSeconds = %d, want 600", created.PollIntervalSeconds)
+	if created.PollIntervalSeconds != 1800 {
+		t.Errorf("pollIntervalSeconds = %d, want 1800", created.PollIntervalSeconds)
 	}
 	if created.URL != "https://home.example.com/" {
 		t.Errorf("url = %q, want the first component's url", created.URL)
@@ -125,7 +125,7 @@ func TestCreateMonitorReturnsDashboardShapeAndSchedulesFirstCheck(t *testing.T) 
 	if listed == nil {
 		t.Fatalf("created monitor %s is not in its owner's list", created.Slug)
 	}
-	if listed.Kind != store.ServiceKindMonitor || listed.PollIntervalSeconds != 600 ||
+	if listed.Kind != store.ServiceKindMonitor || listed.PollIntervalSeconds != 1800 ||
 		len(listed.MonitorComponents) != 2 || listed.MonitorComponents[0].URL != "https://home.example.com/" {
 		t.Errorf("listed monitor = %+v", listed)
 	}
@@ -255,7 +255,7 @@ func TestMonitorUpdateAndComponentChanges(t *testing.T) {
 	created := createMonitorRequest(t, st, router, cookie, `{
 		"name":"zz-edit-monitor",
 		"visibility":"private",
-		"pollIntervalSeconds":300,
+		"pollIntervalSeconds":900,
 		"components":[
 			{"name":"Home","url":"https://edit-home.example.com/"},
 			{"name":"API","url":"https://edit-api.example.com/health"}
@@ -268,7 +268,7 @@ func TestMonitorUpdateAndComponentChanges(t *testing.T) {
 	rec := call(t, router, http.MethodPatch, "/api/v1/monitors/"+slug, `{
 		"name":"zz-edit-monitor-renamed",
 		"visibility":"public",
-		"pollIntervalSeconds":900,
+		"pollIntervalSeconds":1800,
 		"profile":"statuspage-v2",
 		"endpoint":"/api/v2/summary.json",
 		"status":"rejected",
@@ -285,7 +285,7 @@ func TestMonitorUpdateAndComponentChanges(t *testing.T) {
 		t.Fatalf("decode updated: %v", err)
 	}
 	if updated.Service.Name != "zz-edit-monitor-renamed" || updated.Service.Visibility != store.VisibilityPublic ||
-		updated.Service.PollIntervalSeconds != 900 {
+		updated.Service.PollIntervalSeconds != 1800 {
 		t.Errorf("updated fields = %+v", updated.Service)
 	}
 	if updated.Service.Profile != "" || updated.Service.Endpoint != "" ||
@@ -545,6 +545,36 @@ func TestMonitorPauseResumeAndDeleteStopScheduling(t *testing.T) {
 	}
 	if monitorInList(due, slug) != nil {
 		t.Error("deleted monitor is still due")
+	}
+}
+
+func TestMonitorConfigReportsTheDefaultCadence(t *testing.T) {
+	st, router := testRouter(t)
+	subscriber := testUser(t, st, auth.RoleSubscriber)
+	cookie := sessionFor(t, st, subscriber)
+
+	rec := call(t, router, http.MethodGet, "/api/v1/monitors/config", "", cookie)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("monitor config = %d, want 200: %s", rec.Code, rec.Body.String())
+	}
+	var config struct {
+		DefaultIntervalSeconds int   `json:"defaultIntervalSeconds"`
+		ActiveIntervalSeconds  int   `json:"activeIntervalSeconds"`
+		Intervals              []int `json:"intervals"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &config); err != nil {
+		t.Fatalf("decode config: %v", err)
+	}
+	if config.DefaultIntervalSeconds != store.DefaultMonitorIntervalSeconds {
+		t.Errorf("defaultIntervalSeconds = %d, want %d",
+			config.DefaultIntervalSeconds, store.DefaultMonitorIntervalSeconds)
+	}
+	if config.ActiveIntervalSeconds != store.MonitorActiveIntervalSeconds {
+		t.Errorf("activeIntervalSeconds = %d, want %d",
+			config.ActiveIntervalSeconds, store.MonitorActiveIntervalSeconds)
+	}
+	if len(config.Intervals) != 4 || config.Intervals[0] != 900 {
+		t.Errorf("intervals = %v, want 900/1800/3600/7200", config.Intervals)
 	}
 }
 

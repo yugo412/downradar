@@ -134,7 +134,8 @@ if (vendor.value) {
               <span class="badge badge-info badge-sm">User monitor</span>
               <span>Monitored by {{ vendor.ownerName || 'a DownRadar user' }}</span>
               <span v-if="vendor.pollIntervalSeconds">
-                &middot; HTTP ping every {{ monitorIntervalOptionLabel(vendor.pollIntervalSeconds) }}
+                &middot; HTTP ping every {{ monitorIntervalOptionLabel(vendor.pollIntervalSeconds) }},
+                {{ monitorIssueCadence() }}
               </span>
               <span class="text-xs opacity-70">Not an official status page.</span>
             </div>

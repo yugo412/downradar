@@ -14,6 +14,7 @@ type Config struct {
 	PollTick                time.Duration
 	MonitorConcurrency      int
 	MonitorTick             time.Duration
+	MonitorDefaultInterval  time.Duration
 	RequestTimeout          time.Duration
 	RateLimitPerMinute      int
 	RateLimitBurst          int
@@ -77,6 +78,7 @@ func Load() Config {
 		PollTick:                envDuration("POLL_TICK", 5*time.Second),
 		MonitorConcurrency:      envInt("MONITOR_CONCURRENCY", 4),
 		MonitorTick:             envDuration("MONITOR_TICK", 5*time.Second),
+		MonitorDefaultInterval:  envDuration("MONITOR_DEFAULT_INTERVAL", 15*time.Minute),
 		RequestTimeout:          envDuration("REQUEST_TIMEOUT", 20*time.Second),
 		RateLimitPerMinute:      envInt("RATE_LIMIT_PER_MINUTE", 120),
 		RateLimitBurst:          envInt("RATE_LIMIT_BURST", 30),

@@ -46,7 +46,7 @@ func TestDrainSendsPrivateMonitorNotification(t *testing.T) {
 	slug, err := st.CreateMonitor(ctx, store.Viewer{UserID: owner.ID}, store.NewMonitor{
 		Name:                name,
 		Visibility:          store.VisibilityPrivate,
-		PollIntervalSeconds: 300,
+		PollIntervalSeconds: 900,
 		Components: []store.MonitorComponentInput{
 			{Name: "Home", URL: "https://private-home.example.com/"},
 			{Name: "API", URL: "https://private-api.example.com/health"},

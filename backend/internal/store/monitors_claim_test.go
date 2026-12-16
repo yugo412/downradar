@@ -28,7 +28,7 @@ func TestClaimDueMonitorsClaimsOncePerInterval(t *testing.T) {
 
 	slug, err := st.CreateMonitor(ctx, viewer, NewMonitor{
 		Name:                uniqueName("claim monitor"),
-		PollIntervalSeconds: 300,
+		PollIntervalSeconds: 900,
 		Components:          []MonitorComponentInput{{Name: "Home", URL: "https://claim.example.com/"}},
 	})
 	if err != nil {
@@ -90,7 +90,7 @@ func TestPausedMonitorIsNotClaimedAndResumeIsDueNow(t *testing.T) {
 
 	slug, err := st.CreateMonitor(ctx, viewer, NewMonitor{
 		Name:                uniqueName("pause monitor"),
-		PollIntervalSeconds: 300,
+		PollIntervalSeconds: 900,
 		Components:          []MonitorComponentInput{{Name: "Home", URL: "https://pause.example.com/"}},
 	})
 	if err != nil {
@@ -150,7 +150,7 @@ func TestClaimDueMonitorsIsAtomicAcrossRunners(t *testing.T) {
 	owner := monitorTestUser(t, st, "subscriber")
 	slug, err := st.CreateMonitor(ctx, Viewer{UserID: owner.ID}, NewMonitor{
 		Name:                uniqueName("atomic claim"),
-		PollIntervalSeconds: 300,
+		PollIntervalSeconds: 900,
 		Components:          []MonitorComponentInput{{Name: "Home", URL: "https://atomic.example.com/"}},
 	})
 	if err != nil {

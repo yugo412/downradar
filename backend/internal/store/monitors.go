@@ -26,7 +26,10 @@ const (
 
 	DefaultMonitorCheckTimeoutMS  = 10000
 	MaxMonitorCheckTimeoutMS      = 30000
-	DefaultMonitorIntervalSeconds = 300
+	DefaultMonitorIntervalSeconds = 900
+	// MonitorActiveIntervalSeconds is how often a monitor is checked while its
+	// service is not operational. It is not a normal interval a person picks.
+	MonitorActiveIntervalSeconds = 300
 
 	// LimitMonitor and LimitMonitorComponent are user_limits kinds: how many
 	// active monitors one account may have, and how many active components one
@@ -41,7 +44,7 @@ const (
 )
 
 var monitorIntervals = map[int]bool{
-	300: true, 600: true, 900: true, 1800: true, 3600: true, 7200: true,
+	900: true, 1800: true, 3600: true, 7200: true,
 }
 
 // ValidMonitorInterval reports whether seconds is a cadence a monitor may run at.
@@ -52,7 +55,13 @@ func ValidMonitorInterval(seconds int) bool {
 // MonitorIntervals lists the offered cadences in seconds, oldest first, for the
 // callers that build the picker.
 func MonitorIntervals() []int {
-	return []int{300, 600, 900, 1800, 3600, 7200}
+	return []int{900, 1800, 3600, 7200}
+}
+
+// MonitorDefaultIntervalSeconds is the normal cadence this deployment gives a
+// new monitor when the request does not choose one.
+func (s *Store) MonitorDefaultIntervalSeconds() int {
+	return s.monitorDefaultInterval
 }
 
 var (
@@ -234,7 +243,7 @@ func (s *Store) CreateMonitor(ctx context.Context, actor Viewer, in NewMonitor) 
 	}
 	interval := in.PollIntervalSeconds
 	if interval == 0 {
-		interval = DefaultMonitorIntervalSeconds
+		interval = s.monitorDefaultInterval
 	}
 	if !ValidMonitorInterval(interval) {
 		return "", ErrMonitorInterval
@@ -297,10 +306,10 @@ func (s *Store) CreateMonitor(ctx context.Context, actor Viewer, in NewMonitor) 
 	err = tx.QueryRow(ctx, `
 		insert into services (slug, name, url, kind, status, active, paused, visibility, owner_id,
 		                      poll_interval_seconds, active_interval_seconds, next_poll_at, updated_at)
-		values ($1, $2, $3, $4, $5, true, false, $6, $7, $8, $8, now(), now())
+		values ($1, $2, $3, $4, $5, true, false, $6, $7, $8, $9, now(), now())
 		returning id`,
 		slug, name, components[0].URL, ServiceKindMonitor, string(StatusPublished),
-		visibility, actor.UserID, interval,
+		visibility, actor.UserID, interval, MonitorActiveIntervalSeconds,
 	).Scan(&serviceID)
 	if isUniqueViolation(err) {
 		return "", ErrSlugTaken
@@ -378,7 +387,7 @@ func (s *Store) UpdateMonitor(ctx context.Context, actor Viewer, slug string, pa
 			name                    = coalesce($2::text, name),
 			visibility              = coalesce($3::text, visibility),
 			poll_interval_seconds   = coalesce($4::int, poll_interval_seconds),
-			active_interval_seconds = case when $4::int is null then active_interval_seconds else $4::int end,
+			active_interval_seconds = case when $4::int is null then active_interval_seconds else $8::int end,
 			active                  = coalesce($7::boolean, active),
 			paused                  = coalesce($6::boolean, paused),
 			-- Resuming, or restoring a removed row, puts the monitor due at once
@@ -393,7 +402,7 @@ func (s *Store) UpdateMonitor(ctx context.Context, actor Viewer, slug string, pa
 			updated_at              = now()
 		where id = $1 and kind = $5`,
 		serviceID, name, visibility, patch.PollIntervalSeconds, ServiceKindMonitor, patch.Paused,
-		patch.Active,
+		patch.Active, MonitorActiveIntervalSeconds,
 	); err != nil {
 		return fmt.Errorf("monitors: update %s: %w", slug, err)
 	}
@@ -631,6 +640,14 @@ func (s *Store) DeleteMonitor(ctx context.Context, actor Viewer, slug string) er
 	return nil
 }
 
+// monitorEffectiveIntervalSQL chooses the cadence a monitor should use right
+// now: the interval its owner picked while it is operational, and the active
+// interval while it has a problem. It expects the services row as s and the
+// optional service_state as ss.
+const monitorEffectiveIntervalSQL = `case when coalesce(ss.status, 'unknown') in ('ok', 'maintenance')
+	then s.poll_interval_seconds
+	else least(s.poll_interval_seconds, s.active_interval_seconds) end`
+
 // DueMonitors returns the active, published monitors whose interval has come
 // round, each with its active components and checks. It is the runner's input;
 // status-page rows are never part of it.
@@ -642,6 +659,7 @@ func (s *Store) DueMonitors(ctx context.Context, now time.Time) ([]DueMonitor, e
 		select s.id, s.slug, s.name, s.poll_interval_seconds, s.last_polled_at, s.next_poll_at,
 		       c.id, c.source_id, c.name, cc.kind, cc.url, cc.timeout_ms
 		from services s
+		left join service_state ss on ss.service_id = s.id
 		join components c on c.service_id = s.id and c.active
 		join component_checks cc on cc.component_id = c.id
 		where s.kind = $2 and s.active and s.status = $3 and not s.paused
@@ -649,7 +667,7 @@ func (s *Store) DueMonitors(ctx context.Context, now time.Time) ([]DueMonitor, e
 			(s.next_poll_at is not null and s.next_poll_at <= $1)
 			or (s.next_poll_at is null
 			    and (s.last_polled_at is null
-			         or s.last_polled_at + s.poll_interval_seconds * interval '1 second' <= $1))
+			         or s.last_polled_at + (`+monitorEffectiveIntervalSQL+`) * interval '1 second' <= $1))
 		  )
 		order by s.slug, c.position, c.id`,
 		now.UTC(), ServiceKindMonitor, string(StatusPublished))
@@ -695,20 +713,21 @@ func (s *Store) ClaimDueMonitors(ctx context.Context, now time.Time) ([]DueMonit
 
 	rows, err := tx.Query(ctx, `
 		with due as (
-			select id, poll_interval_seconds
-			from services
-			where kind = $2 and active and status = $3 and not paused
+			select s.id, (`+monitorEffectiveIntervalSQL+`) as interval_seconds
+			from services s
+			left join service_state ss on ss.service_id = s.id
+			where s.kind = $2 and s.active and s.status = $3 and not s.paused
 			  and (
-				(next_poll_at is not null and next_poll_at <= $1)
-				or (next_poll_at is null
-				    and (last_polled_at is null
-				         or last_polled_at + poll_interval_seconds * interval '1 second' <= $1))
+				(s.next_poll_at is not null and s.next_poll_at <= $1)
+				or (s.next_poll_at is null
+				    and (s.last_polled_at is null
+				         or s.last_polled_at + (`+monitorEffectiveIntervalSQL+`) * interval '1 second' <= $1))
 			  )
-			order by slug
-			for update skip locked
+			order by s.slug
+			for update of s skip locked
 		)
 		update services s
-		set next_poll_at = $1 + (due.poll_interval_seconds * interval '1 second'),
+		set next_poll_at = $1 + (due.interval_seconds * interval '1 second'),
 		    updated_at = now()
 		from due
 		where s.id = due.id

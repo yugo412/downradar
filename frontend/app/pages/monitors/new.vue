@@ -1,10 +1,13 @@
 <script setup lang="ts">
-import type { AdminService, MonitorFormPayload } from '~/types/api'
+import type { AdminService, MonitorConfig, MonitorFormPayload } from '~/types/api'
 
 definePageMeta({ middleware: 'authenticated', ssr: false })
 
 useSeoMeta({ title: 'Monitor a website', robots: 'noindex, nofollow' })
 
+const { data: monitorConfig, pending: configPending } = await useFetch<MonitorConfig>(
+  '/api/v1/monitors/config',
+)
 const busy = ref(false)
 const error = ref('')
 
@@ -46,7 +49,12 @@ async function save(payload: MonitorFormPayload) {
     </p>
 
     <div class="mt-6 rounded-box border border-base-300 bg-base-100 p-5 shadow-sm">
+      <div v-if="configPending" class="flex justify-center py-10">
+        <span class="loading loading-spinner" />
+      </div>
       <MonitorForm
+        v-else
+        :default-interval="monitorConfig?.defaultIntervalSeconds ?? 900"
         submit-label="Create monitor"
         :busy="busy"
         :error="error"

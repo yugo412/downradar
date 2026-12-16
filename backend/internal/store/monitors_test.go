@@ -72,7 +72,7 @@ func TestCreateMonitorStoresTheServiceAndChecks(t *testing.T) {
 	slug, err := st.CreateMonitor(ctx, Viewer{UserID: owner.ID}, NewMonitor{
 		Name:                name,
 		Visibility:          VisibilityPublic,
-		PollIntervalSeconds: 600,
+		PollIntervalSeconds: 1800,
 		Components: []MonitorComponentInput{
 			{Name: "Home", URL: "https://example.com/"},
 			{Name: "API", URL: "https://api.example.com/health", TimeoutMS: 5000},
@@ -114,8 +114,8 @@ func TestCreateMonitorStoresTheServiceAndChecks(t *testing.T) {
 	if profile != "" {
 		t.Errorf("profile = %q, want empty for a monitor", profile)
 	}
-	if pollSeconds != 600 || activeSeconds != 600 {
-		t.Errorf("intervals = %d/%d, want 600/600", pollSeconds, activeSeconds)
+	if pollSeconds != 1800 || activeSeconds != MonitorActiveIntervalSeconds {
+		t.Errorf("intervals = %d/%d, want 1800/%d", pollSeconds, activeSeconds, MonitorActiveIntervalSeconds)
 	}
 	if ownerID != owner.ID {
 		t.Errorf("owner = %d, want %d", ownerID, owner.ID)
@@ -202,6 +202,45 @@ func TestCreateMonitorDefaults(t *testing.T) {
 	}
 	if pollSeconds != DefaultMonitorIntervalSeconds {
 		t.Errorf("interval = %d, want %d", pollSeconds, DefaultMonitorIntervalSeconds)
+	}
+}
+
+func TestCreateMonitorUsesConfiguredDefaultInterval(t *testing.T) {
+	st := integrationStoreWith(t, Options{MonitorDefaultIntervalSeconds: 1800})
+	ctx := context.Background()
+	owner := monitorTestUser(t, st, "subscriber")
+
+	if got := st.MonitorDefaultIntervalSeconds(); got != 1800 {
+		t.Errorf("configured default = %d, want 1800", got)
+	}
+
+	slug, err := st.CreateMonitor(ctx, Viewer{UserID: owner.ID}, NewMonitor{
+		Name:       uniqueName("configured default monitor"),
+		Components: []MonitorComponentInput{{Name: "Home", URL: "https://configured-default.example.com/"}},
+	})
+	if err != nil {
+		t.Fatalf("CreateMonitor: %v", err)
+	}
+	cleanupMonitorSlug(t, st, slug)
+
+	var pollSeconds, activeSeconds int
+	if err := st.pool.QueryRow(ctx, `
+		select poll_interval_seconds, active_interval_seconds
+		from services where slug = $1`, slug,
+	).Scan(&pollSeconds, &activeSeconds); err != nil {
+		t.Fatalf("read intervals: %v", err)
+	}
+	if pollSeconds != 1800 || activeSeconds != MonitorActiveIntervalSeconds {
+		t.Errorf("intervals = %d/%d, want 1800/%d", pollSeconds, activeSeconds, MonitorActiveIntervalSeconds)
+	}
+}
+
+// An interval outside the normal picker is not a useful deployment default; the
+// store falls back to the built-in quiet default instead of refusing every create.
+func TestInvalidConfiguredDefaultFallsBack(t *testing.T) {
+	st := integrationStoreWith(t, Options{MonitorDefaultIntervalSeconds: 123})
+	if got := st.MonitorDefaultIntervalSeconds(); got != DefaultMonitorIntervalSeconds {
+		t.Errorf("invalid configured default = %d, want fallback %d", got, DefaultMonitorIntervalSeconds)
 	}
 }
 
@@ -293,6 +332,8 @@ func TestMonitorValidationRefusesBadInput(t *testing.T) {
 		{"bad visibility", NewMonitor{Name: "x", Visibility: "friends", Components: []MonitorComponentInput{goodComponent}}, ErrMonitorVisibility},
 		{"short interval", NewMonitor{Name: "x", PollIntervalSeconds: 120, Components: []MonitorComponentInput{goodComponent}}, ErrMonitorInterval},
 		{"odd interval", NewMonitor{Name: "x", PollIntervalSeconds: 3000, Components: []MonitorComponentInput{goodComponent}}, ErrMonitorInterval},
+		{"old five minute interval", NewMonitor{Name: "x", PollIntervalSeconds: 300, Components: []MonitorComponentInput{goodComponent}}, ErrMonitorInterval},
+		{"old ten minute interval", NewMonitor{Name: "x", PollIntervalSeconds: 600, Components: []MonitorComponentInput{goodComponent}}, ErrMonitorInterval},
 		{"no components", NewMonitor{Name: "x"}, ErrMonitorNeedsComponent},
 		{"empty component name", NewMonitor{Name: "x", Components: []MonitorComponentInput{{URL: "https://example.com/"}}}, ErrMonitorComponent},
 		{"empty component url", NewMonitor{Name: "x", Components: []MonitorComponentInput{{Name: "Home"}}}, ErrMonitorComponent},
@@ -385,6 +426,90 @@ func TestMonitorSlugsAvoidReservedPathsAndExistingRows(t *testing.T) {
 	cleanupMonitorSlug(t, st, next)
 	if want := taken + "-2"; next != want {
 		t.Errorf("slug over a taken one = %q, want %q", next, want)
+	}
+}
+
+func TestMonitorDueUsesNormalIntervalUnlessAnIssue(t *testing.T) {
+	st := integrationStore(t)
+	ctx := context.Background()
+	owner := monitorTestUser(t, st, "subscriber")
+	viewer := Viewer{UserID: owner.ID}
+
+	slug, err := st.CreateMonitor(ctx, viewer, NewMonitor{
+		Name:                uniqueName("cadence monitor"),
+		PollIntervalSeconds: 900,
+		Components:          []MonitorComponentInput{{Name: "Home", URL: "https://cadence.example.com/"}},
+	})
+	if err != nil {
+		t.Fatalf("CreateMonitor: %v", err)
+	}
+	cleanupMonitorSlug(t, st, slug)
+	serviceID := monitorServiceID(t, st, slug)
+	componentID := monitorComponentIDs(t, st, slug)["c1"]
+
+	checkedAt := time.Now().UTC().Truncate(time.Second)
+	if _, err := st.ApplyMonitorResults(ctx, serviceID, checkedAt, []MonitorCheckResult{{
+		ComponentID: componentID, Status: adapters.HealthOK, OK: true, HTTPStatus: 200,
+	}}); err != nil {
+		t.Fatalf("ApplyMonitorResults OK: %v", err)
+	}
+
+	notYet, err := st.DueMonitors(ctx, checkedAt.Add(899*time.Second))
+	if err != nil {
+		t.Fatalf("DueMonitors healthy before 15 minutes: %v", err)
+	}
+	if monitorInDue(notYet, slug) != nil {
+		t.Error("a healthy monitor was due before its normal interval")
+	}
+	dueHealthy, err := st.DueMonitors(ctx, checkedAt.Add(901*time.Second))
+	if err != nil {
+		t.Fatalf("DueMonitors healthy after 15 minutes: %v", err)
+	}
+	if monitorInDue(dueHealthy, slug) == nil {
+		t.Error("a healthy monitor was not due after its normal interval")
+	}
+	claimed, err := st.ClaimDueMonitors(ctx, checkedAt.Add(901*time.Second))
+	if err != nil {
+		t.Fatalf("ClaimDueMonitors healthy: %v", err)
+	}
+	healthyClaim := monitorInDue(claimed, slug)
+	if healthyClaim == nil || healthyClaim.NextPollAt == nil {
+		t.Fatalf("healthy claim = %+v, want next_poll_at", healthyClaim)
+	}
+	if diff := healthyClaim.NextPollAt.Sub(checkedAt.Add(1801 * time.Second)); diff < -time.Second || diff > time.Second {
+		t.Errorf("healthy next_poll_at = %s, want about %s", healthyClaim.NextPollAt, checkedAt.Add(1801*time.Second))
+	}
+
+	issueAt := checkedAt.Add(20 * time.Minute)
+	if _, err := st.ApplyMonitorResults(ctx, serviceID, issueAt, []MonitorCheckResult{{
+		ComponentID: componentID, Status: adapters.HealthMajor, OK: true, HTTPStatus: 500,
+	}}); err != nil {
+		t.Fatalf("ApplyMonitorResults major: %v", err)
+	}
+	notYet, err = st.DueMonitors(ctx, issueAt.Add(299*time.Second))
+	if err != nil {
+		t.Fatalf("DueMonitors issue before 5 minutes: %v", err)
+	}
+	if monitorInDue(notYet, slug) != nil {
+		t.Error("a monitor with an issue was due before its active interval")
+	}
+	dueIssue, err := st.DueMonitors(ctx, issueAt.Add(301*time.Second))
+	if err != nil {
+		t.Fatalf("DueMonitors issue after 5 minutes: %v", err)
+	}
+	if monitorInDue(dueIssue, slug) == nil {
+		t.Error("a monitor with an issue was not due after its active interval")
+	}
+	claimed, err = st.ClaimDueMonitors(ctx, issueAt.Add(301*time.Second))
+	if err != nil {
+		t.Fatalf("ClaimDueMonitors issue: %v", err)
+	}
+	issueClaim := monitorInDue(claimed, slug)
+	if issueClaim == nil || issueClaim.NextPollAt == nil {
+		t.Fatalf("issue claim = %+v, want next_poll_at", issueClaim)
+	}
+	if diff := issueClaim.NextPollAt.Sub(issueAt.Add(601 * time.Second)); diff < -time.Second || diff > time.Second {
+		t.Errorf("issue next_poll_at = %s, want about %s", issueClaim.NextPollAt, issueAt.Add(601*time.Second))
 	}
 }
 
@@ -489,7 +614,7 @@ func TestMonitorComponentLifecycleAndChecks(t *testing.T) {
 	slug, err := st.CreateMonitor(ctx, viewer, NewMonitor{
 		Name:                uniqueName("lifecycle monitor"),
 		Visibility:          VisibilityPublic,
-		PollIntervalSeconds: 300,
+		PollIntervalSeconds: 900,
 		Components: []MonitorComponentInput{
 			{Name: "Home", URL: "https://home.example.com/"},
 			{Name: "API", URL: "https://api.example.com/health"},
@@ -521,8 +646,8 @@ func TestMonitorComponentLifecycleAndChecks(t *testing.T) {
 	if len(dueMonitor.Components) != 2 || dueMonitor.Components[0].URL != "https://home.example.com/" {
 		t.Errorf("due components = %+v", dueMonitor.Components)
 	}
-	if dueMonitor.PollIntervalSeconds != 300 {
-		t.Errorf("interval = %d, want 300", dueMonitor.PollIntervalSeconds)
+	if dueMonitor.PollIntervalSeconds != 900 {
+		t.Errorf("interval = %d, want 900", dueMonitor.PollIntervalSeconds)
 	}
 
 	checkedAt := time.Now().UTC().Truncate(time.Second)
@@ -753,7 +878,7 @@ func TestMonitorUpdateAndDeleteAreOwnerScoped(t *testing.T) {
 		t.Fatalf("read updated monitor: %v", err)
 	}
 	if storedName != newName || storedVisibility != VisibilityPublic ||
-		storedInterval != 900 || storedActiveInterval != 900 {
+		storedInterval != 900 || storedActiveInterval != MonitorActiveIntervalSeconds {
 		t.Errorf("updated monitor = %s/%s/%d/%d", storedName, storedVisibility, storedInterval, storedActiveInterval)
 	}
 

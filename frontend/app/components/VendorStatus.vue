@@ -1010,8 +1010,8 @@ const shownComponents = computed(() => {
         <template v-else>Polling is paused, so this is the last known state.</template>
       </template>
       <template v-else-if="isMonitor && vendor.pollIntervalSeconds">
-        HTTP ping {{ monitorIntervalLabel(vendor.pollIntervalSeconds) }}. Not an official status
-        page.
+        HTTP ping {{ monitorIntervalLabel(vendor.pollIntervalSeconds) }}
+        ({{ monitorIssueCadence() }}). Not an official status page.
       </template>
       <template v-else>Data is polled every few minutes.</template>
     </p>

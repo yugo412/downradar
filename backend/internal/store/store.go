@@ -15,11 +15,12 @@ import (
 )
 
 type Store struct {
-	pool                  *pgxpool.Pool
-	rawPayloadMinInterval time.Duration
-	defaultLimits         map[string]int
-	secrets               *secure.Cipher
-	summariesEnabled      bool
+	pool                   *pgxpool.Pool
+	rawPayloadMinInterval  time.Duration
+	defaultLimits          map[string]int
+	monitorDefaultInterval int
+	secrets                *secure.Cipher
+	summariesEnabled       bool
 }
 
 type Options struct {
@@ -28,6 +29,9 @@ type Options struct {
 	// of limit, keyed by the Limit* constants. The values come from the
 	// environment; what is read afterwards is the row.
 	DefaultLimits map[string]int
+	// MonitorDefaultIntervalSeconds is the normal cadence a new monitor gets
+	// when the request does not choose one. It comes from the environment.
+	MonitorDefaultIntervalSeconds int
 	// AppKey seals the secrets the database keeps. It is a master value rather
 	// than a key: the key is derived from it and never stored.
 	AppKey string
@@ -59,6 +63,10 @@ func New(ctx context.Context, dsn string, opts Options) (*Store, error) {
 	if interval <= 0 {
 		interval = time.Hour
 	}
+	monitorInterval := opts.MonitorDefaultIntervalSeconds
+	if !ValidMonitorInterval(monitorInterval) {
+		monitorInterval = DefaultMonitorIntervalSeconds
+	}
 
 	var secrets *secure.Cipher
 	if strings.TrimSpace(opts.AppKey) != "" {
@@ -70,11 +78,12 @@ func New(ctx context.Context, dsn string, opts Options) (*Store, error) {
 	}
 
 	return &Store{
-		pool:                  pool,
-		rawPayloadMinInterval: interval,
-		defaultLimits:         opts.DefaultLimits,
-		secrets:               secrets,
-		summariesEnabled:      !opts.DisableSummaries,
+		pool:                   pool,
+		rawPayloadMinInterval:  interval,
+		defaultLimits:          opts.DefaultLimits,
+		monitorDefaultInterval: monitorInterval,
+		secrets:                secrets,
+		summariesEnabled:       !opts.DisableSummaries,
 	}, nil
 }
 

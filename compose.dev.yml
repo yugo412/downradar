@@ -71,6 +71,8 @@ services:
       SERVICES_FILE: /etc/downradar/services.yaml
       POLL_CONCURRENCY: "8"
       POLL_TICK: 5s
+      # Normal monitor cadence; the monitor runner falls back to the same value.
+      MONITOR_DEFAULT_INTERVAL: ${MONITOR_DEFAULT_INTERVAL:-15m}
       LOG_LEVEL: info
       # Both API endpoints are public, so anonymous callers are rate limited per
       # IP. The frontend proves it is not a third party by sending this token,
