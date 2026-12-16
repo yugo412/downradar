@@ -13,10 +13,10 @@ defineOgImage(
     eyebrow: 'Official status pages, aggregated',
     name: siteName,
     description:
-      'Know when the services you rely on go down, with status read from each official status page.',
+      'Know when the services you rely on go down, from official status pages and user-run HTTP monitors.',
     address: siteHost,
   },
-  { alt: `${siteName}, official status pages aggregated` },
+  { alt: `${siteName}, official status pages and user monitors` },
 )
 
 const route = useRoute()
@@ -461,7 +461,8 @@ async function resend() {
     <footer class="border-t border-base-300 bg-base-100">
       <div class="mx-auto max-w-6xl px-4 py-6 text-xs opacity-60 space-y-2">
         <p>
-          Status data is taken directly from each service's official status page.
+          Status data comes from each service's official status page, plus HTTP checks run by
+        DownRadar users.
           All names and trademarks belong to their respective owners.
         </p>
         <p>Not affiliated with any of the services listed.</p>

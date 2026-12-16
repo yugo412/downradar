@@ -1,7 +1,10 @@
 <script setup lang="ts">
 import type { PollRun } from '~/types/api'
 
-const props = defineProps<{ slug: string; ownerId?: number; flush?: boolean }>()
+const props = withDefaults(
+  defineProps<{ slug: string; ownerId?: number; flush?: boolean; monitor?: boolean }>(),
+  { flush: false, monitor: false },
+)
 
 const { user, canManageServices } = useAuth()
 
@@ -59,9 +62,10 @@ watch(
         <thead>
           <tr>
             <th>Fetched</th>
+            <th v-if="monitor">Component</th>
             <th>Result</th>
             <th>HTTP</th>
-            <th>Components</th>
+            <th v-if="!monitor">Components</th>
             <th class="text-right">Duration</th>
           </tr>
         </thead>
@@ -70,6 +74,9 @@ watch(
             <td class="whitespace-nowrap">
               <LiveAgo :at="run.fetchedAt" />
               <div class="text-xs opacity-50"><LocalTime :at="run.fetchedAt" /></div>
+            </td>
+            <td v-if="monitor" class="text-sm">
+              {{ run.component || '—' }}
             </td>
             <td>
               <span class="badge badge-sm" :class="run.ok ? 'badge-success' : 'badge-error'">
@@ -80,9 +87,8 @@ watch(
               </div>
             </td>
             <td class="text-sm opacity-70">{{ run.httpStatus ?? '—' }}</td>
-            <td class="text-sm opacity-70">
-              <template v-if="run.component">{{ run.component }}</template>
-              <template v-else-if="run.ok">{{ run.componentsFound }}</template>
+            <td v-if="!monitor" class="text-sm opacity-70">
+              <template v-if="run.ok">{{ run.componentsFound }}</template>
               <template v-else>—</template>
               <span
                 v-if="run.unknownStatuses?.length"

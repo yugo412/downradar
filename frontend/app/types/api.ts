@@ -3,6 +3,8 @@ export interface Vendor {
   name: string
   url: string
   kind?: ServiceKind
+  ownerName?: string
+  pollIntervalSeconds?: number
   category?: string
   logoUrl?: string
   status: Health
@@ -19,6 +21,7 @@ export interface ComponentStatus {
   sourceId: string
   name: string
   group?: string
+  url?: string
   position: number
   status: Health
   changedAt?: string | null
