@@ -627,6 +627,14 @@ func (h *handlers) updateService(w http.ResponseWriter, r *http.Request) {
 	user := h.user(r)
 	staff := auth.CanManageServices(user.Role)
 
+	// A monitor shares the table but not the editing rules: it has monitor
+	// fields, and the status-page adapter, endpoint and stage fields are ignored
+	// here even when the caller sends them.
+	if current.Kind == store.ServiceKindMonitor {
+		h.updateMonitorThroughService(w, r, current, body, staff)
+		return
+	}
+
 	// A subscriber edits the service they added: name, page, logo, category, aliases
 	// and visibility. The address, adapter, endpoint, stage, active flag and
 	// polling pause stay with staff, so a body that carries them changes nothing.
@@ -846,6 +854,26 @@ func (h *handlers) deleteService(w http.ResponseWriter, r *http.Request) {
 	// the row and everything recorded against it, so it is an admin's alone.
 	if r.URL.Query().Get("force") == "true" {
 		h.purgeService(w, r, current, user)
+		return
+	}
+
+	if current.Kind == store.ServiceKindMonitor {
+		if !staffOrOwner(h.viewer(r), current.OwnerID) {
+			writeJSON(w, http.StatusForbidden, map[string]string{
+				"error": "Only the owner or staff can remove a monitor",
+			})
+			return
+		}
+		if err := h.store.DeleteMonitor(r.Context(), h.viewer(r), slug); err != nil {
+			if errors.Is(err, store.ErrNotFound) {
+				writeJSON(w, http.StatusNotFound, map[string]string{"error": "Service not found"})
+				return
+			}
+			h.fail(w, r, err)
+			return
+		}
+		h.log.Info("monitor deleted", "slug", slug, "by", user.Email)
+		writeJSON(w, http.StatusOK, map[string]any{"slug": slug, "outcome": store.DeleteDeactivated})
 		return
 	}
 

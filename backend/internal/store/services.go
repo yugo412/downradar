@@ -97,8 +97,8 @@ func (s *Store) ProposeService(ctx context.Context, name, pageURL string, ownerI
 // punctuation-stripped forms cover pages served from files with an extension.
 var reservedServiceSlugs = map[string]bool{
 	"about": true, "account": true, "alerts": true, "api": true, "contact": true,
-	"forgot": true, "login": true, "logout": true, "notifications": true,
-	"privacy": true, "register": true, "reset": true, "services": true,
+	"forgot": true, "login": true, "logout": true, "monitor": true, "monitors": true,
+	"notifications": true, "privacy": true, "register": true, "reset": true, "services": true,
 	"terms": true, "tools": true, "users": true, "verify": true, "ping": true,
 	"sitemap-xml": true, "robots-txt": true, "rss-xml": true, "rss-json": true,
 	"favicon-svg": true, "logo-svg": true, "logo-mark-svg": true, "logo-512-png": true,

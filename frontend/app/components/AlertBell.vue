@@ -28,10 +28,25 @@ const busy = ref(false)
 const error = ref('')
 const step = ref<'form' | 'subscribed'>('form')
 
-// Which of the two ways the dialog is showing. A visitor without an account can
-// be told by an address they type, or can follow a feed in a reader of their own,
-// which needs nothing from here at all.
+// Which of the ways the dialog is showing. A visitor without an account can be
+// told by an address they type, or can follow a feed in a reader of their own,
+// which needs nothing from here at all. The rest are shown disabled so the dialog
+// says what an account adds.
 const tab = ref<'email' | 'rss'>('email')
+
+const lockedChannels = [
+  { kind: 'telegram', label: 'Telegram' },
+  { kind: 'slack', label: 'Slack' },
+  { kind: 'discord', label: 'Discord' },
+  { kind: 'teams', label: 'Teams' },
+  { kind: 'lark', label: 'Lark' },
+  { kind: 'ntfy', label: 'ntfy' },
+  { kind: 'webhook', label: 'Webhook' },
+] as const
+
+const signInLink = computed(
+  () => `/login?next=${encodeURIComponent(`/alerts/${props.slug}`)}`,
+)
 
 const nothingPicked = computed(() => !whole.value && picked.value.length === 0)
 
@@ -141,7 +156,7 @@ async function subscribe() {
     <div
       class="flex max-h-[90vh] w-full max-w-2xl flex-col rounded-box border border-base-300 bg-base-100 shadow-xl"
     >
-      <div class="flex items-center justify-between border-b border-base-300 px-5 py-3">
+      <div class="flex shrink-0 items-center justify-between border-b border-base-300 px-5 py-3">
         <h2 class="text-lg font-semibold">Alerts for {{ name }}</h2>
         <button type="button" class="btn btn-ghost btn-sm" aria-label="Close" @click="close">
           ✕
@@ -149,27 +164,57 @@ async function subscribe() {
       </div>
 
       <!-- The two things a visitor without an account can do here: leave an
-           address, or follow a feed that needs nothing at all. -->
-      <div role="tablist" class="tabs tabs-box mx-5 mt-4 w-fit">
-        <button
-          type="button"
-          role="tab"
-          class="tab"
-          :class="{ 'tab-active': tab === 'email' }"
-          @click="tab = 'email'"
-        >
-          Email
-        </button>
-        <button
-          type="button"
-          role="tab"
-          class="tab"
-          :class="{ 'tab-active': tab === 'rss' }"
-          @click="tab = 'rss'"
-        >
-          RSS
-        </button>
+           address, or follow a feed that needs nothing at all. The rest are
+           listed disabled so a visitor can see what an account adds. -->
+      <div class="mx-5 mt-4 shrink-0 overflow-x-auto overflow-y-hidden pb-2 [scrollbar-width:thin]">
+        <div role="tablist" class="flex w-max items-center gap-1 rounded-box bg-base-200 p-1">
+          <button
+            type="button"
+            role="tab"
+            class="shrink-0 cursor-pointer whitespace-nowrap rounded-btn px-3 py-2 text-sm font-medium"
+            :class="
+              tab === 'email'
+                ? 'bg-base-100 text-base-content shadow-sm'
+                : 'text-base-content opacity-60 hover:opacity-100'
+            "
+            :aria-selected="tab === 'email'"
+            @click="tab = 'email'"
+          >
+            Email
+          </button>
+          <button
+            type="button"
+            role="tab"
+            class="shrink-0 cursor-pointer whitespace-nowrap rounded-btn px-3 py-2 text-sm font-medium"
+            :class="
+              tab === 'rss'
+                ? 'bg-base-100 text-base-content shadow-sm'
+                : 'text-base-content opacity-60 hover:opacity-100'
+            "
+            :aria-selected="tab === 'rss'"
+            @click="tab = 'rss'"
+          >
+            RSS
+          </button>
+          <button
+            v-for="channel in lockedChannels"
+            :key="channel.kind"
+            type="button"
+            role="tab"
+            class="shrink-0 cursor-not-allowed whitespace-nowrap rounded-btn px-3 py-2 text-sm font-medium text-base-content opacity-30"
+            disabled
+            aria-disabled="true"
+            :title="`Sign in to subscribe by ${channel.label}`"
+          >
+            {{ channel.label }}
+          </button>
+        </div>
       </div>
+      <p class="mx-5 mt-2 shrink-0 text-xs opacity-70">
+        Subscribers can also subscribe by Telegram, Slack, Discord, Teams, Lark, ntfy and webhook.
+        <NuxtLink :to="signInLink" class="link">Sign in</NuxtLink>
+        to use them.
+      </p>
 
       <div v-if="tab === 'rss'" class="min-h-0 flex-1 overflow-y-auto px-5 py-4">
         <AlertFeed :slug="slug" :name="name" />

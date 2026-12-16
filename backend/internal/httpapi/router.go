@@ -422,6 +422,18 @@ func NewRouter(st *store.Store, log *slog.Logger, opts Options) http.Handler {
 		h.requireStaff(h.limited(h.readLimiter, true,
 			"Rate limit exceeded, please try again in a moment", h.retryDetection)))
 
+	// User monitors share the read side with services but are created and
+	// changed through these owner-scoped routes. Components are managed one at a
+	// time so an edit keeps history and identifiers.
+	mux.HandleFunc("POST /api/v1/monitors", h.requireAuth(h.createMonitor))
+	mux.HandleFunc("PATCH /api/v1/monitors/{slug}", h.requireAuth(h.updateMonitor))
+	mux.HandleFunc("DELETE /api/v1/monitors/{slug}", h.requireAuth(h.deleteMonitor))
+	mux.HandleFunc("POST /api/v1/monitors/{slug}/components", h.requireAuth(h.addMonitorComponent))
+	mux.HandleFunc("PATCH /api/v1/monitors/{slug}/components/{sourceId}",
+		h.requireAuth(h.updateMonitorComponent))
+	mux.HandleFunc("DELETE /api/v1/monitors/{slug}/components/{sourceId}",
+		h.requireAuth(h.deleteMonitorComponent))
+
 	// The dashboard's own list is a read of the caller's rows, not a management
 	// screen, so any session can ask for it.
 	mux.HandleFunc("GET /api/v1/services/mine", h.requireAuth(h.myServices))
