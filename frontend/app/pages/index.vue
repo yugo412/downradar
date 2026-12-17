@@ -1,8 +1,7 @@
 <script setup lang="ts">
-import type { AccountAlert, Stats, Vendor } from '~/types/api'
+import type { AccountAlert, Vendor } from '~/types/api'
 
 const { data, error } = await useFetch<{ vendors: Vendor[]; count: number }>('/api/v1/vendors')
-const { data: stats } = await useFetch<Stats>('/api/v1/stats')
 
 // The catalogue is rendered on the server and then cached for a minute, so a
 // private service must never be part of it: the owner's own services are
@@ -193,16 +192,38 @@ const vendors = computed<Vendor[]>(() => {
   return [...catalogue, ...myVendors.value.filter((v) => !catalogueSlugs.value.has(v.slug))]
 })
 
-// A pinned service is shown above the stats rather than in the board, so the
-// same row is not drawn twice and the filters do not hide what staff put in
-// front of everyone.
-const pinnedVendors = computed(() => vendors.value.filter((v) => v.pinned))
-const boardVendors = computed(() => vendors.value.filter((v) => !v.pinned))
+// The cards count the same list the chips filter. The old /stats call was a
+// second read of the same rows, and it left pinned and private rows out while
+// the chips counted them.
+const stats = computed(() => {
+  let healthy = 0
+  let degraded = 0
+  let down = 0
+  for (const vendor of vendors.value) {
+    switch (vendor.status) {
+      case 'ok':
+      case 'maintenance':
+        healthy++
+        break
+      case 'degraded':
+      case 'partial':
+        degraded++
+        break
+      case 'major':
+        down++
+        break
+    }
+  }
+  return { total: vendors.value.length, healthy, degraded, down }
+})
 
-const matched = computed(() => {
+// The search and the state chips cover the whole catalogue. Pinned rows are
+// still drawn above the stats, but they are part of the same counts: otherwise
+// the cards would say 300 while the chips under them added up to 298.
+const searched = computed(() => {
   const q = query.value.trim().toLowerCase()
-  if (!q) return boardVendors.value
-  return boardVendors.value.filter(
+  if (!q) return vendors.value
+  return vendors.value.filter(
     (v) =>
       v.name.toLowerCase().includes(q) ||
       v.slug.includes(q) ||
@@ -210,24 +231,27 @@ const matched = computed(() => {
   )
 })
 
+const pinnedVendors = computed(() => searched.value.filter((v) => v.pinned))
+const boardVendors = computed(() => searched.value.filter((v) => !v.pinned))
+
 // The badge counts are counted after the search, so the number next to a state
 // always agrees with the cards underneath it.
 const statusOptions = computed(() =>
-  statusCounts(matched.value, (v) => v.status, statusFilter.value),
+  statusCounts(searched.value, (v) => v.status, statusFilter.value),
 )
 
 // The Subscribed chip carries the same kind of number: the services in this list
 // that the person is watching, which is what picking it leaves on screen.
 const subscribedCount = computed(
-  () => matched.value.filter((v) => marks.value.has(v.slug)).length,
+  () => searched.value.filter((v) => marks.value.has(v.slug)).length,
 )
 
 const mineCount = computed(
-  () => matched.value.filter((v) => ownedSlugs.value.has(v.slug)).length,
+  () => searched.value.filter((v) => ownedSlugs.value.has(v.slug)).length,
 )
 
-const visible = computed(() => {
-  let base = matched.value
+function visibleVendors(list: Vendor[]) {
+  let base = list
   if (statusFilter.value.length) {
     base = base.filter((v) => statusFilter.value.includes(v.status))
   }
@@ -247,7 +271,11 @@ const visible = computed(() => {
   // The mark is carried on the card itself, so a card asks for it once rather
   // than looking the same service up again in the template.
   return sorted.map((vendor) => ({ ...vendor, mark: marks.value.get(vendor.slug) ?? null }))
-})
+}
+
+const visible = computed(() => visibleVendors(boardVendors.value))
+const visiblePinned = computed(() => visibleVendors(pinnedVendors.value))
+const shownCount = computed(() => visible.value.length + visiblePinned.value.length)
 
 // A card saying "no match" under a filter that is out of sight is a puzzle, so
 // the pick that emptied the list is named, along with what to do about it.
@@ -344,7 +372,7 @@ useSeoMeta({
     <!-- What staff put in front of the board. It sits above the counts on
          purpose: a pinned service is the first thing a reader should see. -->
     <section
-      v-if="pinnedVendors.length"
+      v-if="visiblePinned.length"
       class="mb-8 rounded-box border border-primary/40 bg-primary/5 p-4 shadow-sm sm:p-5"
     >
       <div class="flex flex-wrap items-center gap-2">
@@ -353,7 +381,7 @@ useSeoMeta({
       </div>
       <div class="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         <NuxtLink
-          v-for="v in pinnedVendors"
+          v-for="v in visiblePinned"
           :key="v.slug"
           :to="vendorLink(v)"
           class="flex items-center gap-3 rounded-box border border-base-300 bg-base-100 p-3 transition-colors hover:border-primary"
@@ -371,7 +399,7 @@ useSeoMeta({
     </section>
 
     <section
-      v-if="stats"
+      v-if="vendors.length"
       class="stats stats-vertical sm:stats-horizontal w-full mb-8 bg-base-100 border border-base-300 rounded-box shadow-sm"
     >
       <div class="stat">
@@ -457,7 +485,7 @@ useSeoMeta({
         :subscribed-count="subscribedCount"
         :show-mine="!!user && (!!mineCount || mineOnly)"
         :show-subscribed="!!user && (!!subscribedCount || subscribedOnly)"
-        :result-count="visible.length"
+        :result-count="shownCount"
         label="Filter services"
         class="md:hidden"
       />
@@ -494,7 +522,7 @@ useSeoMeta({
     </div>
 
     <template v-else>
-      <div v-if="!matched.length" class="card bg-base-100 border border-base-300">
+      <div v-if="!searched.length" class="card bg-base-100 border border-base-300">
         <div class="card-body gap-3">
           <div>
             <h2 class="text-lg font-semibold">No match for “{{ query }}”</h2>
@@ -563,7 +591,7 @@ useSeoMeta({
         </div>
       </div>
 
-      <div v-else-if="!visible.length && !pinnedVendors.length" class="card bg-base-100 border border-base-300">
+      <div v-else-if="!shownCount" class="card bg-base-100 border border-base-300">
         <div class="card-body">
           <h2 class="text-lg font-semibold">{{ emptyTitle }}</h2>
           <p class="mt-1 text-sm opacity-70">
@@ -624,8 +652,8 @@ useSeoMeta({
       </section>
     </template>
 
-    <p v-if="visible.length && visible.length !== vendors.length" class="mt-6 text-sm opacity-60">
-      Showing {{ visible.length }} of {{ vendors.length }} services.
+    <p v-if="shownCount && shownCount !== vendors.length" class="mt-6 text-sm opacity-60">
+      Showing {{ shownCount }} of {{ vendors.length }} services.
     </p>
   </div>
 </template>
