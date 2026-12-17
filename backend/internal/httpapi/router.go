@@ -220,6 +220,10 @@ func NewRouter(st *store.Store, log *slog.Logger, opts Options) http.Handler {
 	mux.HandleFunc("GET /api/v1/vendors/{slug}", h.publicRead(h.getVendor))
 	mux.HandleFunc("OPTIONS /api/v1/vendors/{slug}", h.publicRead(h.getVendor))
 	mux.HandleFunc("GET /api/v1/vendors/{slug}/component-history", h.publicRead(h.componentHistory))
+	// A group is a page a service links to, so it reads in public. Only staff
+	// may change one; those routes sit with the other staff endpoints.
+	mux.HandleFunc("GET /api/v1/groups/{slug}", h.publicRead(h.getGroup))
+	mux.HandleFunc("OPTIONS /api/v1/groups/{slug}", h.publicRead(h.getGroup))
 	mux.HandleFunc("GET /api/v1/changes", h.publicRead(h.recentChanges))
 	mux.HandleFunc("OPTIONS /api/v1/changes", h.publicRead(h.recentChanges))
 	mux.HandleFunc("POST /api/v1/suggest", h.publicWrite(h.suggest))
@@ -328,6 +332,13 @@ func NewRouter(st *store.Store, log *slog.Logger, opts Options) http.Handler {
 	// The profiles page reads what services.yaml declares and how many services
 	// run on each profile. Staff only: the picker itself is enough for a subscriber.
 	mux.HandleFunc("GET /api/v1/staff/profiles", h.requireStaff(h.listStaffProfiles))
+
+	// Groups collect services under one product. The reading page is public, but
+	// naming, editing and removing a group stay with staff.
+	mux.HandleFunc("GET /api/v1/staff/groups", h.requireStaff(h.listGroups))
+	mux.HandleFunc("POST /api/v1/staff/groups", h.requireStaff(h.createGroup))
+	mux.HandleFunc("PATCH /api/v1/staff/groups/{slug}", h.requireStaff(h.updateGroup))
+	mux.HandleFunc("DELETE /api/v1/staff/groups/{slug}", h.requireStaff(h.deleteGroup))
 
 	mux.HandleFunc("POST /api/v1/auth/login",
 		h.authEndpoint(h.limited(h.loginLimiter, false,

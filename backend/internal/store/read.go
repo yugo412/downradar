@@ -91,6 +91,7 @@ type VendorDetail struct {
 	// Paused says staff stopped polling this row. The rest of the answer is the
 	// last known state, not a fresh reading.
 	Paused           bool              `json:"paused"`
+	Group            *GroupLink        `json:"group,omitempty"`
 	ComponentsList   []ComponentView   `json:"componentsList"`
 	RecentEvents     []EventView       `json:"recentEvents"`
 	Incidents        []IncidentView    `json:"incidents"`
@@ -196,6 +197,7 @@ func (s *Store) GetVendor(ctx context.Context, slug string, viewer Viewer) (*Ven
 	var serviceID int64
 	var summaryText, summaryModel, summaryHash string
 	var summaryAt *time.Time
+	var groupSlug, groupName, groupLogoURL string
 
 	err := s.pool.QueryRow(ctx, `
 		select s.id, s.slug, s.name, coalesce(s.url, ''), coalesce(s.category, ''), coalesce(s.logo_url, ''),
@@ -204,23 +206,28 @@ func (s *Store) GetVendor(ctx context.Context, slug string, viewer Viewer) (*Ven
 		       case when s.kind = $4 then coalesce(u.name, '') else '' end,
 		       case when s.kind = $4 then s.poll_interval_seconds else 0 end,
 		       coalesce(sm.summary, ''), sm.generated_at,
-		       coalesce(sm.model, ''), coalesce(sm.input_hash, ''), s.aliases
+		       coalesce(sm.model, ''), coalesce(sm.input_hash, ''), s.aliases,
+		       coalesce(g.slug, ''), coalesce(g.name, ''), coalesce(g.logo_url, '')
 		from services s
 		left join users u on u.id = s.owner_id
 		left join service_state ss on ss.service_id = s.id
 		left join service_summaries sm on sm.service_id = s.id
+		left join service_groups g on g.id = s.group_id
 		where s.slug = $1 and s.active and s.status = 'published'
 		  and (s.visibility = 'public'
 		       or ($2::bigint > 0 and s.owner_id = $2)
 		       or $3::boolean)`, slug, viewer.UserID, viewer.IsStaff, ServiceKindMonitor,
 	).Scan(&serviceID, &v.Slug, &v.Name, &v.URL, &v.Category, &v.LogoURL, &v.Status, &v.ChangedAt, &v.LastPolledAt, &v.Paused,
 		&v.Pinned, &v.Kind, &v.OwnerName, &v.PollIntervalSeconds, &summaryText, &summaryAt, &summaryModel, &summaryHash,
-		&v.Aliases)
+		&v.Aliases, &groupSlug, &groupName, &groupLogoURL)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, ErrNotFound
 	}
 	if err != nil {
 		return nil, fmt.Errorf("read: get vendor %s: %w", slug, err)
+	}
+	if groupSlug != "" {
+		v.Group = &GroupLink{Slug: groupSlug, Name: groupName, LogoURL: groupLogoURL}
 	}
 	if v.Kind == ServiceKindStatusPage && summaryText != "" && summaryAt != nil && s.summariesEnabled {
 		v.GeneratedSummary = &GeneratedSummary{

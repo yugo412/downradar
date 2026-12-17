@@ -203,7 +203,15 @@ if (vendor.value) {
 
 <template>
   <div class="mx-auto max-w-6xl px-4 py-8">
-    <NuxtLink to="/" class="link link-hover text-sm opacity-70">&larr; All services</NuxtLink>
+    <div class="breadcrumbs text-sm" aria-label="Breadcrumb">
+      <ul>
+        <li><NuxtLink to="/">All services</NuxtLink></li>
+        <li v-if="vendor.group">
+          <NuxtLink :to="`/groups/${vendor.group.slug}`">{{ vendor.group.name }}</NuxtLink>
+        </li>
+        <li>{{ vendor.name }}</li>
+      </ul>
+    </div>
 
     <div v-if="error" role="alert" class="alert alert-error mt-6">
       <span>This service could not be loaded right now. The API may be restarting.</span>

@@ -7,6 +7,9 @@
 const SESSION_PREFIXES = ['/account', '/alerts', '/notifications', '/services']
 const ADMIN_PREFIXES = ['/users', '/tools']
 const STAFF_PREFIXES = ['/alerts/all', '/services/profiles']
+// The group list and its add form are staff's. A group's own page is public,
+// because service pages link to it, so it is named exactly rather than by prefix.
+const STAFF_PATHS = ['/groups', '/groups/new']
 // The link in an alert email has to work without a session, even though it sits
 // under a prefix that otherwise needs one.
 const PUBLIC_PATHS = ['/alerts/unsubscribe']
@@ -16,12 +19,13 @@ function under(path: string, prefix: string) {
 }
 
 export default defineEventHandler(async (event) => {
-  const path = event.path.split('?')[0]
+  const path = event.path.split('?')[0].replace(/\/+$/, '') || '/'
   const needsSession =
     !PUBLIC_PATHS.some((prefix) => under(path, prefix)) &&
     SESSION_PREFIXES.some((prefix) => under(path, prefix))
   const needsAdmin = ADMIN_PREFIXES.some((prefix) => under(path, prefix))
-  const needsStaff = STAFF_PREFIXES.some((prefix) => under(path, prefix))
+  const needsStaff =
+    STAFF_PREFIXES.some((prefix) => under(path, prefix)) || STAFF_PATHS.includes(path)
   if (!needsSession && !needsAdmin && !needsStaff) return
 
   const config = useRuntimeConfig()
