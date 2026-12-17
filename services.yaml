@@ -122,7 +122,7 @@ profiles:
   statusio:
     kind: statusio
     description: Pages hosted by Status.io, whose page id is read from the page itself.
-    endpoint: https://api.status.io/1.0/status/
+    endpoint: /1.0/status/
     poll_interval_seconds: 900
     active_interval_seconds: 300
 
@@ -131,7 +131,7 @@ profiles:
   roblox:
     kind: statusio
     description: Roblox's status page, read through the Status.io API.
-    endpoint: /1.0/status/
+    endpoint: https://api.status.io/1.0/status/
     poll_interval_seconds: 900
     active_interval_seconds: 300
     visible: false
