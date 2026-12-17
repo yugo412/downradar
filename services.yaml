@@ -285,6 +285,15 @@ profiles:
     active_interval_seconds: 300
     visible: false
 
+  # AWS Health Dashboard is a single-page app whose current events come from a
+  # UTF-16 JSON document. Hidden because it can only ever be AWS's page.
+  aws:
+    kind: aws
+    description: AWS Health Dashboard, read from its current events.
+    poll_interval_seconds: 900
+    active_interval_seconds: 300
+    visible: false
+
   # Shinory's status page is a Vite shell on status.shinory.ru, and the data it
   # draws lives on status.core.shinory.ru. Hidden because it can only ever be
   # Shinory's page.
