@@ -11,6 +11,9 @@ const usable = computed(() => Boolean(props.src) && !broken.value)
 <template>
   <!-- The reset makes an image's height auto, so pin both sides in CSS; an SVG's
        own aspect ratio must not decide the size of the outer box. -->
+  <!-- The tile stays light in both themes. Most logos are dark marks cut for a
+       light page, and a pure white tile would swallow the few white marks; a
+       light grey keeps both readable. -->
   <img
     v-if="usable"
     :src="src!"
@@ -18,14 +21,14 @@ const usable = computed(() => Boolean(props.src) && !broken.value)
     :width="size"
     :height="size"
     :style="{ width: `${size}px`, height: `${size}px` }"
-    class="shrink-0 rounded-box border border-base-300 bg-base-100 object-contain p-1"
+    class="shrink-0 rounded-box border border-zinc-300 bg-zinc-200 object-contain p-1"
     loading="lazy"
     referrerpolicy="no-referrer"
     @error="broken = true"
   />
   <span
     v-else
-    class="grid shrink-0 place-items-center rounded-box border border-base-300 bg-base-100 text-base-content/40"
+    class="grid shrink-0 place-items-center rounded-box border border-zinc-300 bg-zinc-200 text-zinc-500"
     :style="{ width: `${size}px`, height: `${size}px` }"
     :title="`No logo available for ${name}`"
   >
