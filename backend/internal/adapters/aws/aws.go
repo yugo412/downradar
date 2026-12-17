@@ -90,9 +90,11 @@ func (a *AWS) Fetch(ctx context.Context, t adapters.Target) (adapters.Report, er
 		return rep, nil
 	}
 
-	// The current events endpoint only carries active or unresolved events. Its
-	// impacted_services map is the dashboard's per-service status for those
-	// events, so it is the only component list worth showing here.
+	// The current events endpoint only carries active or unresolved events.
+	// The dashboard presents those as a small number of regional issues; the
+	// impacted_services map repeats nearly every AWS service for each region and
+	// would turn two incidents into hundreds of duplicate component rows. One
+	// component per region is the useful shape.
 	rep.Global = adapters.HealthMajor
 	components := make(map[string]adapters.ComponentStatus)
 	for _, event := range events {
@@ -113,24 +115,20 @@ func (a *AWS) Fetch(ctx context.Context, t adapters.Target) (adapters.Report, er
 		}
 		rep.Incidents = append(rep.Incidents, item)
 
-		for key, service := range event.ImpactedServices {
-			key = strings.TrimSpace(key)
-			name := strings.TrimSpace(service.ServiceName)
-			if key == "" || name == "" {
-				continue
-			}
-			health := awsServiceHealth(service.Current)
-			if current, ok := components[key]; ok {
-				if current.Status.Severity() >= health.Severity() {
-					continue
-				}
-			}
-			components[key] = adapters.ComponentStatus{
-				SourceID: key,
-				Name:     name,
-				Group:    strings.TrimSpace(event.RegionName),
-				Status:   health,
-			}
+		region := strings.TrimSpace(event.RegionName)
+		if region == "" {
+			continue
+		}
+		id := "aws-region-" + awsSlug(region)
+		health := awsServiceHealth(event.Status)
+		if current, ok := components[id]; ok && current.Status.Severity() >= health.Severity() {
+			continue
+		}
+		components[id] = adapters.ComponentStatus{
+			SourceID: id,
+			Name:     region,
+			Group:    "AWS Regions",
+			Status:   health,
 		}
 	}
 
@@ -158,6 +156,22 @@ func awsServiceHealth(code string) adapters.Health {
 	default:
 		return adapters.HealthUnknown
 	}
+}
+
+func awsSlug(value string) string {
+	var out strings.Builder
+	dash := false
+	for _, r := range strings.ToLower(value) {
+		switch {
+		case r >= 'a' && r <= 'z', r >= '0' && r <= '9':
+			out.WriteRune(r)
+			dash = false
+		case !dash && out.Len() > 0:
+			out.WriteByte('-')
+			dash = true
+		}
+	}
+	return strings.Trim(out.String(), "-")
 }
 
 func awsIncidentName(event awsEvent) string {
