@@ -85,7 +85,15 @@ func (s *Statusio) Fetch(ctx context.Context, t adapters.Target) (adapters.Repor
 	if endpoint == "" {
 		endpoint = defaultStatusioEndpoint
 	}
-	url := base + "/" + strings.TrimLeft(endpoint, "/") + pageID
+	// A page may keep its JSON on another host, as Roblox does with
+	// api.status.io. An endpoint that names a scheme is used as it stands;
+	// otherwise it is a path on the page's own host.
+	var url string
+	if strings.HasPrefix(endpoint, "http://") || strings.HasPrefix(endpoint, "https://") {
+		url = strings.TrimRight(endpoint, "/") + "/" + pageID
+	} else {
+		url = base + "/" + strings.TrimLeft(endpoint, "/") + pageID
+	}
 
 	body, status, retryAfter, err := s.get(ctx, url, "application/json")
 	if err != nil {
