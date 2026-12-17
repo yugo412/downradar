@@ -393,6 +393,16 @@ profiles:
     active_interval_seconds: 300
     visible: false
 
+  # Xbox Live's status page is a support page shell, and the data it draws lives
+  # on xnotify.xboxlive.com. Hidden because it can only ever be Xbox Live's
+  # page.
+  xbox:
+    kind: xbox
+    description: Xbox Live's status page, read from the JSON its page calls.
+    poll_interval_seconds: 900
+    active_interval_seconds: 300
+    visible: false
+
   # A profile to choose by hand, not one the detect queue can reach: it answers
   # for any url that is up, so in the queue it would take every page no other
   # profile could read. There is no status page behind it either, the target is
