@@ -63,11 +63,40 @@ export interface GeneratedSummary {
   generatedAt: string
 }
 
+// The small piece a service page needs to say which group it is in.
+export interface GroupLink {
+  slug: string
+  name: string
+  logoUrl?: string
+}
+
+export interface GroupSummary {
+  id: number
+  slug: string
+  name: string
+  url?: string
+  logoUrl?: string
+  serviceCount: number
+  createdAt: string
+  updatedAt: string
+}
+
+export interface GroupDetail extends GroupSummary {
+  services: Vendor[]
+}
+
+export interface GroupPayload {
+  name: string
+  url: string
+  logoUrl: string
+}
+
 export interface VendorDetail extends Vendor {
   // True while staff have paused polling; the rest of the answer is the last
   // known state rather than a fresh reading.
   paused?: boolean
   aliases?: string[]
+  group?: GroupLink
   componentsList: ComponentStatus[]
   recentEvents: StatusEvent[]
   incidents: Incident[]
@@ -148,6 +177,9 @@ export interface AdminService {
   profile: string
   endpoint?: string
   aliases: string[]
+  groupId?: number | null
+  groupSlug?: string
+  groupName?: string
   allowSharedPage: boolean
   pollIntervalSeconds: number
   activeIntervalSeconds: number
@@ -387,6 +419,9 @@ export interface ServicePayload {
   category: string
   logoUrl: string
   aliases: string[]
+  // Staff only: the group this service belongs to, or null to leave it. Absent
+  // means the field was not touched.
+  groupId?: number | null
   status?: ServiceStatus
   // Staff only: stops scheduled polls while keeping the last known state.
   paused?: boolean

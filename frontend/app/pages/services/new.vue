@@ -48,9 +48,12 @@ async function save(payload: ServicePayload) {
 
 <template>
   <div class="mx-auto max-w-2xl px-4 py-8">
-    <NuxtLink to="/services" class="link link-hover text-sm opacity-70">
-      &larr; All services
-    </NuxtLink>
+    <div class="breadcrumbs text-sm" aria-label="Breadcrumb">
+      <ul>
+        <li><NuxtLink to="/services">All services</NuxtLink></li>
+        <li>Add service</li>
+      </ul>
+    </div>
 
     <h1 class="mt-4 text-2xl font-bold tracking-tight">Add service</h1>
     <p class="mt-1 text-sm opacity-70">
@@ -73,6 +76,7 @@ async function save(payload: ServicePayload) {
         :categories="categories"
         :show-visibility="true"
         :can-choose-profile="canManageServices"
+        :show-group="canManageServices"
         submit-label="Add service"
         :busy="busy"
         :error="error"

@@ -23,6 +23,8 @@ const props = withDefaults(
     canChooseProfile?: boolean
     // The address is corrected rather than kept, and it is staff's to correct.
     showSlug?: boolean
+    // Only staff may put a service into a group; the picker autocompletes one.
+    showGroup?: boolean
   }>(),
   {
     initial: null,
@@ -34,6 +36,7 @@ const props = withDefaults(
     showVisibility: false,
     canChooseProfile: true,
     showSlug: false,
+    showGroup: false,
   },
 )
 
@@ -53,6 +56,7 @@ const profile = ref(props.initial?.profile ?? '')
 const category = ref(props.initial?.category ?? '')
 const logoUrl = ref(props.initial?.logoUrl ?? '')
 const aliases = ref((props.initial?.aliases ?? []).join(', '))
+const groupId = ref<number | null>(props.initial?.groupId ?? null)
 const status = ref<ServiceStatus>(props.initial?.status ?? 'published')
 // The row says who may see it, which is the answer to edit rather than a guess
 // from the owner. Only a caller that never had one, such as the add form, falls
@@ -118,6 +122,9 @@ function onSubmit() {
     // A caller who cannot choose is always private, and leaving the field out
     // is what tells the API to leave the ownership alone.
     ...(props.showVisibility ? { visibility: visibility.value } : {}),
+    // Null is a real answer here: it takes the service out of its group. The
+    // API ignores the field for a caller who is not staff.
+    ...(props.showGroup ? { groupId: groupId.value } : {}),
   })
 }
 </script>
@@ -260,6 +267,12 @@ function onSubmit() {
       />
       <span class="label-text-alt mt-1 opacity-60">Comma separated. Used by the site search.</span>
     </label>
+
+    <GroupPicker
+      v-if="showGroup"
+      v-model="groupId"
+      :initial-name="initial?.groupName ?? ''"
+    />
 
     <label v-if="showVisibility" class="form-control w-full">
       <span class="label-text mb-1 text-sm font-medium">Visibility</span>

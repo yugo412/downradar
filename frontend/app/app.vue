@@ -79,6 +79,7 @@ function toggle(menu: 'service' | 'tools' | 'account' | 'nav') {
 const serviceLinks = [
   { label: 'Add service', to: '/services/new' },
   { label: 'List services', to: '/services' },
+  { label: 'Groups', to: '/groups' },
   { label: 'All alerts', to: '/alerts/all' },
   { label: 'Profiles', to: '/services/profiles' },
 ]

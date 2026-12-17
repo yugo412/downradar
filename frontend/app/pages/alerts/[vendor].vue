@@ -1194,9 +1194,12 @@ async function refreshCalls() {
 
 <template>
   <div class="mx-auto max-w-6xl px-4 py-8">
-    <NuxtLink to="/alerts" class="link link-hover text-sm opacity-70">
-      &larr; Your alerts
-    </NuxtLink>
+    <div class="breadcrumbs text-sm" aria-label="Breadcrumb">
+      <ul>
+        <li><NuxtLink to="/alerts">Your alerts</NuxtLink></li>
+        <li v-if="vendor">{{ vendor.name }}</li>
+      </ul>
+    </div>
 
     <div v-if="vendorError" role="alert" class="alert alert-error mt-6">
       <span>This service could not be loaded right now. The API may be restarting.</span>

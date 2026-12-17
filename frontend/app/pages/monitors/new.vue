@@ -36,9 +36,12 @@ async function save(payload: MonitorFormPayload) {
 
 <template>
   <div class="mx-auto max-w-2xl px-4 py-8">
-    <NuxtLink to="/monitors" class="link link-hover text-sm opacity-70">
-      &larr; All monitors
-    </NuxtLink>
+    <div class="breadcrumbs text-sm" aria-label="Breadcrumb">
+      <ul>
+        <li><NuxtLink to="/monitors">All monitors</NuxtLink></li>
+        <li>Monitor a website</li>
+      </ul>
+    </div>
 
     <h1 class="mt-4 text-2xl font-bold tracking-tight">Monitor a website</h1>
     <p class="mt-1 text-sm opacity-70">

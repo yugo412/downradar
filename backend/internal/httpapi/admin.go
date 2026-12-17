@@ -31,18 +31,19 @@ const detectionBudget = 20 * time.Second
 // servicePayload carries only the fields the caller sent. A nil field is left
 // alone, which is what makes the same struct work for create and for patch.
 type servicePayload struct {
-	Name       *string   `json:"name"`
-	Slug       *string   `json:"slug"`
-	URL        *string   `json:"url"`
-	Profile    *string   `json:"profile"`
-	Category   *string   `json:"category"`
-	LogoURL    *string   `json:"logoUrl"`
-	Endpoint   *string   `json:"endpoint"`
-	Aliases    *[]string `json:"aliases"`
-	Status     *string   `json:"status"`
-	Active     *bool     `json:"active"`
-	Paused     *bool     `json:"paused"`
-	Visibility *string   `json:"visibility"`
+	Name       *string         `json:"name"`
+	Slug       *string         `json:"slug"`
+	URL        *string         `json:"url"`
+	Profile    *string         `json:"profile"`
+	Category   *string         `json:"category"`
+	LogoURL    *string         `json:"logoUrl"`
+	Endpoint   *string         `json:"endpoint"`
+	Aliases    *[]string       `json:"aliases"`
+	GroupID    json.RawMessage `json:"groupId"`
+	Status     *string         `json:"status"`
+	Active     *bool           `json:"active"`
+	Paused     *bool           `json:"paused"`
+	Visibility *string         `json:"visibility"`
 }
 
 func decodeServicePayload(w http.ResponseWriter, r *http.Request) (*servicePayload, bool) {
@@ -556,6 +557,29 @@ func (h *handlers) createService(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	// A group is staff's to give: the picker is only shown to them, and a
+	// subscriber's body cannot put a row into a holding.
+	var groupID *int64
+	if staff && body.GroupID != nil {
+		parsed, _, err := parseGroupID(body.GroupID)
+		if err != nil {
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
+			return
+		}
+		if parsed != nil {
+			exists, err := h.store.GroupExists(r.Context(), *parsed)
+			if err != nil {
+				h.fail(w, r, err)
+				return
+			}
+			if !exists {
+				writeJSON(w, http.StatusBadRequest, map[string]string{"error": "group not found"})
+				return
+			}
+		}
+		groupID = parsed
+	}
+
 	// A vendor added without a profile is offered to the detection queue, so the
 	// platform does not have to be known up front. When nothing matches it is
 	// still saved, as no_match, and the poller keeps looking.
@@ -590,6 +614,7 @@ func (h *handlers) createService(w http.ResponseWriter, r *http.Request) {
 		LogoURL:               logoURL,
 		Endpoint:              endpoint,
 		Aliases:               aliases,
+		GroupID:               groupID,
 		PollIntervalSeconds:   chosen.PollIntervalSeconds,
 		ActiveIntervalSeconds: chosen.ActiveIntervalSeconds,
 		Status:                status,
@@ -623,7 +648,7 @@ func (h *handlers) updateService(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if body.Name == nil && body.Slug == nil && body.URL == nil && body.Profile == nil && body.Category == nil &&
-		body.LogoURL == nil && body.Endpoint == nil && body.Aliases == nil &&
+		body.LogoURL == nil && body.Endpoint == nil && body.Aliases == nil && body.GroupID == nil &&
 		body.Status == nil && body.Active == nil && body.Paused == nil && body.Visibility == nil {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Nothing to update"})
 		return
@@ -643,6 +668,7 @@ func (h *handlers) updateService(w http.ResponseWriter, r *http.Request) {
 	// A subscriber edits the service they added: name, page, logo, category, aliases
 	// and visibility. The address, adapter, endpoint, stage, active flag and
 	// polling pause stay with staff, so a body that carries them changes nothing.
+	// A group is staff's as well.
 	if !staff {
 		body.Slug = nil
 		body.Profile = nil
@@ -650,6 +676,30 @@ func (h *handlers) updateService(w http.ResponseWriter, r *http.Request) {
 		body.Status = nil
 		body.Active = nil
 		body.Paused = nil
+		body.GroupID = nil
+	}
+
+	// The group picker sends an id, or null to take the service out again.
+	var groupID *int64
+	setGroup := false
+	if body.GroupID != nil {
+		parsed, set, err := parseGroupID(body.GroupID)
+		if err != nil {
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
+			return
+		}
+		if parsed != nil {
+			exists, err := h.store.GroupExists(r.Context(), *parsed)
+			if err != nil {
+				h.fail(w, r, err)
+				return
+			}
+			if !exists {
+				writeJSON(w, http.StatusBadRequest, map[string]string{"error": "group not found"})
+				return
+			}
+		}
+		groupID, setGroup = parsed, set
 	}
 
 	// The row has to stay valid as a whole, so the patch is merged onto the
@@ -806,6 +856,11 @@ func (h *handlers) updateService(w http.ResponseWriter, r *http.Request) {
 			patch.SetOwner = true
 			patch.OwnerID = &user.ID
 		}
+	}
+
+	if setGroup {
+		patch.SetGroup = true
+		patch.GroupID = groupID
 	}
 
 	if err := h.store.UpdateService(r.Context(), slug, patch); err != nil {

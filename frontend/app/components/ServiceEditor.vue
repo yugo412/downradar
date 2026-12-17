@@ -176,6 +176,7 @@ async function saveMonitor(payload: MonitorFormPayload) {
             show-visibility
             :can-choose-profile="canManageServices"
             :show-slug="canManageServices"
+            :show-group="canManageServices"
             submit-label="Save changes"
             :busy="busy"
             :error="error"

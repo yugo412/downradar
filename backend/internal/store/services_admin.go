@@ -33,6 +33,9 @@ type AdminService struct {
 	Profile               string     `json:"profile"`
 	Endpoint              string     `json:"endpoint,omitempty"`
 	Aliases               []string   `json:"aliases"`
+	GroupID               *int64     `json:"groupId,omitempty"`
+	GroupSlug             string     `json:"groupSlug,omitempty"`
+	GroupName             string     `json:"groupName,omitempty"`
 	AllowSharedPage       bool       `json:"allowSharedPage"`
 	PollIntervalSeconds   int        `json:"pollIntervalSeconds"`
 	ActiveIntervalSeconds int        `json:"activeIntervalSeconds"`
@@ -83,12 +86,14 @@ const adminServiceColumns = `
 		from components c
 		join component_checks cc on cc.component_id = c.id
 		where c.service_id = s.id and c.active
-	), '[]'::json)`
+	), '[]'::json),
+	s.group_id, coalesce(g.slug, ''), coalesce(g.name, '')`
 
 const adminServiceFrom = `
 	from services s
 	left join users u on u.id = s.owner_id
-	left join service_state st on st.service_id = s.id`
+	left join service_state st on st.service_id = s.id
+	left join service_groups g on g.id = s.group_id`
 
 func scanAdminService(row rowScanner) (*AdminService, error) {
 	var a AdminService
@@ -101,6 +106,7 @@ func scanAdminService(row rowScanner) (*AdminService, error) {
 		&a.LastPolledAt, &a.NextPollAt, &a.CreatedAt, &a.UpdatedAt,
 		&a.OwnerID, &a.OwnerName, &a.OwnerEmail,
 		&a.Components, &a.HasHistory, &a.Kind, &monitorComponents,
+		&a.GroupID, &a.GroupSlug, &a.GroupName,
 	); err != nil {
 		return nil, err
 	}
@@ -209,6 +215,7 @@ type NewService struct {
 	LogoURL               string
 	Endpoint              string
 	Aliases               []string
+	GroupID               *int64
 	PollIntervalSeconds   int
 	ActiveIntervalSeconds int
 	// Status is empty for a vendor that is live. A vendor added without a
@@ -261,11 +268,11 @@ func (s *Store) CreateService(ctx context.Context, in NewService) (string, error
 		insert into services (slug, name, url, category, logo_url, profile, endpoint,
 		                      aliases, include_components, allow_shared_page, active,
 		                      poll_interval_seconds, active_interval_seconds, status,
-		                      visibility, owner_id, updated_at)
-		values ($1, $2, $3, $4, $5, $6, $7, $8, '{}', false, true, $9, $10, $11, $12, $13, now())`,
+		                      visibility, owner_id, group_id, updated_at)
+		values ($1, $2, $3, $4, $5, $6, $7, $8, '{}', false, true, $9, $10, $11, $12, $13, $14, now())`,
 		slug, in.Name, nullify(in.URL), nullify(in.Category), nullify(in.LogoURL),
 		nullify(in.Profile), nullify(in.Endpoint), aliases,
-		pollSeconds, activeSeconds, status, visibility, in.OwnerID,
+		pollSeconds, activeSeconds, status, visibility, in.OwnerID, in.GroupID,
 	); err != nil {
 		return "", fmt.Errorf("services: create %s: %w", slug, err)
 	}
@@ -299,13 +306,17 @@ type ServicePatch struct {
 	// Visibility moves a row between the catalogue and one person's list
 	// without touching whose it is.
 	Visibility *string
+	// SetGroup has to be separate from GroupID, because a nil GroupID is a
+	// meaningful value here: it is what takes a service out of its group.
+	SetGroup bool
+	GroupID  *int64
 }
 
 func (p ServicePatch) Empty() bool {
 	return p.Name == nil && p.Slug == nil && p.URL == nil && p.Profile == nil && p.Category == nil &&
 		p.LogoURL == nil && p.Endpoint == nil && p.Aliases == nil && p.Status == nil &&
 		p.Active == nil && p.Paused == nil && p.PollIntervalSeconds == nil && p.ActiveIntervalSeconds == nil &&
-		!p.SetOwner && p.Visibility == nil
+		!p.SetOwner && p.Visibility == nil && !p.SetGroup
 }
 
 func (s *Store) UpdateService(ctx context.Context, slug string, p ServicePatch) error {
@@ -332,12 +343,13 @@ func (s *Store) UpdateService(ctx context.Context, slug string, p ServicePatch) 
 			-- Resuming starts the failure count over: the person asked for another
 			-- try, so the attempts before it no longer count against the limit.
 			detection_attempts = case when $17::boolean is false then 0 else detection_attempts end,
+			group_id   = case when $19::boolean then $20::bigint else group_id end,
 			updated_at = now()
 		where slug = $1 and kind = $18`,
 		slug, p.Name, p.URL, p.Profile, p.Category, p.LogoURL, p.Endpoint,
 		p.Aliases, p.Status, p.Active, p.SetOwner, p.OwnerID,
 		p.PollIntervalSeconds, p.ActiveIntervalSeconds, p.Visibility, p.Slug, p.Paused,
-		ServiceKindStatusPage)
+		ServiceKindStatusPage, p.SetGroup, p.GroupID)
 	if err != nil {
 		// The unique index on the address is the only one this statement can
 		// trip, and a taken address is a person's answer to correct, not a fault.

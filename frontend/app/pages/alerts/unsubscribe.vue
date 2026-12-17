@@ -123,7 +123,12 @@ async function unsubscribe() {
 
 <template>
   <div class="mx-auto max-w-xl px-4 py-16">
-    <NuxtLink to="/" class="link link-hover text-sm opacity-70">&larr; All services</NuxtLink>
+    <div class="breadcrumbs text-sm" aria-label="Breadcrumb">
+      <ul>
+        <li><NuxtLink to="/">All services</NuxtLink></li>
+        <li>Alert messages</li>
+      </ul>
+    </div>
 
     <div class="mt-4 rounded-box border border-base-300 bg-base-100 p-6 shadow-sm">
       <h1 class="text-xl font-semibold">{{ data ? channel.title : 'Alert messages' }}</h1>

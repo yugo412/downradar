@@ -167,9 +167,16 @@ async function confirmRemove() {
 
 <template>
   <div class="mx-auto max-w-6xl px-4 py-8">
-    <NuxtLink :to="isMonitor ? '/monitors' : '/services'" class="link link-hover text-sm opacity-70">
-      &larr; {{ isMonitor ? 'All monitors' : 'All services' }}
-    </NuxtLink>
+    <div class="breadcrumbs text-sm" aria-label="Breadcrumb">
+      <ul>
+        <li>
+          <NuxtLink :to="isMonitor ? '/monitors' : '/services'">
+            {{ isMonitor ? 'All monitors' : 'All services' }}
+          </NuxtLink>
+        </li>
+        <li v-if="meta">{{ meta.service.name }}</li>
+      </ul>
+    </div>
 
     <div v-if="metaError" role="alert" class="alert alert-error mt-6">
       <span>This service could not be loaded. It may belong to somebody else.</span>
