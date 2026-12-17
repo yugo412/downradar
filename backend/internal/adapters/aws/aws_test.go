@@ -53,14 +53,14 @@ func TestAWSReadsCurrentEvents(t *testing.T) {
 	if !rep.ReplaceComponents {
 		t.Error("ReplaceComponents = false, want true")
 	}
-	if len(rep.Components) != 2 {
-		t.Fatalf("components = %d, want the two impacted services", len(rep.Components))
+	if len(rep.Components) != 1 {
+		t.Fatalf("components = %d, want one region component", len(rep.Components))
 	}
-	if rep.Components[0].SourceID != "cloudwatch-me-central-1" ||
-		rep.Components[0].Name != "Amazon CloudWatch" ||
+	if rep.Components[0].SourceID != "aws-region-uae" ||
+		rep.Components[0].Name != "UAE" ||
 		rep.Components[0].Status != adapters.HealthMajor ||
-		rep.Components[0].Group != "UAE" {
-		t.Errorf("first component = %+v", rep.Components[0])
+		rep.Components[0].Group != "AWS Regions" {
+		t.Errorf("region component = %+v", rep.Components[0])
 	}
 	if len(rep.Incidents) != 1 {
 		t.Fatalf("incidents = %d, want 1", len(rep.Incidents))
