@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { AdminService, Vendor } from '~/types/api'
+import type { AdminService } from '~/types/api'
 
 definePageMeta({ ssr: false })
 
@@ -24,23 +24,25 @@ function toggleCheckList(slug: string) {
 }
 
 const adminRows = ref<AdminService[]>([])
-const publicRows = ref<Vendor[]>([])
 const pending = ref(true)
 const error = ref(false)
 
+// A guest has nothing to read. A signed in person asks for the rows they may
+// manage: their own, or every monitor for staff. The public catalogue belongs
+// to the home page.
 async function load() {
+  if (!user.value) {
+    adminRows.value = []
+    error.value = false
+    pending.value = false
+    return
+  }
+
   pending.value = true
   error.value = false
   try {
-    if (user.value) {
-      const res = await $fetch<{ services: AdminService[] }>('/api/v1/services?filter=all')
-      adminRows.value = res.services
-      publicRows.value = []
-    } else {
-      const res = await $fetch<{ vendors: Vendor[] }>('/api/v1/vendors')
-      publicRows.value = res.vendors
-      adminRows.value = []
-    }
+    const res = await $fetch<{ services: AdminService[] }>('/api/v1/services?filter=all')
+    adminRows.value = res.services
   } catch {
     error.value = true
   } finally {
@@ -60,9 +62,13 @@ async function refresh() {
   await load()
 }
 
-const allMonitors = computed(() =>
-  adminRows.value.filter((service) => service.kind === 'monitor'),
-)
+// Staff look after every monitor, so their list is the whole set. A subscriber
+// only ever sees the monitors they own.
+const allMonitors = computed(() => {
+  const monitors = adminRows.value.filter((service) => service.kind === 'monitor')
+  if (canManageServices.value) return monitors
+  return monitors.filter((service) => service.ownerId === user.value?.id)
+})
 
 // A subscriber cannot restore a removed monitor, so it leaves their list once
 // it is off the site. Staff still see it and can restore or purge it.
@@ -81,23 +87,6 @@ const filtered = computed(() => {
     service.url.toLowerCase().includes(needle),
   )
 })
-
-const publicMonitors = computed(() =>
-  publicRows.value.filter((vendor) => vendor.kind === 'monitor'),
-)
-
-const filteredPublic = computed(() => {
-  const needle = search.value.trim().toLowerCase()
-  if (!needle) return publicMonitors.value
-  return publicMonitors.value.filter((vendor) =>
-    vendor.name.toLowerCase().includes(needle) ||
-    vendor.slug.toLowerCase().includes(needle),
-  )
-})
-
-const matchCount = computed(() =>
-  user.value ? filtered.value.length : filteredPublic.value.length,
-)
 
 const editing = ref<AdminService | null>(null)
 const removing = ref<AdminService | null>(null)
@@ -244,10 +233,11 @@ async function onChanged() {
         <h1 class="text-2xl font-bold tracking-tight">Monitors</h1>
         <p class="mt-1 text-sm opacity-70">
           <template v-if="!user">
-            Public websites checked on a schedule by the community. Sign in to monitor your own.
+            Not every site publishes a status page. Sign in to check your own URLs on a schedule.
           </template>
           <template v-else-if="canManageServices">
-            Self-monitored websites, with the URLs they check and their schedule.
+            Self-monitored websites from every account, with the URLs they check and their
+            schedule.
           </template>
           <template v-else>
             Websites you check yourself. Each URL is checked on its schedule and keeps its history.
@@ -255,22 +245,15 @@ async function onChanged() {
         </p>
       </div>
       <NuxtLink
-        v-if="user"
+        v-if="user && allMonitors.length"
         to="/monitors/new"
         class="btn btn-primary btn-sm"
       >
         Monitor a website
       </NuxtLink>
-      <NuxtLink
-        v-else
-        :to="{ path: '/login', query: { next: '/monitors' } }"
-        class="btn btn-primary btn-sm"
-      >
-        Sign in to monitor a website
-      </NuxtLink>
     </header>
 
-    <div class="mb-4 flex flex-wrap items-center gap-3">
+    <div v-if="user && allMonitors.length" class="mb-4 flex flex-wrap items-center gap-3">
       <input
         v-model="search"
         type="search"
@@ -287,7 +270,7 @@ async function onChanged() {
       </label>
       <span v-if="pending" class="loading loading-spinner loading-sm opacity-60" />
       <span v-else-if="search" class="text-xs opacity-60">
-        {{ matchCount }} match{{ matchCount === 1 ? '' : 'es' }}
+        {{ filtered.length }} match{{ filtered.length === 1 ? '' : 'es' }}
       </span>
     </div>
 
@@ -306,77 +289,15 @@ async function onChanged() {
       <span class="loading loading-spinner" />
     </div>
 
-    <!-- Signed out visitors read the public monitors; managing them needs an account. -->
-    <template v-else-if="!user">
-      <div v-if="filteredPublic.length" class="hidden overflow-x-auto rounded-box border border-base-300 bg-base-100 shadow-sm md:block">
-        <table class="table">
-          <thead>
-            <tr>
-              <th>Monitor</th>
-              <th>Status</th>
-              <th>Components</th>
-              <th>Last checked</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="m in filteredPublic" :key="m.slug" class="align-top">
-              <td>
-                <NuxtLink :to="`/${m.slug}`" class="link link-hover font-medium">
-                  {{ m.name }}
-                </NuxtLink>
-                <div class="font-mono text-xs opacity-50">/{{ m.slug }}</div>
-              </td>
-              <td><StatusBadge :status="m.status" size="sm" /></td>
-              <td class="text-sm opacity-70">{{ m.components }}</td>
-              <td class="whitespace-nowrap text-sm opacity-60">
-                <LiveAgo v-if="m.lastPolledAt" :at="m.lastPolledAt" />
-                <span v-else class="opacity-50">not checked yet</span>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-
-      <ul v-if="filteredPublic.length" class="flex flex-col gap-3 md:hidden">
-        <li
-          v-for="m in filteredPublic"
-          :key="m.slug"
-          class="rounded-box border border-base-300 bg-base-100 p-4 shadow-sm"
-        >
-          <div class="flex items-start justify-between gap-3">
-            <div class="min-w-0">
-              <NuxtLink :to="`/${m.slug}`" class="link link-hover font-medium">
-                {{ m.name }}
-              </NuxtLink>
-              <div class="font-mono text-xs opacity-50">/{{ m.slug }}</div>
-            </div>
-            <StatusBadge :status="m.status" size="sm" />
-          </div>
-          <div class="mt-2 flex flex-wrap items-center gap-2 text-xs opacity-70">
-            <span>{{ m.components }} component{{ m.components === 1 ? '' : 's' }}</span>
-          </div>
-          <div class="mt-1 text-xs opacity-70">
-            <template v-if="m.lastPolledAt">checked <LiveAgo :at="m.lastPolledAt" /></template>
-            <template v-else>not checked yet</template>
-          </div>
-        </li>
-      </ul>
-
-      <p
-        v-if="!filteredPublic.length"
-        class="rounded-box border border-base-300 bg-base-100 p-6 text-center text-sm opacity-70 shadow-sm"
-      >
-        <template v-if="search">Nothing matches &ldquo;{{ search }}&rdquo;.</template>
-        <template v-else>No public monitors yet.</template>
-      </p>
-    </template>
-
+    <MonitorIntro v-else-if="!user" />
+    <MonitorIntro v-else-if="!allMonitors.length" signed-in />
     <template v-else>
       <div v-if="filtered.length" class="hidden overflow-x-auto rounded-box border border-base-300 bg-base-100 shadow-sm md:block">
         <table class="table">
           <thead>
             <tr>
               <th>Monitor</th>
+              <th v-if="isAdmin">User</th>
               <th>Status</th>
               <th>Schedule</th>
               <th>Updated</th>
@@ -394,11 +315,11 @@ async function onChanged() {
                 <div v-if="m.pinned" class="mt-1">
                   <span class="badge badge-primary badge-sm">Pinned</span>
                 </div>
-                <div v-if="m.ownerId && canManageServices" class="mt-1">
-                  <span class="badge badge-ghost badge-sm" :title="m.ownerEmail">
-                    added by {{ m.ownerName }}
-                  </span>
-                </div>
+              </td>
+              <td v-if="isAdmin">
+                <span class="text-sm" :title="m.ownerEmail">
+                  {{ m.ownerName || 'unknown' }}
+                </span>
               </td>
               <td>
                 <div class="flex flex-wrap items-center gap-1">
@@ -466,7 +387,7 @@ async function onChanged() {
               </td>
             </tr>
             <tr v-if="expandedChecks.has(m.slug)">
-              <td colspan="5" class="bg-base-200/30 p-3">
+              <td :colspan="isAdmin ? 6 : 5" class="bg-base-200/30 p-3">
                 <div class="overflow-hidden rounded-box border border-base-300 bg-base-100">
                   <table class="table table-sm">
                     <thead>
@@ -589,7 +510,7 @@ async function onChanged() {
             <span class="badge badge-primary badge-sm">Pinned</span>
           </div>
 
-          <div v-if="m.ownerId && canManageServices" class="mt-1">
+          <div v-if="m.ownerId && isAdmin" class="mt-1">
             <span class="badge badge-ghost badge-sm" :title="m.ownerEmail">
               added by {{ m.ownerName }}
             </span>
