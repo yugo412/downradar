@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"sort"
 	"strings"
 	"time"
 	"unicode/utf16"
@@ -89,11 +90,11 @@ func (a *AWS) Fetch(ctx context.Context, t adapters.Target) (adapters.Report, er
 		return rep, nil
 	}
 
-	// The current events endpoint only carries active or unresolved events. The
-	// dashboard's service list is thousands of service-region rows, so the
-	// affected services stay in the incident text rather than becoming
-	// components of their own.
+	// The current events endpoint only carries active or unresolved events. Its
+	// impacted_services map is the dashboard's per-service status for those
+	// events, so it is the only component list worth showing here.
 	rep.Global = adapters.HealthMajor
+	components := make(map[string]adapters.ComponentStatus)
 	for _, event := range events {
 		if event.ARN == "" {
 			continue
@@ -111,8 +112,52 @@ func (a *AWS) Fetch(ctx context.Context, t adapters.Target) (adapters.Report, er
 			item.StartedAt = time.Unix(seconds, 0).UTC()
 		}
 		rep.Incidents = append(rep.Incidents, item)
+
+		for key, service := range event.ImpactedServices {
+			key = strings.TrimSpace(key)
+			name := strings.TrimSpace(service.ServiceName)
+			if key == "" || name == "" {
+				continue
+			}
+			health := awsServiceHealth(service.Current)
+			if current, ok := components[key]; ok {
+				if current.Status.Severity() >= health.Severity() {
+					continue
+				}
+			}
+			components[key] = adapters.ComponentStatus{
+				SourceID: key,
+				Name:     name,
+				Group:    strings.TrimSpace(event.RegionName),
+				Status:   health,
+			}
+		}
+	}
+
+	keys := make([]string, 0, len(components))
+	for key := range components {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for position, key := range keys {
+		component := components[key]
+		component.Position = position + 1
+		rep.Components = append(rep.Components, component)
 	}
 	return rep, nil
+}
+
+func awsServiceHealth(code string) adapters.Health {
+	switch strings.TrimSpace(code) {
+	case "0":
+		return adapters.HealthOK
+	case "1", "2":
+		return adapters.HealthDegraded
+	case "3":
+		return adapters.HealthMajor
+	default:
+		return adapters.HealthUnknown
+	}
 }
 
 func awsIncidentName(event awsEvent) string {

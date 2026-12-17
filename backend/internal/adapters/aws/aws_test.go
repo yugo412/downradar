@@ -35,7 +35,11 @@ func TestAWSReadsCurrentEvents(t *testing.T) {
 		"service_name": "Multiple services",
 		"region_name": "UAE",
 		"summary": "Region Availability",
-		"status": "3"
+		"status": "3",
+		"impacted_services": {
+			"cloudwatch-me-central-1": {"service_name": "Amazon CloudWatch", "current": "3", "max": "3"},
+			"s3-me-central-1": {"service_name": "Amazon Simple Storage Service", "current": "3", "max": "3"}
+		}
 	}]`)
 	adapter := serve(t, body, http.StatusOK, "")
 
@@ -49,8 +53,14 @@ func TestAWSReadsCurrentEvents(t *testing.T) {
 	if !rep.ReplaceComponents {
 		t.Error("ReplaceComponents = false, want true")
 	}
-	if len(rep.Components) != 0 {
-		t.Errorf("components = %+v, want none: the service list is not a useful component table", rep.Components)
+	if len(rep.Components) != 2 {
+		t.Fatalf("components = %d, want the two impacted services", len(rep.Components))
+	}
+	if rep.Components[0].SourceID != "cloudwatch-me-central-1" ||
+		rep.Components[0].Name != "Amazon CloudWatch" ||
+		rep.Components[0].Status != adapters.HealthMajor ||
+		rep.Components[0].Group != "UAE" {
+		t.Errorf("first component = %+v", rep.Components[0])
 	}
 	if len(rep.Incidents) != 1 {
 		t.Fatalf("incidents = %d, want 1", len(rep.Incidents))
