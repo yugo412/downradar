@@ -22,13 +22,14 @@ var ErrSlugTaken = errors.New("store: slug taken")
 var ErrNoBotToken = errors.New("store: no bot for the chat")
 
 type VendorSummary struct {
-	Slug     string `json:"slug"`
-	Name     string `json:"name"`
-	URL      string `json:"url"`
-	Category string `json:"category,omitempty"`
-	LogoURL  string `json:"logoUrl,omitempty"`
-	Status   string `json:"status"`
-	Kind     string `json:"kind,omitempty"`
+	Slug     string   `json:"slug"`
+	Name     string   `json:"name"`
+	URL      string   `json:"url"`
+	Aliases  []string `json:"aliases,omitempty"`
+	Category string   `json:"category,omitempty"`
+	LogoURL  string   `json:"logoUrl,omitempty"`
+	Status   string   `json:"status"`
+	Kind     string   `json:"kind,omitempty"`
 	// OwnerName is the display name of a user monitor's owner; status pages do
 	// not expose an owner. PollIntervalSeconds is the monitor cadence.
 	OwnerName           string     `json:"ownerName,omitempty"`
@@ -90,7 +91,6 @@ type VendorDetail struct {
 	// Paused says staff stopped polling this row. The rest of the answer is the
 	// last known state, not a fresh reading.
 	Paused           bool              `json:"paused"`
-	Aliases          []string          `json:"aliases,omitempty"`
 	ComponentsList   []ComponentView   `json:"componentsList"`
 	RecentEvents     []EventView       `json:"recentEvents"`
 	Incidents        []IncidentView    `json:"incidents"`
@@ -112,7 +112,8 @@ func (s *Store) ListVendors(ctx context.Context) ([]VendorSummary, error) {
 		       s.pinned_at is not null,
 		       s.kind,
 		       case when s.kind = $1 then coalesce(u.name, '') else '' end,
-		       case when s.kind = $1 then s.poll_interval_seconds else 0 end
+		       case when s.kind = $1 then s.poll_interval_seconds else 0 end,
+		       s.aliases
 		from services s
 		left join users u on u.id = s.owner_id
 		left join service_state ss on ss.service_id = s.id
@@ -139,7 +140,7 @@ func scanVendorSummaries(rows pgx.Rows) ([]VendorSummary, error) {
 		var v VendorSummary
 		if err := rows.Scan(&v.Slug, &v.Name, &v.URL, &v.Category, &v.LogoURL, &v.Status,
 			&v.ChangedAt, &v.LastPolledAt, &v.Components, &v.Degraded, &v.Pinned, &v.Kind,
-			&v.OwnerName, &v.PollIntervalSeconds); err != nil {
+			&v.OwnerName, &v.PollIntervalSeconds, &v.Aliases); err != nil {
 			return nil, fmt.Errorf("read: scan vendor: %w", err)
 		}
 		out = append(out, v)
@@ -165,7 +166,8 @@ func (s *Store) OwnedVendors(ctx context.Context, userID int64) ([]VendorSummary
 		       s.pinned_at is not null,
 		       s.kind,
 		       case when s.kind = $2 then coalesce(u.name, '') else '' end,
-		       case when s.kind = $2 then s.poll_interval_seconds else 0 end
+		       case when s.kind = $2 then s.poll_interval_seconds else 0 end,
+		       s.aliases
 		from services s
 		left join users u on u.id = s.owner_id
 		left join service_state ss on ss.service_id = s.id
@@ -202,7 +204,7 @@ func (s *Store) GetVendor(ctx context.Context, slug string, viewer Viewer) (*Ven
 		       case when s.kind = $4 then coalesce(u.name, '') else '' end,
 		       case when s.kind = $4 then s.poll_interval_seconds else 0 end,
 		       coalesce(sm.summary, ''), sm.generated_at,
-		       coalesce(sm.model, ''), coalesce(sm.input_hash, '')
+		       coalesce(sm.model, ''), coalesce(sm.input_hash, ''), s.aliases
 		from services s
 		left join users u on u.id = s.owner_id
 		left join service_state ss on ss.service_id = s.id
@@ -212,7 +214,8 @@ func (s *Store) GetVendor(ctx context.Context, slug string, viewer Viewer) (*Ven
 		       or ($2::bigint > 0 and s.owner_id = $2)
 		       or $3::boolean)`, slug, viewer.UserID, viewer.IsStaff, ServiceKindMonitor,
 	).Scan(&serviceID, &v.Slug, &v.Name, &v.URL, &v.Category, &v.LogoURL, &v.Status, &v.ChangedAt, &v.LastPolledAt, &v.Paused,
-		&v.Pinned, &v.Kind, &v.OwnerName, &v.PollIntervalSeconds, &summaryText, &summaryAt, &summaryModel, &summaryHash)
+		&v.Pinned, &v.Kind, &v.OwnerName, &v.PollIntervalSeconds, &summaryText, &summaryAt, &summaryModel, &summaryHash,
+		&v.Aliases)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, ErrNotFound
 	}

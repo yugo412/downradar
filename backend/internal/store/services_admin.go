@@ -135,7 +135,10 @@ func (s *Store) AdminListServices(ctx context.Context, filter, search string, vi
 		  and ($2 = ''
 		       or position(lower($2) in lower(s.name)) > 0
 		       or position(lower($2) in lower(s.slug)) > 0
-		       or position(lower($2) in lower(coalesce(s.url, ''))) > 0)
+		       or position(lower($2) in lower(coalesce(s.url, ''))) > 0
+		       or exists (
+		              select 1 from unnest(s.aliases) as a
+		              where position(lower($2) in lower(a)) > 0))
 		  and ($4::boolean or s.owner_id = $3::bigint)
 		order by
 			case

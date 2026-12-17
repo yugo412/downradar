@@ -2,6 +2,7 @@ export interface Vendor {
   slug: string
   name: string
   url: string
+  aliases?: string[]
   kind?: ServiceKind
   ownerName?: string
   pollIntervalSeconds?: number

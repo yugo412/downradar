@@ -227,7 +227,8 @@ const searched = computed(() => {
     (v) =>
       v.name.toLowerCase().includes(q) ||
       v.slug.includes(q) ||
-      (v.category ?? '').toLowerCase().includes(q),
+      (v.category ?? '').toLowerCase().includes(q) ||
+      (v.aliases ?? []).some((alias) => alias.toLowerCase().includes(q)),
   )
 })
 

@@ -68,6 +68,24 @@ func TestCreateServiceIsPublishedAndPollable(t *testing.T) {
 	if !found {
 		t.Error("a service added from the form must be polled straight away")
 	}
+
+	vendors, err := st.ListVendors(ctx)
+	if err != nil {
+		t.Fatalf("ListVendors: %v", err)
+	}
+	listed := false
+	for _, v := range vendors {
+		if v.Slug != slug {
+			continue
+		}
+		listed = true
+		if len(v.Aliases) != 1 || v.Aliases[0] != "zz test" {
+			t.Errorf("listed aliases = %v, want the alias the home search reads", v.Aliases)
+		}
+	}
+	if !listed {
+		t.Error("a published service must be listed with its aliases")
+	}
 }
 
 func TestAdminListServicesFilters(t *testing.T) {
@@ -335,6 +353,7 @@ func TestAdminListServicesSearch(t *testing.T) {
 		Name:                  name,
 		URL:                   "https://zz-search.example.com",
 		Profile:               "statuspage-v2",
+		Aliases:               []string{"zz-alias-term"},
 		PollIntervalSeconds:   300,
 		ActiveIntervalSeconds: 60,
 	})
@@ -352,6 +371,7 @@ func TestAdminListServicesSearch(t *testing.T) {
 		{"by a fragment of the name", "searchable"},
 		{"by slug", slug},
 		{"by url", "zz-search.example.com"},
+		{"by an alias", "zz-alias-term"},
 	}
 
 	for _, tc := range cases {
