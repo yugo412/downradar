@@ -25,6 +25,7 @@ import (
 	_ "downradar.info/backend/internal/adapters/pagerduty"
 	_ "downradar.info/backend/internal/adapters/paypal"
 	_ "downradar.info/backend/internal/adapters/ping"
+	_ "downradar.info/backend/internal/adapters/playstation"
 	_ "downradar.info/backend/internal/adapters/railway"
 	_ "downradar.info/backend/internal/adapters/shinory"
 	_ "downradar.info/backend/internal/adapters/slack"
