@@ -209,3 +209,33 @@ func TestStatusioHTTPError(t *testing.T) {
 		t.Errorf("HTTPStatus = %d, want 403", rep.HTTPStatus)
 	}
 }
+
+// A page may keep its JSON on another host. Roblox does: its page is on
+// status.roblox.com and the API lives on api.status.io.
+func TestStatusioUsesAnAbsoluteEndpoint(t *testing.T) {
+	var serverURL string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/":
+			w.Header().Set("Content-Type", "text/html")
+			_, _ = w.Write([]byte(statusioPage(statusioTestPageID)))
+		case "/api/1.0/status/" + statusioTestPageID:
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = w.Write([]byte(`{"result":{"status_overall":{"updated":"2026-12-03T22:40:55Z","status_code":100},"status":[]}}`))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	t.Cleanup(srv.Close)
+	serverURL = srv.URL
+
+	rep, err := NewStatusio(srv.Client()).Fetch(context.Background(), adapters.Target{
+		URL: serverURL, Endpoint: serverURL + "/api/1.0/status/",
+	})
+	if err != nil {
+		t.Fatalf("Fetch: %v", err)
+	}
+	if rep.Global != adapters.HealthOK || rep.PageID != statusioTestPageID {
+		t.Errorf("report = %+v", rep)
+	}
+}

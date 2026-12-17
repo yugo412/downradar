@@ -122,9 +122,19 @@ profiles:
   statusio:
     kind: statusio
     description: Pages hosted by Status.io, whose page id is read from the page itself.
+    endpoint: https://api.status.io/1.0/status/
+    poll_interval_seconds: 900
+    active_interval_seconds: 300
+
+  # Roblox's status page is a Status.io page, so the generic statusio adapter
+  # already reads it. Hidden because this profile only ever serves Roblox.
+  roblox:
+    kind: statusio
+    description: Roblox's status page, read through the Status.io API.
     endpoint: /1.0/status/
     poll_interval_seconds: 900
     active_interval_seconds: 300
+    visible: false
 
   # Hund.io is a platform: every customer page is rendered on the server with
   # the same state bar, component groups and incident notices. The component
