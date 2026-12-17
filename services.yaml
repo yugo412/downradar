@@ -344,6 +344,26 @@ profiles:
     active_interval_seconds: 300
     visible: false
 
+  # Apple publishes its system status as one JSON document on www.apple.com,
+  # which its own page draws from. Hidden because it can only ever be Apple's
+  # page.
+  apple:
+    kind: apple
+    description: Apple's system status page, read from the JSON its page calls.
+    poll_interval_seconds: 900
+    active_interval_seconds: 300
+    visible: false
+
+  # PlayStation Network's status page reads a per-region JSON document, and the
+  # adapter uses the fixed SCEA address and picks the United States from it.
+  # Hidden because it can only ever be PlayStation's page.
+  playstation:
+    kind: playstation
+    description: PlayStation Network's status page, read from the JSON its page calls.
+    poll_interval_seconds: 900
+    active_interval_seconds: 300
+    visible: false
+
   # Biznet Gio's status page is an Alpine frontend, and the data it draws lives
   # on port 8443 of the same host. Hidden because it can only ever be Biznet
   # Gio's page.
@@ -398,6 +418,16 @@ profiles:
   google-cloud:
     kind: google
     description: Google Cloud's status dashboard, read from its product matrix and JSON.
+    poll_interval_seconds: 900
+    active_interval_seconds: 300
+    visible: false
+
+  # Xbox Live's status page is a support page shell, and the data it draws lives
+  # on xnotify.xboxlive.com. Hidden because it can only ever be Xbox Live's
+  # page.
+  xbox:
+    kind: xbox
+    description: Xbox Live's status page, read from the JSON its page calls.
     poll_interval_seconds: 900
     active_interval_seconds: 300
     visible: false

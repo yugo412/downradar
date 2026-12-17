@@ -4,6 +4,7 @@
 package all
 
 import (
+	_ "downradar.info/backend/internal/adapters/apple"
 	_ "downradar.info/backend/internal/adapters/auth0"
 	_ "downradar.info/backend/internal/adapters/aws"
 	_ "downradar.info/backend/internal/adapters/azure"
@@ -25,6 +26,7 @@ import (
 	_ "downradar.info/backend/internal/adapters/pagerduty"
 	_ "downradar.info/backend/internal/adapters/paypal"
 	_ "downradar.info/backend/internal/adapters/ping"
+	_ "downradar.info/backend/internal/adapters/playstation"
 	_ "downradar.info/backend/internal/adapters/railway"
 	_ "downradar.info/backend/internal/adapters/shinory"
 	_ "downradar.info/backend/internal/adapters/slack"
@@ -38,4 +40,5 @@ import (
 	_ "downradar.info/backend/internal/adapters/uptimerobot"
 	_ "downradar.info/backend/internal/adapters/vocalstack"
 	_ "downradar.info/backend/internal/adapters/xai"
+	_ "downradar.info/backend/internal/adapters/xbox"
 )
