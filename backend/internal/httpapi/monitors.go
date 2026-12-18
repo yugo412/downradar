@@ -15,10 +15,19 @@ import (
 // route. A nil field is simply not provided; the store fills defaults and
 // checks what is required.
 type monitorComponentBody struct {
-	Name      *string `json:"name"`
-	URL       *string `json:"url"`
-	Kind      *string `json:"kind"`
-	TimeoutMS *int    `json:"timeoutMs"`
+	Name            *string           `json:"name"`
+	URL             *string           `json:"url"`
+	Kind            *string           `json:"kind"`
+	TimeoutMS       *int              `json:"timeoutMs"`
+	Method          *string           `json:"method"`
+	Headers         map[string]string `json:"headers"`
+	AuthType        *string           `json:"authType"`
+	AuthUsername    *string           `json:"authUsername"`
+	AuthPassword    *string           `json:"authPassword"`
+	AuthToken       *string           `json:"authToken"`
+	Body            *string           `json:"body"`
+	BodyType        *string           `json:"bodyType"`
+	IntervalSeconds *int              `json:"intervalSeconds"`
 }
 
 func (b monitorComponentBody) input() store.MonitorComponentInput {
@@ -34,6 +43,36 @@ func (b monitorComponentBody) input() store.MonitorComponentInput {
 	}
 	if b.TimeoutMS != nil {
 		in.TimeoutMS = *b.TimeoutMS
+	}
+	if b.Method != nil {
+		in.Method = clean(sanitize(*b.Method))
+	}
+	if b.Headers != nil {
+		in.Headers = make(map[string]string, len(b.Headers))
+		for name, value := range b.Headers {
+			in.Headers[clean(sanitize(name))] = sanitize(value)
+		}
+	}
+	if b.AuthType != nil {
+		in.AuthType = clean(sanitize(*b.AuthType))
+	}
+	if b.AuthUsername != nil {
+		in.AuthUsername = *b.AuthUsername
+	}
+	if b.AuthPassword != nil {
+		in.AuthPassword = *b.AuthPassword
+	}
+	if b.AuthToken != nil {
+		in.AuthToken = clean(sanitize(*b.AuthToken))
+	}
+	if b.Body != nil {
+		in.Body = *b.Body
+	}
+	if b.BodyType != nil {
+		in.BodyType = clean(sanitize(*b.BodyType))
+	}
+	if b.IntervalSeconds != nil {
+		in.IntervalSeconds = b.IntervalSeconds
 	}
 	return in
 }
@@ -87,6 +126,24 @@ func (h *handlers) writeMonitorError(w http.ResponseWriter, r *http.Request, err
 	case errors.Is(err, store.ErrMonitorCheckTimeout):
 		writeJSON(w, http.StatusBadRequest, map[string]string{
 			"error": "the check timeout must be between 1 and 30000 milliseconds",
+		})
+	case errors.Is(err, store.ErrMonitorMethod):
+		writeJSON(w, http.StatusBadRequest, map[string]string{
+			"error": "the method must be GET, POST or HEAD",
+		})
+	case errors.Is(err, store.ErrMonitorHeader):
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "that request header is not allowed"})
+	case errors.Is(err, store.ErrMonitorAuth):
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "that authentication setting is not valid"})
+	case errors.Is(err, store.ErrMonitorBody):
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "that request body is not valid"})
+	case errors.Is(err, store.ErrMonitorComponentInterval):
+		writeJSON(w, http.StatusBadRequest, map[string]string{
+			"error": "that component interval is not offered",
+		})
+	case errors.Is(err, store.ErrMonitorNoAppKey):
+		writeJSON(w, http.StatusServiceUnavailable, map[string]string{
+			"error": "saving secrets is not configured on this install",
 		})
 	case errors.Is(err, store.ErrMonitorTargetTaken):
 		writeJSON(w, http.StatusConflict, map[string]string{
