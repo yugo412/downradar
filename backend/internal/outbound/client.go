@@ -1,9 +1,11 @@
 package outbound
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"net"
 	"net/http"
 	"time"
@@ -50,6 +52,20 @@ type Client struct {
 type Response struct {
 	StatusCode int
 	Duration   time.Duration
+}
+
+// Request is one check a component asks for. The zero auth type sends no
+// credential, and an empty method is a GET.
+type Request struct {
+	Method      string
+	URL         string
+	Headers     map[string]string
+	Body        []byte
+	ContentType string
+	AuthType    string
+	Username    string
+	Password    string
+	Token       string
 }
 
 // NewClient builds a client whose transport never uses an environment proxy and
@@ -109,7 +125,14 @@ func NewClient(opts Options) *Client {
 // Get asks rawURL for itself. The response body is closed without being read,
 // and any error means the check failed rather than the server being at fault.
 func (c *Client) Get(ctx context.Context, rawURL string) (Response, error) {
-	if err := ValidateURL(rawURL); err != nil {
+	return c.Do(ctx, Request{Method: http.MethodGet, URL: rawURL})
+}
+
+// Do sends one configured check. A redirect to another host drops the request's
+// own headers and Authorization, so a protected URL cannot leak its secret to a
+// third party.
+func (c *Client) Do(ctx context.Context, request Request) (Response, error) {
+	if err := ValidateURL(request.URL); err != nil {
 		return Response{}, err
 	}
 	// An explicit deadline (a per-component timeout) wins; otherwise the
@@ -119,15 +142,57 @@ func (c *Client) Get(ctx context.Context, rawURL string) (Response, error) {
 		ctx, cancel = context.WithTimeout(ctx, c.timeout)
 		defer cancel()
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, rawURL, nil)
+
+	method := request.Method
+	if method == "" {
+		method = http.MethodGet
+	}
+	var body *bytes.Reader
+	if len(request.Body) > 0 {
+		body = bytes.NewReader(request.Body)
+	}
+	var reader io.Reader
+	if body != nil {
+		reader = body
+	}
+	req, err := http.NewRequestWithContext(ctx, method, request.URL, reader)
 	if err != nil {
 		return Response{}, fmt.Errorf("%w: %v", ErrInvalidURL, err)
 	}
 	req.Header.Set("Accept", "*/*")
 	req.Header.Set("User-Agent", c.userAgent)
+	if len(request.Body) > 0 && request.ContentType != "" {
+		req.Header.Set("Content-Type", request.ContentType)
+	}
+	for name, value := range request.Headers {
+		req.Header.Set(name, value)
+	}
+	switch request.AuthType {
+	case "basic":
+		req.SetBasicAuth(request.Username, request.Password)
+	case "bearer":
+		req.Header.Set("Authorization", "Bearer "+request.Token)
+	}
+
+	httpClient := *c.http
+	httpClient.CheckRedirect = func(next *http.Request, via []*http.Request) error {
+		if len(via) > c.maxRedirects {
+			return ErrTooManyRedirects
+		}
+		if err := ValidateURL(next.URL.String()); err != nil {
+			return err
+		}
+		if via[0].URL.Host != next.URL.Host {
+			for name := range request.Headers {
+				next.Header.Del(name)
+			}
+			next.Header.Del("Authorization")
+		}
+		return nil
+	}
 
 	start := time.Now()
-	resp, err := c.http.Do(req)
+	resp, err := httpClient.Do(req)
 	elapsed := time.Since(start)
 	if err != nil {
 		if isTimeout(err) {
