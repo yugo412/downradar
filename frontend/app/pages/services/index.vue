@@ -271,6 +271,7 @@ const purgeError = ref('')
 const actionError = ref('')
 const actionNotice = ref('')
 const retrying = ref('')
+const rejecting = ref('')
 const pausing = ref('')
 const pinBusy = ref('')
 
@@ -396,6 +397,25 @@ async function confirmPurge() {
     purgeError.value = apiError(err)
   } finally {
     purgeBusy.value = false
+  }
+}
+
+async function rejectService(service: AdminService) {
+  actionError.value = ''
+  actionNotice.value = ''
+  rejecting.value = service.slug
+
+  try {
+    await $fetch(`/api/v1/services/${service.slug}`, {
+      method: 'PATCH',
+      body: { status: 'rejected' },
+    })
+    actionNotice.value = `${service.name} is rejected.`
+    await refresh()
+  } catch (err) {
+    actionError.value = apiError(err, 'Could not reject the service.')
+  } finally {
+    rejecting.value = ''
   }
 }
 
@@ -700,6 +720,7 @@ async function onSaved() {
                     :can-remove="canRemove(s)"
                     :can-purge="canPurge(s)"
                     :retrying="retrying === s.slug"
+                    :rejecting="rejecting === s.slug"
                     :pausing="pausing === s.slug"
                     :can-pin="canPin(s)"
                     :pinning="pinBusy === s.slug"
@@ -707,6 +728,7 @@ async function onSaved() {
                     @pin="togglePin(s)"
                     @pause="togglePolling(s)"
                     @publish="editing = { ...s, status: 'published' }"
+                    @reject="rejectService(s)"
                     @retry="retryDetection(s)"
                     @restore="restore(s)"
                     @remove="removing = s"
@@ -796,6 +818,7 @@ async function onSaved() {
               :can-remove="canRemove(s)"
               :can-purge="canPurge(s)"
               :retrying="retrying === s.slug"
+              :rejecting="rejecting === s.slug"
               :pausing="pausing === s.slug"
               :can-pin="canPin(s)"
               :pinning="pinBusy === s.slug"
@@ -803,6 +826,7 @@ async function onSaved() {
               @pin="togglePin(s)"
               @pause="togglePolling(s)"
               @publish="editing = { ...s, status: 'published' }"
+              @reject="rejectService(s)"
               @retry="retryDetection(s)"
               @restore="restore(s)"
               @remove="removing = s"
