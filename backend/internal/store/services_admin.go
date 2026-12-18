@@ -14,11 +14,37 @@ import (
 // editor sees it. SourceID is the component's public identifier, which the
 // nested component routes take back.
 type MonitorComponentView struct {
-	SourceID  string `json:"sourceId"`
-	Name      string `json:"name"`
-	URL       string `json:"url"`
-	Kind      string `json:"kind"`
-	TimeoutMS int    `json:"timeoutMs"`
+	SourceID  string   `json:"sourceId"`
+	Name      string   `json:"name"`
+	URL       string   `json:"url"`
+	Kind      string   `json:"kind"`
+	TimeoutMS int      `json:"timeoutMs"`
+	Method    string   `json:"method,omitempty"`
+	Headers   []string `json:"headers,omitempty"`
+	AuthType  string   `json:"authType,omitempty"`
+	HasAuth   bool     `json:"hasAuth,omitempty"`
+	HasBody   bool     `json:"hasBody,omitempty"`
+	BodyType  string   `json:"bodyType,omitempty"`
+	// IntervalSeconds is the component's own cadence, or null when it follows
+	// the monitor interval.
+	IntervalSeconds *int `json:"intervalSeconds,omitempty"`
+}
+
+// monitorComponentRow is one component as the query returns it, before the
+// sealed headers and credential are opened into the view.
+type monitorComponentRow struct {
+	SourceID        string  `json:"sourceId"`
+	Name            string  `json:"name"`
+	URL             string  `json:"url"`
+	Kind            string  `json:"kind"`
+	TimeoutMS       int     `json:"timeoutMs"`
+	Method          string  `json:"method"`
+	RequestHeaders  *string `json:"requestHeaders"`
+	AuthType        string  `json:"authType"`
+	AuthConfig      *string `json:"authConfig"`
+	HasBody         bool    `json:"hasBody"`
+	BodyType        string  `json:"bodyType"`
+	IntervalSeconds *int    `json:"intervalSeconds"`
 }
 
 // AdminService is a vendor as the management screens see it: every column that
@@ -81,7 +107,14 @@ const adminServiceColumns = `
 			'name', c.name,
 			'url', cc.url,
 			'kind', cc.kind,
-			'timeoutMs', cc.timeout_ms
+			'timeoutMs', cc.timeout_ms,
+			'method', cc.method,
+			'authType', cc.auth_type,
+			'hasBody', cc.body is not null and cc.body <> '',
+			'bodyType', coalesce(cc.body_type, ''),
+			'intervalSeconds', cc.interval_seconds,
+			'requestHeaders', cc.request_headers,
+			'authConfig', cc.auth_config
 		) order by c.position, c.id)
 		from components c
 		join component_checks cc on cc.component_id = c.id
@@ -95,7 +128,7 @@ const adminServiceFrom = `
 	left join service_state st on st.service_id = s.id
 	left join service_groups g on g.id = s.group_id`
 
-func scanAdminService(row rowScanner) (*AdminService, error) {
+func (s *Store) scanAdminService(row rowScanner) (*AdminService, error) {
 	var a AdminService
 	var monitorComponents []byte
 	if err := row.Scan(
@@ -115,11 +148,36 @@ func scanAdminService(row rowScanner) (*AdminService, error) {
 	}
 	a.MonitorComponents = []MonitorComponentView{}
 	if len(monitorComponents) > 0 {
-		if err := json.Unmarshal(monitorComponents, &a.MonitorComponents); err != nil {
+		var rows []monitorComponentRow
+		if err := json.Unmarshal(monitorComponents, &rows); err != nil {
 			return nil, fmt.Errorf("decode monitor components: %w", err)
 		}
-		if a.MonitorComponents == nil {
-			a.MonitorComponents = []MonitorComponentView{}
+		for _, row := range rows {
+			view := MonitorComponentView{
+				SourceID:        row.SourceID,
+				Name:            row.Name,
+				URL:             row.URL,
+				Kind:            row.Kind,
+				TimeoutMS:       row.TimeoutMS,
+				Method:          row.Method,
+				AuthType:        row.AuthType,
+				HasBody:         row.HasBody,
+				BodyType:        row.BodyType,
+				IntervalSeconds: row.IntervalSeconds,
+			}
+			if view.Method == "" {
+				view.Method = CheckMethodGet
+			}
+			if view.AuthType == "" {
+				view.AuthType = CheckAuthNone
+			}
+			headers, err := s.openHeaders(row.RequestHeaders)
+			if err != nil {
+				return nil, fmt.Errorf("decode monitor headers: %w", err)
+			}
+			view.Headers = headerNames(headers)
+			view.HasAuth = row.AuthConfig != nil && *row.AuthConfig != ""
+			a.MonitorComponents = append(a.MonitorComponents, view)
 		}
 	}
 	return &a, nil
@@ -162,7 +220,7 @@ func (s *Store) AdminListServices(ctx context.Context, filter, search string, vi
 
 	var out []AdminService
 	for rows.Next() {
-		a, err := scanAdminService(rows)
+		a, err := s.scanAdminService(rows)
 		if err != nil {
 			return nil, fmt.Errorf("services: admin scan: %w", err)
 		}
@@ -195,7 +253,7 @@ func (s *Store) DistinctCategories(ctx context.Context) ([]string, error) {
 }
 
 func (s *Store) AdminGetService(ctx context.Context, slug string) (*AdminService, error) {
-	a, err := scanAdminService(s.pool.QueryRow(ctx, `
+	a, err := s.scanAdminService(s.pool.QueryRow(ctx, `
 		select `+adminServiceColumns+adminServiceFrom+`
 		where s.slug = $1`, slug))
 	if errors.Is(err, pgx.ErrNoRows) {
