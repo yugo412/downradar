@@ -1641,7 +1641,7 @@ async function refreshCalls() {
                     </span>
                   </p>
                   <p v-if="testResult.error" class="mt-2 text-sm text-error">
-                    {{ testResult.error }}
+                    {{ errorSentence(testResult.error) }}
                   </p>
                   <pre
                     v-if="testResult.response"
@@ -1725,7 +1725,7 @@ async function refreshCalls() {
                         <span class="opacity-60"><LocalTime :at="call.createdAt" /></span>
                         <span v-if="call.kind === 'test'" class="badge badge-xs badge-ghost">test</span>
                       </div>
-                      <p v-if="call.error" class="mt-1 text-xs text-error">{{ call.error }}</p>
+                      <p v-if="call.error" class="mt-1 text-xs text-error">{{ errorSentence(call.error) }}</p>
                       <pre
                         v-if="call.response"
                         class="mt-1 max-h-32 overflow-auto whitespace-pre-wrap break-all rounded-box bg-base-200 p-2 text-xs"
@@ -1846,7 +1846,7 @@ async function refreshCalls() {
                     </span>
                   </p>
                   <p v-if="testAnswer.error" class="mt-2 text-sm text-error">
-                    {{ testAnswer.error }}
+                    {{ errorSentence(testAnswer.error) }}
                   </p>
                   <p v-else class="mt-2 text-sm opacity-70">
                     The message arrived in that chat.
@@ -2032,7 +2032,7 @@ async function refreshCalls() {
                   </span>
                 </p>
                 <p v-if="slackAnswer.error" class="mt-2 text-sm text-error">
-                  {{ slackAnswer.error }}
+                  {{ errorSentence(slackAnswer.error) }}
                 </p>
                 <p v-else class="mt-2 text-sm opacity-70">
                   The message arrived in that channel.
@@ -2203,7 +2203,7 @@ async function refreshCalls() {
                   </span>
                 </p>
                 <p v-if="discordAnswer.error" class="mt-2 text-sm text-error">
-                  {{ discordAnswer.error }}
+                  {{ errorSentence(discordAnswer.error) }}
                 </p>
                 <p v-else class="mt-2 text-sm opacity-70">
                   The message arrived in that channel.
@@ -2299,7 +2299,7 @@ async function refreshCalls() {
                   </span>
                 </p>
                 <p v-if="teamsAnswer.error" class="mt-2 text-sm text-error">
-                  {{ teamsAnswer.error }}
+                  {{ errorSentence(teamsAnswer.error) }}
                 </p>
                 <p v-else class="mt-2 text-sm opacity-70">
                   The card arrived in that channel or chat.
@@ -2415,7 +2415,7 @@ async function refreshCalls() {
                   </span>
                 </p>
                 <p v-if="larkAnswer.error" class="mt-2 text-sm text-error">
-                  {{ larkAnswer.error }}
+                  {{ errorSentence(larkAnswer.error) }}
                 </p>
                 <p v-else class="mt-2 text-sm opacity-70">
                   The message arrived in that group.
@@ -2432,7 +2432,7 @@ async function refreshCalls() {
                     <LiveAgo :at="larkDelivery.attemptAt" />
                   </p>
                   <p class="mt-1 break-words text-xs text-error">
-                    {{ larkDelivery.error }}
+                    {{ errorSentence(larkDelivery.error) }}
                   </p>
                 </template>
                 <p v-else class="flex items-center gap-1 text-sm">
@@ -2583,7 +2583,7 @@ async function refreshCalls() {
                   </span>
                 </p>
                 <p v-if="ntfyAnswer.error" class="mt-2 text-sm text-error">
-                  {{ ntfyAnswer.error }}
+                  {{ errorSentence(ntfyAnswer.error) }}
                 </p>
                 <p v-else class="mt-2 text-sm opacity-70">
                   The notification was published to that topic.
@@ -2600,7 +2600,7 @@ async function refreshCalls() {
                     <LiveAgo :at="ntfyDelivery.attemptAt" />
                   </p>
                   <p class="mt-1 break-words text-xs text-error">
-                    {{ ntfyDelivery.error }}
+                    {{ errorSentence(ntfyDelivery.error) }}
                   </p>
                 </template>
                 <p v-else class="flex items-center gap-1 text-sm">

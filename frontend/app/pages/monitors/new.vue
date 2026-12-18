@@ -19,10 +19,7 @@ async function save(payload: MonitorFormPayload) {
         name: payload.name,
         visibility: payload.visibility,
         pollIntervalSeconds: payload.pollIntervalSeconds,
-        components: payload.components.map((component) => ({
-          name: component.name,
-          url: component.url,
-        })),
+        components: payload.components,
       },
     })
     await navigateTo(`/services/${res.service.slug}?created=monitor`)

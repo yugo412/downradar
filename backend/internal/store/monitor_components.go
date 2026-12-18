@@ -24,10 +24,11 @@ type MonitorComponentStats struct {
 // configuration summary, the request body, when it is due and its totals.
 type MonitorComponentDetail struct {
 	MonitorComponentView
-	MonitorSlug string                `json:"monitorSlug"`
-	MonitorName string                `json:"monitorName"`
-	Body        string                `json:"body,omitempty"`
-	Stats       MonitorComponentStats `json:"stats"`
+	MonitorSlug            string                `json:"monitorSlug"`
+	MonitorName            string                `json:"monitorName"`
+	MonitorIntervalSeconds int                   `json:"monitorIntervalSeconds"`
+	MonitorPaused          bool                  `json:"monitorPaused"`
+	Stats                  MonitorComponentStats `json:"stats"`
 }
 
 // componentIDForViewer hides a component from anybody who may not manage its
@@ -57,24 +58,29 @@ func (s *Store) componentIDForViewer(ctx context.Context, actor Viewer, slug, so
 func (s *Store) MonitorComponent(ctx context.Context, actor Viewer, slug, sourceID string) (*MonitorComponentDetail, error) {
 	var componentID, serviceID int64
 	var monitorSlug, monitorName string
+	var monitorInterval int
+	var monitorPaused bool
 	var view MonitorComponentView
 	var headersRaw, authRaw, bodyRaw *string
 	err := s.pool.QueryRow(ctx, `
-		select s.id, s.slug, s.name,
+		select s.id, s.slug, s.name, s.poll_interval_seconds, s.paused,
 		       c.id, c.source_id, c.name, cc.kind, cc.url, cc.timeout_ms,
 		       cc.method, cc.request_headers, cc.auth_type, cc.auth_config, cc.body,
-		       coalesce(cc.body_type, ''), cc.interval_seconds, cc.next_check_at, cc.last_checked_at
+		       coalesce(cc.body_type, ''), cc.interval_seconds, cc.next_check_at, cc.last_checked_at,
+		       coalesce(cs.status, 'unknown'), cs.changed_at
 		from services s
 		join components c on c.service_id = s.id and c.active
 		join component_checks cc on cc.component_id = c.id
+		left join component_state cs on cs.component_id = c.id
 		where s.slug = $1 and c.source_id = $2 and s.kind = $3
 		  and ($4::boolean or s.owner_id = $5)`,
 		slug, sourceID, ServiceKindMonitor, actor.IsStaff, actor.UserID,
 	).Scan(
-		&serviceID, &monitorSlug, &monitorName,
+		&serviceID, &monitorSlug, &monitorName, &monitorInterval, &monitorPaused,
 		&componentID, &view.SourceID, &view.Name, &view.Kind, &view.URL, &view.TimeoutMS,
 		&view.Method, &headersRaw, &view.AuthType, &authRaw, &bodyRaw,
 		&view.BodyType, &view.IntervalSeconds, &view.NextCheckAt, &view.LastCheckedAt,
+		&view.Status, &view.ChangedAt,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, ErrNotFound
@@ -102,9 +108,11 @@ func (s *Store) MonitorComponent(ctx context.Context, actor Viewer, slug, source
 	view.AuthUsername = auth.Username
 	view.HasAuth = authRaw != nil && *authRaw != ""
 	view.HasBody = bodyRaw != nil && *bodyRaw != ""
-	body := ""
 	if bodyRaw != nil {
-		body = *bodyRaw
+		view.Body = *bodyRaw
+	}
+	if view.Status == "" {
+		view.Status = "unknown"
 	}
 
 	stats, err := s.MonitorComponentStats(ctx, componentID)
@@ -112,11 +120,12 @@ func (s *Store) MonitorComponent(ctx context.Context, actor Viewer, slug, source
 		return nil, err
 	}
 	return &MonitorComponentDetail{
-		MonitorComponentView: view,
-		MonitorSlug:          monitorSlug,
-		MonitorName:          monitorName,
-		Body:                 body,
-		Stats:                stats,
+		MonitorComponentView:   view,
+		MonitorSlug:            monitorSlug,
+		MonitorName:            monitorName,
+		MonitorIntervalSeconds: monitorInterval,
+		MonitorPaused:          monitorPaused,
+		Stats:                  stats,
 	}, nil
 }
 
