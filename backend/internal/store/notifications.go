@@ -270,6 +270,18 @@ func (s *Store) DeleteNotification(ctx context.Context, userID, id int64) error 
 	return nil
 }
 
+// ClearNotifications removes every notice from one account's feed. The notices
+// themselves stay for their other recipients.
+func (s *Store) ClearNotifications(ctx context.Context, userID int64) (int, error) {
+	tag, err := s.pool.Exec(ctx, `
+		delete from notification_recipients
+		where user_id = $1`, userID)
+	if err != nil {
+		return 0, fmt.Errorf("notifications: clear feed for user %d: %w", userID, err)
+	}
+	return int(tag.RowsAffected()), nil
+}
+
 // SetAllNotificationsRead marks every unread notice in one feed read. It returns
 // how many rows moved.
 func (s *Store) SetAllNotificationsRead(ctx context.Context, userID int64) (int, error) {

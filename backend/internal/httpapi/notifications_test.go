@@ -310,3 +310,76 @@ func TestNotificationsNeedASession(t *testing.T) {
 		t.Errorf("delete without a session = %d, want 401", rec.Code)
 	}
 }
+
+func TestClearingTheFeedOnlyRemovesTheCallersCopies(t *testing.T) {
+	st, router := isolatedNotificationRouter(t)
+
+	first := testUser(t, st, auth.RoleSubscriber)
+	second := testUser(t, st, auth.RoleSubscriber)
+	firstCookie := sessionFor(t, st, first)
+	secondCookie := sessionFor(t, st, second)
+	title := notificationTitle("zz-http-notice-clear")
+
+	if _, err := st.CreateNotification(t.Context(), store.NotificationInput{
+		Audience:   store.AudienceSubscribers,
+		Recipients: []int64{first.ID, second.ID},
+		Title:      title,
+		Body:       "Both accounts can see this notice.",
+	}); err != nil {
+		t.Fatalf("CreateNotification: %v", err)
+	}
+
+	rec := call(t, router, http.MethodDelete, "/api/v1/notifications", "", firstCookie)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("clear = %d, want 200: %s", rec.Code, strings.TrimSpace(rec.Body.String()))
+	}
+	var cleared struct {
+		Deleted int `json:"deleted"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &cleared); err != nil {
+		t.Fatalf("decode clear: %v", err)
+	}
+	if cleared.Deleted != 1 {
+		t.Errorf("deleted = %d, want 1", cleared.Deleted)
+	}
+
+	rec = call(t, router, http.MethodGet, "/api/v1/notifications", "", firstCookie)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("feed after clear = %d, want 200", rec.Code)
+	}
+	var feed notificationFeed
+	if err := json.Unmarshal(rec.Body.Bytes(), &feed); err != nil {
+		t.Fatalf("decode feed after clear: %v", err)
+	}
+	if feed.Count != 0 || feed.Unread != 0 {
+		t.Errorf("cleared feed = %d items, %d unread, want none", feed.Count, feed.Unread)
+	}
+
+	rec = call(t, router, http.MethodGet, "/api/v1/notifications", "", secondCookie)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("other feed = %d, want 200", rec.Code)
+	}
+	feed = notificationFeed{}
+	if err := json.Unmarshal(rec.Body.Bytes(), &feed); err != nil {
+		t.Fatalf("decode other feed: %v", err)
+	}
+	if feed.Count != 1 {
+		t.Errorf("the other account has %d items after the clear, want 1", feed.Count)
+	}
+
+	rec = call(t, router, http.MethodDelete, "/api/v1/notifications", "", "")
+	if rec.Code != http.StatusUnauthorized {
+		t.Errorf("clearing without a session = %d, want 401", rec.Code)
+	}
+
+	rec = call(t, router, http.MethodDelete, "/api/v1/notifications", "", firstCookie)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("second clear = %d, want 200", rec.Code)
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &cleared); err != nil {
+		t.Fatalf("decode second clear: %v", err)
+	}
+	if cleared.Deleted != 0 {
+		t.Errorf("clearing an empty feed deleted %d rows, want 0", cleared.Deleted)
+	}
+}

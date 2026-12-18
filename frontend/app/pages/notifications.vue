@@ -15,6 +15,9 @@ const notice = ref('')
 const markingAll = ref(false)
 const marking = ref<number | null>(null)
 const deleting = ref<number | null>(null)
+const confirmingClear = ref(false)
+const clearing = ref(false)
+const clearError = ref('')
 
 onMounted(load)
 
@@ -95,6 +98,37 @@ async function markAllRead() {
   }
 }
 
+function askClearAll() {
+  clearError.value = ''
+  confirmingClear.value = true
+}
+
+async function clearAll() {
+  clearing.value = true
+  clearError.value = ''
+  error.value = ''
+  notice.value = ''
+
+  try {
+    const res = await $fetch<{ deleted: number }>('/api/v1/notifications', {
+      method: 'DELETE',
+    })
+    notifications.value = []
+    setUnread(0)
+    confirmingClear.value = false
+    notice.value =
+      res.deleted === 0
+        ? 'There was nothing to clear.'
+        : res.deleted === 1
+          ? '1 notification cleared.'
+          : `${res.deleted} notifications cleared.`
+  } catch (err) {
+    clearError.value = apiError(err, 'Could not clear your notifications.')
+  } finally {
+    clearing.value = false
+  }
+}
+
 function serviceLink(item: FeedNotification) {
   if (!item.serviceSlug) return ''
   return item.serviceVisibility === 'private'
@@ -117,16 +151,26 @@ function alertLink(item: FeedNotification) {
           Alert changes, site announcements, and operational notices, in one place.
         </p>
       </div>
-      <button
-        v-if="unread > 0"
-        type="button"
-        class="link text-sm disabled:opacity-50"
-        :disabled="markingAll"
-        @click="markAllRead"
-      >
-        <span v-if="markingAll" class="loading loading-spinner loading-xs" />
-        Mark all as read
-      </button>
+      <div class="flex items-center gap-4">
+        <button
+          v-if="unread > 0"
+          type="button"
+          class="link text-sm disabled:opacity-50"
+          :disabled="markingAll"
+          @click="markAllRead"
+        >
+          <span v-if="markingAll" class="loading loading-spinner loading-xs" />
+          Mark all as read
+        </button>
+        <button
+          v-if="notifications.length"
+          type="button"
+          class="link text-sm text-error"
+          @click="askClearAll"
+        >
+          Clear all
+        </button>
+      </div>
     </header>
 
     <p v-if="error" role="alert" class="alert alert-error mb-6">
@@ -220,5 +264,16 @@ function alertLink(item: FeedNotification) {
         </div>
       </li>
     </ol>
+
+    <ConfirmDialog
+      v-if="confirmingClear"
+      heading="Clear notifications"
+      message="Every notification is removed from your feed. Your copies are deleted and cannot be brought back; the same notices stay in everyone else's feed."
+      confirm-label="Clear all"
+      :busy="clearing"
+      :error="clearError"
+      @cancel="confirmingClear = false"
+      @confirm="clearAll"
+    />
   </div>
 </template>

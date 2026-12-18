@@ -447,3 +447,60 @@ func TestRecordFailureReportsAChangeFromWorkingToFailed(t *testing.T) {
 		t.Error("the failure after a working poll was not reported as a change")
 	}
 }
+
+func TestClearNotificationsEmptiesOnlyOneFeed(t *testing.T) {
+	st := isolatedNotificationStore(t)
+	ctx := context.Background()
+
+	first := noticeUser(t, st, auth.RoleSubscriber)
+	second := noticeUser(t, st, auth.RoleSubscriber)
+	title := uniqueName("zz-notice-clear")
+
+	if _, err := st.CreateNotification(ctx, NotificationInput{
+		Audience:   AudienceSubscribers,
+		Recipients: []int64{first.ID, second.ID},
+		Title:      title,
+		Body:       "Both accounts receive this notice.",
+	}); err != nil {
+		t.Fatalf("CreateNotification: %v", err)
+	}
+
+	deleted, err := st.ClearNotifications(ctx, first.ID)
+	if err != nil {
+		t.Fatalf("ClearNotifications: %v", err)
+	}
+	if deleted != 1 {
+		t.Errorf("deleted %d rows, want 1", deleted)
+	}
+
+	feed, err := st.Notifications(ctx, first.ID, 100)
+	if err != nil {
+		t.Fatalf("Notifications first: %v", err)
+	}
+	if len(feed) != 0 {
+		t.Errorf("the cleared feed still has %d items", len(feed))
+	}
+	unread, err := st.UnreadNotifications(ctx, first.ID)
+	if err != nil {
+		t.Fatalf("UnreadNotifications first: %v", err)
+	}
+	if unread != 0 {
+		t.Errorf("unread = %d after clearing, want 0", unread)
+	}
+
+	other, err := st.Notifications(ctx, second.ID, 100)
+	if err != nil {
+		t.Fatalf("Notifications second: %v", err)
+	}
+	if findNotification(t, other, title) == nil {
+		t.Error("clearing one feed removed the other account's copy")
+	}
+
+	again, err := st.ClearNotifications(ctx, first.ID)
+	if err != nil {
+		t.Fatalf("second ClearNotifications: %v", err)
+	}
+	if again != 0 {
+		t.Errorf("clearing an empty feed deleted %d rows, want 0", again)
+	}
+}
