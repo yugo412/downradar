@@ -138,6 +138,15 @@ function saveAdd() {
   adding.value = false
 }
 
+// The modal sits inside the monitor form, so Enter in a field would otherwise
+// submit the monitor instead of adding the component being filled in.
+function onAddKeydown(event: KeyboardEvent) {
+  const target = event.target as HTMLElement | null
+  if (target?.tagName === 'TEXTAREA') return
+  event.preventDefault()
+  saveAdd()
+}
+
 function removeRow(index: number) {
   if (rows.value.length <= 1) return
   const [removed] = rows.value.splice(index, 1)
@@ -416,6 +425,7 @@ function confirmPrivate() {
       role="dialog"
       aria-modal="true"
       @click.self="adding = false"
+      @keydown.enter="onAddKeydown"
     >
       <div class="mx-auto my-8 w-full max-w-2xl rounded-box border border-base-300 bg-base-100 shadow-xl">
         <div class="flex items-center justify-between border-b border-base-300 px-5 py-3">
