@@ -6,6 +6,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"strconv"
 	"unicode/utf8"
 
 	"downradar.info/backend/internal/store"
@@ -286,6 +287,48 @@ func (h *handlers) deleteMonitor(w http.ResponseWriter, r *http.Request) {
 	}
 	h.log.Info("monitor deleted", "slug", slug, "by", h.user(r).Email)
 	writeJSON(w, http.StatusOK, map[string]any{"slug": slug, "outcome": store.DeleteDeactivated})
+}
+
+// getMonitorComponent is the page a component row opens: its configuration,
+// when it is due next, and the totals of its fetch log.
+func (h *handlers) getMonitorComponent(w http.ResponseWriter, r *http.Request) {
+	component, err := h.store.MonitorComponent(
+		r.Context(), h.viewer(r), r.PathValue("slug"), r.PathValue("sourceId"))
+	if errors.Is(err, store.ErrNotFound) {
+		writeJSON(w, http.StatusNotFound, map[string]string{"error": "component not found"})
+		return
+	}
+	if err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"component": component})
+}
+
+func (h *handlers) monitorComponentRuns(w http.ResponseWriter, r *http.Request) {
+	limit := 50
+	if raw := r.URL.Query().Get("limit"); raw != "" {
+		value, err := strconv.Atoi(raw)
+		if err != nil || value < 1 {
+			writeJSON(w, http.StatusBadRequest, map[string]string{
+				"error": "the limit must be a whole number above zero",
+			})
+			return
+		}
+		limit = min(value, 100)
+	}
+
+	runs, err := h.store.ComponentPollRuns(
+		r.Context(), h.viewer(r), r.PathValue("slug"), r.PathValue("sourceId"), limit)
+	if errors.Is(err, store.ErrNotFound) {
+		writeJSON(w, http.StatusNotFound, map[string]string{"error": "component not found"})
+		return
+	}
+	if err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"runs": runs})
 }
 
 func (h *handlers) addMonitorComponent(w http.ResponseWriter, r *http.Request) {

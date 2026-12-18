@@ -434,6 +434,15 @@ func (s *Store) UpdateMonitor(ctx context.Context, actor Viewer, slug string, pa
 	); err != nil {
 		return fmt.Errorf("monitors: update %s: %w", slug, err)
 	}
+	if (patch.Paused != nil && !*patch.Paused) || (patch.Active != nil && *patch.Active) {
+		if _, err := tx.Exec(ctx, `
+			update component_checks cc
+			set next_check_at = now()
+			from components c
+			where c.id = cc.component_id and c.service_id = $1 and c.active`, serviceID); err != nil {
+			return fmt.Errorf("monitors: resume checks %s: %w", slug, err)
+		}
+	}
 	if err := tx.Commit(ctx); err != nil {
 		return fmt.Errorf("monitors: update commit: %w", err)
 	}
@@ -472,9 +481,9 @@ func (s *Store) insertMonitorCheck(ctx context.Context, tx pgx.Tx, componentID i
 	if _, err := tx.Exec(ctx, `
 		insert into component_checks (
 			component_id, kind, url, timeout_ms, method, request_headers, auth_type,
-			auth_config, body, body_type, interval_seconds
+			auth_config, body, body_type, interval_seconds, next_check_at
 		)
-		values ($1, $2, $3, $4, $5, $6, $7, $8, nullif($9, ''), nullif($10, ''), $11)`,
+		values ($1, $2, $3, $4, $5, $6, $7, $8, nullif($9, ''), nullif($10, ''), $11, now())`,
 		componentID, component.Kind, component.URL, component.TimeoutMS, method,
 		headers, authType, sealedAuth, component.Body, component.BodyType,
 		component.IntervalSeconds,
@@ -813,9 +822,10 @@ func (s *Store) DeleteMonitor(ctx context.Context, actor Viewer, slug string) er
 	return nil
 }
 
-// DueMonitors returns the active, published monitors whose interval has come
-// round, each with its active components and checks. It is the runner's input;
-// status-page rows are never part of it.
+// DueMonitors returns the active, published monitors with at least one
+// component whose own interval has come round. Each component carries its
+// effective cadence: its own override, or the monitor interval when it has
+// none. It is the runner's input; status-page rows are never part of it.
 func (s *Store) DueMonitors(ctx context.Context, now time.Time) ([]DueMonitor, error) {
 	if now.IsZero() {
 		now = time.Now().UTC()
@@ -824,16 +834,16 @@ func (s *Store) DueMonitors(ctx context.Context, now time.Time) ([]DueMonitor, e
 		select s.id, s.slug, s.name, s.poll_interval_seconds, s.last_polled_at, s.next_poll_at,
 		       c.id, c.source_id, c.name, cc.kind, cc.url, cc.timeout_ms,
 		       cc.method, cc.request_headers, cc.auth_type, cc.auth_config, cc.body,
-		       coalesce(cc.body_type, ''), coalesce(cc.interval_seconds, 0)
+		       coalesce(cc.body_type, ''), coalesce(cc.interval_seconds, s.poll_interval_seconds)
 		from services s
 		join components c on c.service_id = s.id and c.active
 		join component_checks cc on cc.component_id = c.id
 		where s.kind = $2 and s.active and s.status = $3 and not s.paused
 		  and (
-			(s.next_poll_at is not null and s.next_poll_at <= $1)
-			or (s.next_poll_at is null
+			(cc.next_check_at is not null and cc.next_check_at <= $1)
+			or (cc.next_check_at is null
 			    and (s.last_polled_at is null
-			         or s.last_polled_at + s.poll_interval_seconds * interval '1 second' <= $1))
+			         or s.last_polled_at + coalesce(cc.interval_seconds, s.poll_interval_seconds) * interval '1 second' <= $1))
 		  )
 		order by s.slug, c.position, c.id`,
 		now.UTC(), ServiceKindMonitor, string(StatusPublished))
@@ -842,6 +852,16 @@ func (s *Store) DueMonitors(ctx context.Context, now time.Time) ([]DueMonitor, e
 	}
 	defer rows.Close()
 
+	out, err := s.scanDueRows(rows)
+	if err != nil {
+		return nil, err
+	}
+	return out, rows.Err()
+}
+
+// scanDueRows turns the joined monitor and component rows into DueMonitor
+// values, opening the sealed request settings on the way.
+func (s *Store) scanDueRows(rows pgx.Rows) ([]DueMonitor, error) {
 	var out []DueMonitor
 	for rows.Next() {
 		var m DueMonitor
@@ -881,14 +901,17 @@ func (s *Store) DueMonitors(ctx context.Context, now time.Time) ([]DueMonitor, e
 		last := &out[len(out)-1]
 		last.Components = append(last.Components, check)
 	}
-	return out, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return out, nil
 }
 
-// ClaimDueMonitors selects the monitors due at now and pushes each one's
-// next_poll_at one interval ahead in the same transaction, so a second runner
-// cannot claim the same row before the first has written its results. The claim
-// expires on its own: a runner that dies leaves the row due again after the
-// interval.
+// ClaimDueMonitors selects the components due at now and pushes each one's
+// next_check_at one effective interval ahead in the same transaction, so a
+// second runner cannot claim the same check before the first has written its
+// result. The claim expires on its own: a runner that dies leaves the check due
+// again after the interval.
 func (s *Store) ClaimDueMonitors(ctx context.Context, now time.Time) ([]DueMonitor, error) {
 	if now.IsZero() {
 		now = time.Now().UTC()
@@ -901,94 +924,74 @@ func (s *Store) ClaimDueMonitors(ctx context.Context, now time.Time) ([]DueMonit
 
 	rows, err := tx.Query(ctx, `
 		with due as (
-			select id, poll_interval_seconds
-			from services
-			where kind = $2 and active and status = $3 and not paused
+			select cc.component_id,
+			       coalesce(cc.interval_seconds, s.poll_interval_seconds) as effective_interval
+			from component_checks cc
+			join components c on c.id = cc.component_id and c.active
+			join services s on s.id = c.service_id
+			where s.kind = $2 and s.active and s.status = $3 and not s.paused
 			  and (
-				(next_poll_at is not null and next_poll_at <= $1)
-				or (next_poll_at is null
-				    and (last_polled_at is null
-				         or last_polled_at + poll_interval_seconds * interval '1 second' <= $1))
+				(cc.next_check_at is not null and cc.next_check_at <= $1)
+				or (cc.next_check_at is null
+				    and (s.last_polled_at is null
+				         or s.last_polled_at + coalesce(cc.interval_seconds, s.poll_interval_seconds) * interval '1 second' <= $1))
 			  )
-			order by slug
-			for update skip locked
+			order by s.slug, c.position, c.id
+			for update of cc skip locked
+		),
+		claimed as (
+			update component_checks cc
+			set next_check_at = $1::timestamptz + (due.effective_interval * interval '1 second')
+			from due
+			where cc.component_id = due.component_id
+			returning cc.component_id
 		)
-		update services s
-		set next_poll_at = $1 + (due.poll_interval_seconds * interval '1 second'),
-		    updated_at = now()
-		from due
-		where s.id = due.id
-		returning s.id, s.slug, s.name, s.poll_interval_seconds, s.last_polled_at, s.next_poll_at`,
+		select s.id, s.slug, s.name, s.poll_interval_seconds, s.last_polled_at, s.next_poll_at,
+		       c.id, c.source_id, c.name, cc.kind, cc.url, cc.timeout_ms,
+		       cc.method, cc.request_headers, cc.auth_type, cc.auth_config, cc.body,
+		       coalesce(cc.body_type, ''), coalesce(cc.interval_seconds, s.poll_interval_seconds)
+		from claimed
+		join components c on c.id = claimed.component_id
+		join component_checks cc on cc.component_id = c.id
+		join services s on s.id = c.service_id
+		order by s.slug, c.position, c.id`,
 		now.UTC(), ServiceKindMonitor, string(StatusPublished))
 	if err != nil {
 		return nil, fmt.Errorf("monitors: claim query: %w", err)
 	}
-	var out []DueMonitor
-	for rows.Next() {
-		var m DueMonitor
-		if err := rows.Scan(
-			&m.ID, &m.Slug, &m.Name, &m.PollIntervalSeconds, &m.LastPolledAt, &m.NextPollAt,
-		); err != nil {
-			rows.Close()
-			return nil, fmt.Errorf("monitors: claim scan: %w", err)
-		}
-		out = append(out, m)
-	}
+	out, err := s.scanDueRows(rows)
 	rows.Close()
-	if err := rows.Err(); err != nil {
+	if err != nil {
 		return nil, err
 	}
 
-	for i := range out {
-		componentRows, err := tx.Query(ctx, `
-			select c.id, c.source_id, c.name, cc.kind, cc.url, cc.timeout_ms,
-			       cc.method, cc.request_headers, cc.auth_type, cc.auth_config, cc.body,
-			       coalesce(cc.body_type, ''), coalesce(cc.interval_seconds, 0)
-			from components c
-			join component_checks cc on cc.component_id = c.id
-			where c.service_id = $1 and c.active
-			order by c.position, c.id`, out[i].ID)
-		if err != nil {
-			return nil, fmt.Errorf("monitors: claim components %s: %w", out[i].Slug, err)
+	if len(out) > 0 {
+		ids := make([]int64, 0, len(out))
+		for _, monitor := range out {
+			ids = append(ids, monitor.ID)
 		}
-		out[i].Components = []MonitorCheck{}
-		for componentRows.Next() {
-			var check MonitorCheck
-			var authType string
-			var headersRaw, authRaw, bodyRaw *string
-			var bodyType string
-			if err := componentRows.Scan(
-				&check.ComponentID, &check.SourceID, &check.Name, &check.Kind, &check.URL, &check.TimeoutMS,
-				&check.Method, &headersRaw, &authType, &authRaw, &bodyRaw, &bodyType, &check.IntervalSeconds,
-			); err != nil {
-				componentRows.Close()
-				return nil, fmt.Errorf("monitors: claim component scan: %w", err)
-			}
-			headers, err := s.openHeaders(headersRaw)
-			if err != nil {
-				componentRows.Close()
-				return nil, fmt.Errorf("monitors: claim headers: %w", err)
-			}
-			auth, err := s.openAuth(authRaw)
-			if err != nil {
-				componentRows.Close()
-				return nil, fmt.Errorf("monitors: claim auth: %w", err)
-			}
-			if authType == "" {
-				authType = CheckAuthNone
-			}
-			auth.Type = authType
-			check.Headers = headers
-			check.Auth = auth
-			if bodyRaw != nil {
-				check.Body = *bodyRaw
-			}
-			check.BodyType = bodyType
-			out[i].Components = append(out[i].Components, check)
+		if _, err := tx.Exec(ctx, `
+			update services s
+			set next_poll_at = (
+				select min(cc.next_check_at)
+				from component_checks cc
+				join components c on c.id = cc.component_id
+				where c.service_id = s.id and c.active
+			),
+			updated_at = now()
+			where s.id = any($1)`, ids); err != nil {
+			return nil, fmt.Errorf("monitors: claim next poll: %w", err)
 		}
-		componentRows.Close()
-		if err := componentRows.Err(); err != nil {
-			return nil, err
+		for i := range out {
+			var next *time.Time
+			if err := tx.QueryRow(ctx, `
+				select min(cc.next_check_at)
+				from component_checks cc
+				join components c on c.id = cc.component_id
+				where c.service_id = $1 and c.active`, out[i].ID).Scan(&next); err != nil {
+				return nil, fmt.Errorf("monitors: claim next check %s: %w", out[i].Slug, err)
+			}
+			out[i].NextPollAt = next
 		}
 	}
 
@@ -1051,6 +1054,16 @@ func (s *Store) ApplyMonitorResults(
 			return false, fmt.Errorf("apply monitor: insert poll run: %w", err)
 		}
 
+		if _, err := tx.Exec(ctx, `
+			update component_checks cc
+			set last_checked_at = $2::timestamptz,
+			    next_check_at = $2::timestamptz + (coalesce(cc.interval_seconds, s.poll_interval_seconds) * interval '1 second')
+			from components c, services s
+			where cc.component_id = $1 and c.id = cc.component_id and s.id = c.service_id`,
+			result.ComponentID, checkedAt); err != nil {
+			return false, fmt.Errorf("apply monitor: update schedule: %w", err)
+		}
+
 		didChange, err := s.applyComponentState(
 			ctx, tx, serviceID, result.ComponentID, result.Status, checkedAt, time.Time{})
 		if err != nil {
@@ -1089,8 +1102,16 @@ func (s *Store) ApplyMonitorResults(
 	changed = changed || didChange
 
 	if _, err := tx.Exec(ctx, `
-		update services set last_polled_at = $2, next_poll_at = null, poll_refusals = 0
-		where id = $1 and kind = $3`, serviceID, checkedAt, ServiceKindMonitor); err != nil {
+		update services s
+		set last_polled_at = $2,
+		    next_poll_at = (
+			select min(cc.next_check_at)
+			from component_checks cc
+			join components c on c.id = cc.component_id
+			where c.service_id = s.id and c.active
+		    ),
+		    poll_refusals = 0
+		where s.id = $1 and s.kind = $3`, serviceID, checkedAt, ServiceKindMonitor); err != nil {
 		return false, fmt.Errorf("apply monitor: update schedule: %w", err)
 	}
 	if err := tx.Commit(ctx); err != nil {

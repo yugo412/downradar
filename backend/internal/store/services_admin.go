@@ -14,37 +14,42 @@ import (
 // editor sees it. SourceID is the component's public identifier, which the
 // nested component routes take back.
 type MonitorComponentView struct {
-	SourceID  string   `json:"sourceId"`
-	Name      string   `json:"name"`
-	URL       string   `json:"url"`
-	Kind      string   `json:"kind"`
-	TimeoutMS int      `json:"timeoutMs"`
-	Method    string   `json:"method,omitempty"`
-	Headers   []string `json:"headers,omitempty"`
-	AuthType  string   `json:"authType,omitempty"`
-	HasAuth   bool     `json:"hasAuth,omitempty"`
-	HasBody   bool     `json:"hasBody,omitempty"`
-	BodyType  string   `json:"bodyType,omitempty"`
+	SourceID     string   `json:"sourceId"`
+	Name         string   `json:"name"`
+	URL          string   `json:"url"`
+	Kind         string   `json:"kind"`
+	TimeoutMS    int      `json:"timeoutMs"`
+	Method       string   `json:"method,omitempty"`
+	Headers      []string `json:"headers,omitempty"`
+	AuthType     string   `json:"authType,omitempty"`
+	AuthUsername string   `json:"authUsername,omitempty"`
+	HasAuth      bool     `json:"hasAuth,omitempty"`
+	HasBody      bool     `json:"hasBody,omitempty"`
+	BodyType     string   `json:"bodyType,omitempty"`
 	// IntervalSeconds is the component's own cadence, or null when it follows
 	// the monitor interval.
-	IntervalSeconds *int `json:"intervalSeconds,omitempty"`
+	IntervalSeconds *int       `json:"intervalSeconds,omitempty"`
+	NextCheckAt     *time.Time `json:"nextCheckAt,omitempty"`
+	LastCheckedAt   *time.Time `json:"lastCheckedAt,omitempty"`
 }
 
 // monitorComponentRow is one component as the query returns it, before the
 // sealed headers and credential are opened into the view.
 type monitorComponentRow struct {
-	SourceID        string  `json:"sourceId"`
-	Name            string  `json:"name"`
-	URL             string  `json:"url"`
-	Kind            string  `json:"kind"`
-	TimeoutMS       int     `json:"timeoutMs"`
-	Method          string  `json:"method"`
-	RequestHeaders  *string `json:"requestHeaders"`
-	AuthType        string  `json:"authType"`
-	AuthConfig      *string `json:"authConfig"`
-	HasBody         bool    `json:"hasBody"`
-	BodyType        string  `json:"bodyType"`
-	IntervalSeconds *int    `json:"intervalSeconds"`
+	SourceID        string     `json:"sourceId"`
+	Name            string     `json:"name"`
+	URL             string     `json:"url"`
+	Kind            string     `json:"kind"`
+	TimeoutMS       int        `json:"timeoutMs"`
+	Method          string     `json:"method"`
+	RequestHeaders  *string    `json:"requestHeaders"`
+	AuthType        string     `json:"authType"`
+	AuthConfig      *string    `json:"authConfig"`
+	HasBody         bool       `json:"hasBody"`
+	BodyType        string     `json:"bodyType"`
+	IntervalSeconds *int       `json:"intervalSeconds"`
+	NextCheckAt     *time.Time `json:"nextCheckAt"`
+	LastCheckedAt   *time.Time `json:"lastCheckedAt"`
 }
 
 // AdminService is a vendor as the management screens see it: every column that
@@ -113,6 +118,8 @@ const adminServiceColumns = `
 			'hasBody', cc.body is not null and cc.body <> '',
 			'bodyType', coalesce(cc.body_type, ''),
 			'intervalSeconds', cc.interval_seconds,
+			'nextCheckAt', cc.next_check_at,
+			'lastCheckedAt', cc.last_checked_at,
 			'requestHeaders', cc.request_headers,
 			'authConfig', cc.auth_config
 		) order by c.position, c.id)
@@ -164,6 +171,8 @@ func (s *Store) scanAdminService(row rowScanner) (*AdminService, error) {
 				HasBody:         row.HasBody,
 				BodyType:        row.BodyType,
 				IntervalSeconds: row.IntervalSeconds,
+				NextCheckAt:     row.NextCheckAt,
+				LastCheckedAt:   row.LastCheckedAt,
 			}
 			if view.Method == "" {
 				view.Method = CheckMethodGet
@@ -176,6 +185,11 @@ func (s *Store) scanAdminService(row rowScanner) (*AdminService, error) {
 				return nil, fmt.Errorf("decode monitor headers: %w", err)
 			}
 			view.Headers = headerNames(headers)
+			auth, err := s.openAuth(row.AuthConfig)
+			if err != nil {
+				return nil, fmt.Errorf("decode monitor auth: %w", err)
+			}
+			view.AuthUsername = auth.Username
 			view.HasAuth = row.AuthConfig != nil && *row.AuthConfig != ""
 			a.MonitorComponents = append(a.MonitorComponents, view)
 		}
