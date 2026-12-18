@@ -440,6 +440,10 @@ func NewRouter(st *store.Store, log *slog.Logger, opts Options) http.Handler {
 	mux.HandleFunc("PATCH /api/v1/monitors/{slug}", h.requireAuth(h.updateMonitor))
 	mux.HandleFunc("DELETE /api/v1/monitors/{slug}", h.requireAuth(h.deleteMonitor))
 	mux.HandleFunc("POST /api/v1/monitors/{slug}/components", h.requireAuth(h.addMonitorComponent))
+	mux.HandleFunc("GET /api/v1/monitors/{slug}/components/{sourceId}",
+		h.requireAuth(h.getMonitorComponent))
+	mux.HandleFunc("GET /api/v1/monitors/{slug}/components/{sourceId}/runs",
+		h.requireAuth(h.monitorComponentRuns))
 	mux.HandleFunc("PATCH /api/v1/monitors/{slug}/components/{sourceId}",
 		h.requireAuth(h.updateMonitorComponent))
 	mux.HandleFunc("DELETE /api/v1/monitors/{slug}/components/{sourceId}",

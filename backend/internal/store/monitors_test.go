@@ -573,8 +573,8 @@ func TestMonitorComponentLifecycleAndChecks(t *testing.T) {
 	if lastPolled == nil || !lastPolled.Equal(checkedAt) {
 		t.Errorf("last_polled_at = %v, want %s", lastPolled, checkedAt)
 	}
-	if nextPoll != nil {
-		t.Errorf("next_poll_at = %v, want null", nextPoll)
+	if nextPoll == nil || !nextPoll.Equal(checkedAt.Add(300*time.Second)) {
+		t.Errorf("next_poll_at = %v, want %s", nextPoll, checkedAt.Add(300*time.Second))
 	}
 
 	runs, err := st.RecentPollRuns(ctx, slug, 10)
