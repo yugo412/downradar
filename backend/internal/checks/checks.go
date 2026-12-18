@@ -12,11 +12,19 @@ import (
 
 const KindHTTP = "http"
 
-// Target is what one check needs to know: the address and the optional timeout
-// the owner configured for it.
+// Target is what one check needs to know: the address, the request the owner
+// configured and the optional timeout.
 type Target struct {
-	URL       string
-	TimeoutMS int
+	URL          string
+	TimeoutMS    int
+	Method       string
+	Headers      map[string]string
+	AuthType     string
+	AuthUsername string
+	AuthPassword string
+	AuthToken    string
+	Body         string
+	BodyType     string
 }
 
 // Result is what a check found. OK is true when the check reached the target

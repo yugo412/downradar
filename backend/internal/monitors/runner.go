@@ -153,8 +153,16 @@ func (r *Runner) checkComponent(ctx context.Context, component store.MonitorChec
 	}
 
 	result := checker.Check(ctx, checks.Target{
-		URL:       component.URL,
-		TimeoutMS: component.TimeoutMS,
+		URL:          component.URL,
+		TimeoutMS:    component.TimeoutMS,
+		Method:       component.Method,
+		Headers:      component.Headers,
+		AuthType:     component.Auth.Type,
+		AuthUsername: component.Auth.Username,
+		AuthPassword: component.Auth.Password,
+		AuthToken:    component.Auth.Token,
+		Body:         component.Body,
+		BodyType:     component.BodyType,
 	})
 	return store.MonitorCheckResult{
 		ComponentID: component.ComponentID,
