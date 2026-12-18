@@ -49,6 +49,7 @@ export default defineNuxtConfig({
     // must never hold them. They also render on the client only, which keeps
     // any session out of the HTML.
     '/ping': { swr: false, headers: { 'cache-control': 'no-store' } },
+    '/up': { swr: false, headers: { 'cache-control': 'no-store' } },
     '/services': { swr: false, headers: { 'cache-control': 'no-store' } },
     '/services/**': { swr: false, headers: { 'cache-control': 'no-store' } },
     '/monitors': { swr: false, headers: { 'cache-control': 'no-store' } },
