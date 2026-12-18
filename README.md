@@ -51,6 +51,7 @@ Then open:
 | URL | What |
 | --- | --- |
 | http://localhost:3000 | the site |
+| http://localhost:3000/up | the public uptime endpoint |
 | http://localhost:8080/api/v1/vendors | the API |
 | http://localhost:3000/api/v1/mcp | the MCP endpoint |
 | http://localhost:3000/api | API documentation |
