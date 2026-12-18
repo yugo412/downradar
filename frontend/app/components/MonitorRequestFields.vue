@@ -8,7 +8,6 @@ import type { ComponentConfigDraft } from '~/types/api'
 const props = defineProps<{
   config: ComponentConfigDraft
   hasAuth?: boolean
-  monitorIntervalSeconds: number
 }>()
 
 function addHeader() {
@@ -44,9 +43,6 @@ function removeHeader(index: number) {
           v-model.number="config.intervalSeconds"
           class="select select-bordered select-sm w-full"
         >
-          <option :value="0">
-            Follow monitor ({{ monitorIntervalLabel(monitorIntervalSeconds) }})
-          </option>
           <option v-for="option in MONITOR_INTERVALS" :key="option.seconds" :value="option.seconds">
             every {{ monitorIntervalOptionLabel(option.seconds) }}
           </option>
@@ -66,7 +62,7 @@ function removeHeader(index: number) {
     </div>
 
     <div class="mt-3 grid gap-3 sm:grid-cols-2">
-      <label class="form-control w-full">
+      <label class="form-control w-full sm:col-span-2">
         <span class="label-text mb-1 text-xs">Auth</span>
         <select v-model="config.authType" class="select select-bordered select-sm w-full">
           <option value="none">None</option>
@@ -85,7 +81,7 @@ function removeHeader(index: number) {
             autocomplete="off"
           />
         </label>
-        <label class="form-control w-full sm:col-span-1">
+        <label class="form-control w-full">
           <span class="label-text mb-1 text-xs">Password</span>
           <input
             v-model="config.authPassword"
@@ -133,11 +129,11 @@ function removeHeader(index: number) {
           <span class="label-text mb-1 text-xs">Value</span>
           <input
             v-model="header.value"
-            type="password"
+            type="text"
             class="input input-bordered input-sm w-full font-mono"
             placeholder="unchanged"
             maxlength="500"
-            autocomplete="new-password"
+            autocomplete="off"
           />
         </label>
         <button

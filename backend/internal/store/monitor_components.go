@@ -27,6 +27,7 @@ type MonitorComponentDetail struct {
 	MonitorSlug            string                `json:"monitorSlug"`
 	MonitorName            string                `json:"monitorName"`
 	MonitorIntervalSeconds int                   `json:"monitorIntervalSeconds"`
+	MonitorPaused          bool                  `json:"monitorPaused"`
 	Stats                  MonitorComponentStats `json:"stats"`
 }
 
@@ -58,10 +59,11 @@ func (s *Store) MonitorComponent(ctx context.Context, actor Viewer, slug, source
 	var componentID, serviceID int64
 	var monitorSlug, monitorName string
 	var monitorInterval int
+	var monitorPaused bool
 	var view MonitorComponentView
 	var headersRaw, authRaw, bodyRaw *string
 	err := s.pool.QueryRow(ctx, `
-		select s.id, s.slug, s.name, s.poll_interval_seconds,
+		select s.id, s.slug, s.name, s.poll_interval_seconds, s.paused,
 		       c.id, c.source_id, c.name, cc.kind, cc.url, cc.timeout_ms,
 		       cc.method, cc.request_headers, cc.auth_type, cc.auth_config, cc.body,
 		       coalesce(cc.body_type, ''), cc.interval_seconds, cc.next_check_at, cc.last_checked_at,
@@ -74,7 +76,7 @@ func (s *Store) MonitorComponent(ctx context.Context, actor Viewer, slug, source
 		  and ($4::boolean or s.owner_id = $5)`,
 		slug, sourceID, ServiceKindMonitor, actor.IsStaff, actor.UserID,
 	).Scan(
-		&serviceID, &monitorSlug, &monitorName, &monitorInterval,
+		&serviceID, &monitorSlug, &monitorName, &monitorInterval, &monitorPaused,
 		&componentID, &view.SourceID, &view.Name, &view.Kind, &view.URL, &view.TimeoutMS,
 		&view.Method, &headersRaw, &view.AuthType, &authRaw, &bodyRaw,
 		&view.BodyType, &view.IntervalSeconds, &view.NextCheckAt, &view.LastCheckedAt,
@@ -122,6 +124,7 @@ func (s *Store) MonitorComponent(ctx context.Context, actor Viewer, slug, source
 		MonitorSlug:            monitorSlug,
 		MonitorName:            monitorName,
 		MonitorIntervalSeconds: monitorInterval,
+		MonitorPaused:          monitorPaused,
 		Stats:                  stats,
 	}, nil
 }

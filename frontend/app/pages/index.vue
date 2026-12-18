@@ -340,11 +340,14 @@ async function submitSuggestion() {
 
     if (data?.vendorSlug) {
       suggestState.value = 'exists'
-      suggestMessage.value = data.error ?? 'That service has already been suggested.'
+      suggestMessage.value = errorMessage(data.error, 'That service has already been suggested.')
       suggestLink.value = `/${data.vendorSlug}`
     } else {
       suggestState.value = 'error'
-      suggestMessage.value = data?.error ?? 'Could not send the suggestion. Please try again.'
+      suggestMessage.value = errorMessage(
+        data?.error,
+        'Could not send the suggestion. Please try again.',
+      )
     }
   }
 }

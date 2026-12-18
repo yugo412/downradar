@@ -67,6 +67,9 @@ func TestAComponentPageIsForItsOwnerAndStaff(t *testing.T) {
 	if component.BodyType != "application/json" {
 		t.Errorf("bodyType = %q", component.BodyType)
 	}
+	if component.MonitorPaused {
+		t.Error("a fresh monitor is paused")
+	}
 
 	if rec := call(t, router, http.MethodGet, "/api/v1/monitors/"+slug+"/components/c1", "", strangerCookie); rec.Code != http.StatusNotFound {
 		t.Errorf("a stranger reading the component = %d, want 404", rec.Code)
