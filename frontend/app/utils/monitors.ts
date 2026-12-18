@@ -1,6 +1,7 @@
 // The cadences the API offers for monitors, oldest first. The label says minutes
 // so the select and the list use the same vocabulary.
 export const MONITOR_INTERVALS = [
+  { seconds: 60, minutes: 1 },
   { seconds: 300, minutes: 5 },
   { seconds: 600, minutes: 10 },
   { seconds: 900, minutes: 15 },
@@ -16,7 +17,7 @@ export function monitorIntervalLabel(seconds: number): string {
 
 export function monitorIntervalOptionLabel(seconds: number): string {
   const minutes = Math.round(seconds / 60)
-  return `${minutes} minutes`
+  return minutes === 1 ? '1 minute' : `${minutes} minutes`
 }
 
 export function monitorCheckCount(count: number): string {

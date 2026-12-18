@@ -398,7 +398,14 @@ async function onChanged() {
                     </thead>
                     <tbody>
                       <tr v-for="c in m.monitorComponents" :key="c.sourceId">
-                        <td class="font-medium">{{ c.name }}</td>
+                        <td>
+                          <NuxtLink
+                            :to="`/monitors/${m.slug}/components/${c.sourceId}`"
+                            class="link link-hover font-medium"
+                          >
+                            {{ c.name }}
+                          </NuxtLink>
+                        </td>
                         <td>
                           <a
                             :href="c.url"
@@ -487,7 +494,12 @@ async function onChanged() {
               :key="c.sourceId"
               class="flex flex-col gap-0.5 p-3"
             >
-              <span class="text-sm font-medium">{{ c.name }}</span>
+              <NuxtLink
+                :to="`/monitors/${m.slug}/components/${c.sourceId}`"
+                class="link link-hover text-sm font-medium"
+              >
+                {{ c.name }}
+              </NuxtLink>
               <a
                 :href="c.url"
                 target="_blank"

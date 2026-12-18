@@ -95,11 +95,26 @@ async function saveMonitor(payload: MonitorFormPayload) {
       (current.monitorComponents ?? []).map((component) => [component.sourceId, component]),
     )
 
+    const componentBody = (component: MonitorComponentDraft) => ({
+      name: component.name,
+      url: component.url,
+      timeoutMs: component.timeoutMs,
+      method: component.method,
+      intervalSeconds: component.intervalSeconds ?? null,
+      authType: component.authType,
+      authUsername: component.authUsername,
+      authPassword: component.authPassword,
+      authToken: component.authToken,
+      headers: component.headers ?? {},
+      body: component.body,
+      bodyType: component.bodyType,
+    })
+
     for (const component of payload.components) {
       if (component.sourceId) continue
       await $fetch(`/api/v1/monitors/${props.slug}/components`, {
         method: 'POST',
-        body: { name: component.name, url: component.url },
+        body: componentBody(component),
       })
     }
 
@@ -107,14 +122,9 @@ async function saveMonitor(payload: MonitorFormPayload) {
       if (!component.sourceId) continue
       const existing = initialBySource.get(component.sourceId)
       if (!existing) continue
-      if (existing.name === component.name && existing.url === component.url) continue
       await $fetch(`/api/v1/monitors/${props.slug}/components/${component.sourceId}`, {
         method: 'PATCH',
-        body: {
-          name: component.name,
-          url: component.url,
-          ...(component.timeoutMs != null ? { timeoutMs: component.timeoutMs } : {}),
-        },
+        body: componentBody(component),
       })
     }
 
