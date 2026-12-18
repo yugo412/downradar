@@ -13,12 +13,14 @@ const props = defineProps<{
   pausing: boolean
   canPin: boolean
   pinning: boolean
+  rejecting?: boolean
 }>()
 
 const emit = defineEmits<{
   edit: []
   pause: []
   publish: []
+  reject: []
   retry: []
   restore: []
   remove: []
@@ -26,7 +28,7 @@ const emit = defineEmits<{
   pin: []
 }>()
 
-type Action = 'pause' | 'pin' | 'retry' | 'publish' | 'restore' | 'remove' | 'purge'
+type Action = 'pause' | 'pin' | 'retry' | 'publish' | 'reject' | 'restore' | 'remove' | 'purge'
 
 const open = ref(false)
 const trigger = ref<HTMLElement | null>(null)
@@ -132,6 +134,9 @@ const canPublish = computed(
     props.service.active &&
     props.service.status === 'proposed',
 )
+// Turning a suggestion down is the other half of the same decision, so it sits
+// beside Publish rather than behind the edit form.
+const canReject = computed(() => canPublish.value)
 const canRestore = computed(() => props.canManage && !props.service.active)
 
 // Pinning, pausing, deleting and the stage moves are occasional things a row is
@@ -142,6 +147,7 @@ const hasMenu = computed(
     props.canPin ||
     canRetry.value ||
     canPublish.value ||
+    canReject.value ||
     canRestore.value ||
     props.canPurge ||
     props.service.active,
@@ -220,6 +226,18 @@ const hasMenu = computed(
 
         <li v-if="canPublish">
           <button type="button" @click="run('publish')">Publish</button>
+        </li>
+
+        <li v-if="canReject">
+          <button
+            type="button"
+            :disabled="rejecting"
+            title="Turn this suggestion down without opening it."
+            @click="run('reject')"
+          >
+            <span v-if="rejecting" class="loading loading-spinner loading-xs" />
+            Reject
+          </button>
         </li>
 
         <li v-if="canRestore">
