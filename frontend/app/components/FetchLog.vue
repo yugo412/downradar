@@ -83,7 +83,7 @@ watch(
                 {{ run.ok ? 'ok' : 'failed' }}
               </span>
               <div v-if="run.error" class="mt-1 text-xs text-error break-all">
-                {{ run.error }}
+                {{ errorSentence(run.error) }}
               </div>
             </td>
             <td class="text-sm opacity-70">{{ run.httpStatus ?? '—' }}</td>

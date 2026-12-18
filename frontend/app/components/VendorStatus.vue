@@ -977,7 +977,7 @@ const shownComponents = computed(() => {
                   Last delivery failed
                   <LiveAgo v-if="channel.lastAttemptAt" :at="channel.lastAttemptAt" />
                 </p>
-                <p class="mt-0.5 break-words text-xs text-error">{{ channel.lastError }}</p>
+                <p class="mt-0.5 break-words text-xs text-error">{{ errorSentence(channel.lastError) }}</p>
               </template>
               <p
                 v-else-if="channel.lastSuccessAt || channel.lastAttemptAt"

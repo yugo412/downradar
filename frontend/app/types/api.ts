@@ -192,6 +192,7 @@ export interface MonitorComponentDetail extends MonitorComponent {
   monitorSlug: string
   monitorName: string
   monitorIntervalSeconds: number
+  monitorPaused: boolean
   stats: MonitorComponentStats
 }
 

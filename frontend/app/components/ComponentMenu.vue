@@ -1,8 +1,15 @@
 <script setup lang="ts">
-const props = defineProps<{ name: string }>()
+const props = withDefaults(
+  defineProps<{
+    name: string
+    paused?: boolean
+    busy?: boolean
+  }>(),
+  { paused: false, busy: false },
+)
 
 const emit = defineEmits<{
-  edit: []
+  pause: []
   remove: []
 }>()
 
@@ -53,7 +60,7 @@ onBeforeUnmount(() => {
   window.removeEventListener('keydown', onKey)
 })
 
-function run(action: 'edit' | 'remove') {
+function run(action: 'pause' | 'remove') {
   close()
   emit(action)
 }
@@ -68,9 +75,11 @@ function run(action: 'edit' | 'remove') {
       aria-haspopup="true"
       :aria-expanded="open"
       :aria-label="`Actions for ${name}`"
+      :disabled="busy"
       @click="toggle"
     >
-      <svg class="h-4 w-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      <span v-if="busy" class="loading loading-spinner loading-xs" />
+      <svg v-else class="h-4 w-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
         <circle cx="12" cy="5" r="1.7" />
         <circle cx="12" cy="12" r="1.7" />
         <circle cx="12" cy="19" r="1.7" />
@@ -85,7 +94,9 @@ function run(action: 'edit' | 'remove') {
       :style="{ top: `${at.top}px`, left: `${at.left}px` }"
     >
       <li>
-        <button type="button" @click="run('edit')">Edit</button>
+        <button type="button" :disabled="busy" @click="run('pause')">
+          {{ paused ? 'Resume checks' : 'Pause checks' }}
+        </button>
       </li>
       <li>
         <button type="button" class="text-error" @click="run('remove')">Delete</button>

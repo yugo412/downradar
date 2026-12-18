@@ -17,6 +17,9 @@ const component = ref<MonitorComponentDetail | null>(null)
 const runs = ref<PollRun[]>([])
 const loading = ref(true)
 const error = ref('')
+const actionError = ref('')
+const pausing = ref(false)
+let openedFromQuery = false
 
 async function load() {
   loading.value = true
@@ -33,6 +36,10 @@ async function load() {
     ])
     component.value = detail.component
     runs.value = log.runs
+    if (!openedFromQuery && route.query.edit === '1') {
+      openedFromQuery = true
+      openEdit()
+    }
   } catch (err) {
     error.value = apiError(err, 'Could not load this component.')
   } finally {
@@ -45,7 +52,7 @@ onMounted(load)
 function emptyConfig(): ComponentConfigDraft {
   return {
     method: 'GET',
-    intervalSeconds: 0,
+    intervalSeconds: 300,
     authType: 'none',
     authUsername: '',
     authPassword: '',
@@ -71,7 +78,7 @@ function openEdit() {
   editUrl.value = current.url
   editConfig.value = {
     method: current.method || 'GET',
-    intervalSeconds: current.intervalSeconds ?? 0,
+    intervalSeconds: current.intervalSeconds ?? current.monitorIntervalSeconds ?? 300,
     authType: current.authType || 'none',
     authUsername: current.authUsername ?? '',
     authPassword: '',
@@ -103,7 +110,7 @@ async function save() {
         url: editUrl.value,
         timeoutMs: editConfig.value.timeoutMs,
         method: editConfig.value.method,
-        intervalSeconds: editConfig.value.intervalSeconds || null,
+        intervalSeconds: editConfig.value.intervalSeconds || 300,
         authType: editConfig.value.authType,
         authUsername: editConfig.value.authUsername,
         authPassword: editConfig.value.authPassword,
@@ -126,6 +133,24 @@ const removing = ref(false)
 const removeBusy = ref(false)
 const removeError = ref('')
 
+async function togglePause() {
+  if (!component.value) return
+  pausing.value = true
+  actionError.value = ''
+
+  try {
+    await $fetch(`/api/v1/monitors/${slug.value}`, {
+      method: 'PATCH',
+      body: { paused: !component.value.monitorPaused },
+    })
+    await load()
+  } catch (err) {
+    actionError.value = apiError(err, 'Could not change checks.')
+  } finally {
+    pausing.value = false
+  }
+}
+
 async function remove() {
   removeBusy.value = true
   removeError.value = ''
@@ -143,8 +168,7 @@ async function remove() {
 }
 
 function intervalLabel(current: MonitorComponentDetail): string {
-  if (current.intervalSeconds) return monitorIntervalLabel(current.intervalSeconds)
-  return `Follows monitor (${monitorIntervalLabel(current.monitorIntervalSeconds)})`
+  return monitorIntervalLabel(current.intervalSeconds ?? current.monitorIntervalSeconds)
 }
 
 function authLabel(current: MonitorComponentDetail): string {
@@ -190,12 +214,21 @@ function authLabel(current: MonitorComponentDetail): string {
             {{ component.url }}
           </a>
         </div>
-        <ComponentMenu
-          :name="component.name"
-          @edit="openEdit"
-          @remove="removing = true"
-        />
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button" class="btn btn-ghost btn-sm" @click="openEdit">
+            Edit
+          </button>
+          <ComponentMenu
+            :name="component.name"
+            :paused="component.monitorPaused"
+            :busy="pausing"
+            @pause="togglePause"
+            @remove="removing = true"
+          />
+        </div>
       </header>
+
+      <p v-if="actionError" role="alert" class="alert alert-error mb-4">{{ actionError }}</p>
 
       <div v-if="editing" class="mb-8 rounded-box border border-base-300 bg-base-100 p-5 shadow-sm">
         <h2 class="text-lg font-semibold">Edit component</h2>
@@ -213,7 +246,6 @@ function authLabel(current: MonitorComponentDetail): string {
           class="mt-3"
           :config="editConfig"
           :has-auth="component.hasAuth"
-          :monitor-interval-seconds="component.monitorIntervalSeconds"
         />
         <p v-if="saveError" role="alert" class="mt-3 text-sm text-error">{{ saveError }}</p>
         <div class="mt-4 flex justify-end gap-2">
@@ -342,7 +374,7 @@ function authLabel(current: MonitorComponentDetail): string {
                 <td class="text-xs tabular-nums">
                   {{ run.durationMs != null ? `${run.durationMs} ms` : '—' }}
                 </td>
-                <td class="text-xs opacity-70">{{ run.error || '—' }}</td>
+                <td class="text-xs opacity-70">{{ errorSentence(run.error) || '—' }}</td>
               </tr>
             </tbody>
           </table>
