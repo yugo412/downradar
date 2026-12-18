@@ -26,12 +26,28 @@ interface Row {
   sourceId?: string
   name: string
   url: string
-  timeoutMs?: number
+  hasAuth: boolean
+  config: ComponentConfigDraft
+}
+
+function emptyConfig(): ComponentConfigDraft {
+  return {
+    method: 'GET',
+    intervalSeconds: 0,
+    authType: 'none',
+    authUsername: '',
+    authPassword: '',
+    authToken: '',
+    headers: [],
+    body: '',
+    bodyType: 'application/json',
+    timeoutMs: 10000,
+  }
 }
 
 let nextRowKey = 1
 function newRow(): Row {
-  return { key: `new-${nextRowKey++}`, name: '', url: '' }
+  return { key: `new-${nextRowKey++}`, name: '', url: '', hasAuth: false, config: emptyConfig() }
 }
 
 const name = ref(props.initial?.name ?? '')
@@ -43,7 +59,19 @@ const rows = ref<Row[]>(
     sourceId: component.sourceId,
     name: component.name,
     url: component.url,
-    timeoutMs: component.timeoutMs,
+    hasAuth: Boolean(component.hasAuth),
+    config: {
+      method: component.method || 'GET',
+      intervalSeconds: component.intervalSeconds ?? 0,
+      authType: component.authType || 'none',
+      authUsername: component.authUsername ?? '',
+      authPassword: '',
+      authToken: '',
+      headers: (component.headers ?? []).map((name) => ({ name, value: '' })),
+      body: component.body ?? '',
+      bodyType: component.bodyType || 'application/json',
+      timeoutMs: component.timeoutMs ?? 10000,
+    },
   })),
 )
 if (!rows.value.length) rows.value = [newRow()]
@@ -173,12 +201,28 @@ function onSubmit() {
 }
 
 function submit() {
-  const components: MonitorComponentDraft[] = rows.value.map((row) => ({
-    ...(row.sourceId ? { sourceId: row.sourceId } : {}),
-    name: row.name.trim(),
-    url: row.url.trim(),
-    ...(row.timeoutMs != null ? { timeoutMs: row.timeoutMs } : {}),
-  }))
+  const components: MonitorComponentDraft[] = rows.value.map((row) => {
+    const headers: Record<string, string> = {}
+    for (const header of row.config.headers) {
+      const headerName = header.name.trim()
+      if (headerName) headers[headerName] = header.value
+    }
+    return {
+      ...(row.sourceId ? { sourceId: row.sourceId } : {}),
+      name: row.name.trim(),
+      url: row.url.trim(),
+      timeoutMs: row.config.timeoutMs,
+      method: row.config.method,
+      intervalSeconds: row.config.intervalSeconds || null,
+      authType: row.config.authType,
+      authUsername: row.config.authUsername,
+      authPassword: row.config.authPassword,
+      authToken: row.config.authToken,
+      headers,
+      body: row.config.body,
+      bodyType: row.config.bodyType,
+    } satisfies MonitorComponentDraft
+  })
   emit('submit', {
     name: name.value.trim(),
     visibility: visibility.value,
@@ -328,6 +372,13 @@ function confirmPrivate() {
           <p v-if="errors.components[row.key]?.url" role="alert" class="mt-1 text-xs text-error">
             {{ errors.components[row.key]?.url }}
           </p>
+
+          <MonitorRequestFields
+            class="mt-3"
+            :config="row.config"
+            :has-auth="row.hasAuth"
+            :monitor-interval-seconds="interval"
+          />
         </div>
       </div>
 

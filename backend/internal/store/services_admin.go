@@ -14,18 +14,21 @@ import (
 // editor sees it. SourceID is the component's public identifier, which the
 // nested component routes take back.
 type MonitorComponentView struct {
-	SourceID     string   `json:"sourceId"`
-	Name         string   `json:"name"`
-	URL          string   `json:"url"`
-	Kind         string   `json:"kind"`
-	TimeoutMS    int      `json:"timeoutMs"`
-	Method       string   `json:"method,omitempty"`
-	Headers      []string `json:"headers,omitempty"`
-	AuthType     string   `json:"authType,omitempty"`
-	AuthUsername string   `json:"authUsername,omitempty"`
-	HasAuth      bool     `json:"hasAuth,omitempty"`
-	HasBody      bool     `json:"hasBody,omitempty"`
-	BodyType     string   `json:"bodyType,omitempty"`
+	SourceID     string     `json:"sourceId"`
+	Name         string     `json:"name"`
+	URL          string     `json:"url"`
+	Kind         string     `json:"kind"`
+	TimeoutMS    int        `json:"timeoutMs"`
+	Method       string     `json:"method,omitempty"`
+	Headers      []string   `json:"headers,omitempty"`
+	AuthType     string     `json:"authType,omitempty"`
+	AuthUsername string     `json:"authUsername,omitempty"`
+	HasAuth      bool       `json:"hasAuth,omitempty"`
+	Body         string     `json:"body,omitempty"`
+	HasBody      bool       `json:"hasBody,omitempty"`
+	BodyType     string     `json:"bodyType,omitempty"`
+	Status       string     `json:"status,omitempty"`
+	ChangedAt    *time.Time `json:"changedAt,omitempty"`
 	// IntervalSeconds is the component's own cadence, or null when it follows
 	// the monitor interval.
 	IntervalSeconds *int       `json:"intervalSeconds,omitempty"`
@@ -45,8 +48,11 @@ type monitorComponentRow struct {
 	RequestHeaders  *string    `json:"requestHeaders"`
 	AuthType        string     `json:"authType"`
 	AuthConfig      *string    `json:"authConfig"`
+	Body            *string    `json:"body"`
 	HasBody         bool       `json:"hasBody"`
 	BodyType        string     `json:"bodyType"`
+	Status          string     `json:"status"`
+	ChangedAt       *time.Time `json:"changedAt"`
 	IntervalSeconds *int       `json:"intervalSeconds"`
 	NextCheckAt     *time.Time `json:"nextCheckAt"`
 	LastCheckedAt   *time.Time `json:"lastCheckedAt"`
@@ -116,7 +122,10 @@ const adminServiceColumns = `
 			'method', cc.method,
 			'authType', cc.auth_type,
 			'hasBody', cc.body is not null and cc.body <> '',
+			'body', cc.body,
 			'bodyType', coalesce(cc.body_type, ''),
+			'status', coalesce(cs.status, 'unknown'),
+			'changedAt', cs.changed_at,
 			'intervalSeconds', cc.interval_seconds,
 			'nextCheckAt', cc.next_check_at,
 			'lastCheckedAt', cc.last_checked_at,
@@ -125,6 +134,7 @@ const adminServiceColumns = `
 		) order by c.position, c.id)
 		from components c
 		join component_checks cc on cc.component_id = c.id
+		left join component_state cs on cs.component_id = c.id
 		where c.service_id = s.id and c.active
 	), '[]'::json),
 	s.group_id, coalesce(g.slug, ''), coalesce(g.name, '')`
@@ -170,12 +180,20 @@ func (s *Store) scanAdminService(row rowScanner) (*AdminService, error) {
 				AuthType:        row.AuthType,
 				HasBody:         row.HasBody,
 				BodyType:        row.BodyType,
+				Status:          row.Status,
+				ChangedAt:       row.ChangedAt,
 				IntervalSeconds: row.IntervalSeconds,
 				NextCheckAt:     row.NextCheckAt,
 				LastCheckedAt:   row.LastCheckedAt,
 			}
+			if row.Body != nil {
+				view.Body = *row.Body
+			}
 			if view.Method == "" {
 				view.Method = CheckMethodGet
+			}
+			if view.Status == "" {
+				view.Status = "unknown"
 			}
 			if view.AuthType == "" {
 				view.AuthType = CheckAuthNone

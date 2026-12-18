@@ -171,6 +171,47 @@ export interface MonitorComponent {
   url: string
   kind: string
   timeoutMs: number
+  method?: string
+  headers?: string[]
+  authType?: string
+  authUsername?: string
+  hasAuth?: boolean
+  body?: string
+  hasBody?: boolean
+  bodyType?: string
+  status?: Health
+  changedAt?: string | null
+  intervalSeconds?: number | null
+  nextCheckAt?: string | null
+  lastCheckedAt?: string | null
+}
+
+export interface MonitorComponentStats {
+  total: number
+  succeeded: number
+  failed: number
+  lastDurationMs?: number
+  lastCheckedAt?: string | null
+}
+
+export interface MonitorComponentDetail extends MonitorComponent {
+  monitorSlug: string
+  monitorName: string
+  monitorIntervalSeconds: number
+  stats: MonitorComponentStats
+}
+
+export interface ComponentConfigDraft {
+  method: string
+  intervalSeconds: number
+  authType: string
+  authUsername: string
+  authPassword: string
+  authToken: string
+  headers: { name: string; value: string }[]
+  body: string
+  bodyType: string
+  timeoutMs: number
 }
 
 export interface AdminService {
@@ -456,6 +497,15 @@ export interface MonitorComponentDraft {
   name: string
   url: string
   timeoutMs?: number
+  method?: string
+  intervalSeconds?: number | null
+  authType?: string
+  authUsername?: string
+  authPassword?: string
+  authToken?: string
+  headers?: Record<string, string>
+  body?: string
+  bodyType?: string
 }
 
 export interface MonitorFormPayload {
