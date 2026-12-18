@@ -141,6 +141,15 @@ func (h *handlers) deleteNotification(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
+func (h *handlers) clearNotifications(w http.ResponseWriter, r *http.Request) {
+	deleted, err := h.store.ClearNotifications(r.Context(), h.user(r).ID)
+	if err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]int{"deleted": deleted})
+}
+
 func (h *handlers) markNotificationsRead(w http.ResponseWriter, r *http.Request) {
 	updated, err := h.store.SetAllNotificationsRead(r.Context(), h.user(r).ID)
 	if err != nil {

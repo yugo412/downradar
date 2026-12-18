@@ -324,6 +324,7 @@ func NewRouter(st *store.Store, log *slog.Logger, opts Options) http.Handler {
 	mux.HandleFunc("PATCH /api/v1/notifications/{id}", h.requireAuth(h.setNotificationRead))
 	mux.HandleFunc("DELETE /api/v1/notifications/{id}", h.requireAuth(h.deleteNotification))
 	mux.HandleFunc("POST /api/v1/notifications/read", h.requireAuth(h.markNotificationsRead))
+	mux.HandleFunc("DELETE /api/v1/notifications", h.requireAuth(h.clearNotifications))
 
 	// Staff see every alert here, guests included. It is a read only view: there
 	// is no route to pause, edit or delete another subscriber's alert.
