@@ -1,0 +1,132 @@
+{
+  "Response": {
+    "RequestId": "0f4e8f6a-2f7c-4a6a-9c0d-000000000001",
+    "Data": {
+      "Summary": {
+        "NormalCount": 2,
+        "NotifyCount": 1,
+        "AbnormalCount": 1
+      },
+      "CategoryList": [
+        {
+          "CategoryName": "Compute",
+          "ProductList": [
+            {
+              "ProductId": "cvm",
+              "ProductName": "Cloud Virtual Machine",
+              "EventListGroupByZoneAndDate": [
+                {
+                  "EventDate": "2026-12-20",
+                  "RecordStatus": "ABNORMAL",
+                  "EventItemList": [
+                    {
+                      "ZoneName": "Seoul Zone 2",
+                      "Status": "ABNORMAL",
+                      "Title": "[Issue detected] Cloud Virtual Machine in Seoul",
+                      "StartTime": "2026-12-20 13:38:00",
+                      "EndTime": "1970-01-01 00:00:00",
+                      "ZoneEventList": [
+                        {
+                          "EventTime": "2026-12-20 13:38:00",
+                          "EventId": "cvm_service_availability",
+                          "Content": "[Issue detected] Cooling problems in Seoul Zone 2.",
+                          "Status": "ABNORMAL"
+                        }
+                      ]
+                    }
+                  ],
+                  "StartTime": "2026-12-20 13:38:00",
+                  "EndTime": "1970-01-01 00:00:00"
+                }
+              ],
+              "ProductEventTitle": "[Issue detected] Cloud Virtual Machine in Seoul",
+              "CurrentStatus": "ABNORMAL",
+              "CurrentEvent": {
+                "EventDate": "2026-12-20",
+                "RecordStatus": "ABNORMAL",
+                "EventItemList": [
+                  {
+                    "ZoneName": "Seoul Zone 2",
+                    "Status": "ABNORMAL",
+                    "Title": "[Issue detected] Cloud Virtual Machine in Seoul",
+                    "StartTime": "2026-12-20 13:38:00",
+                    "EndTime": "1970-01-01 00:00:00",
+                    "ZoneEventList": [
+                      {
+                        "EventTime": "2026-12-20 13:38:00",
+                        "EventId": "cvm_service_availability",
+                        "Content": "[Issue detected] Cooling problems in Seoul Zone 2.",
+                        "Status": "ABNORMAL"
+                      }
+                    ]
+                  }
+                ],
+                "StartTime": "2026-12-20 13:38:00",
+                "EndTime": "1970-01-01 00:00:00"
+              },
+              "Rss": "https://status.tencentcloud.com/rss/en/ap-seoul/cvm",
+              "TimeRegion": "Asia/Seoul"
+            },
+            {
+              "ProductId": "lighthouse",
+              "ProductName": "  Tencent Cloud Lighthouse  ",
+              "EventListGroupByZoneAndDate": [],
+              "ProductEventTitle": "[Notice] Tencent Cloud Lighthouse in Seoul",
+              "CurrentStatus": "NOTIFY",
+              "CurrentEvent": {
+                "EventDate": "2026-12-20",
+                "RecordStatus": "NOTIFY",
+                "EventItemList": [
+                  {
+                    "ZoneName": "Seoul Zone 1",
+                    "Status": "NOTIFY",
+                    "Title": "[Notice] Tencent Cloud Lighthouse in Seoul",
+                    "StartTime": "2026-12-20 09:00:00",
+                    "EndTime": "",
+                    "ZoneEventList": [
+                      {
+                        "EventTime": "2026-12-20 09:00:00",
+                        "EventId": "lighthouse_service_availability",
+                        "Content": "[Notice] Elevated latency detected in Seoul Zone 1.",
+                        "Status": "NOTIFY"
+                      }
+                    ]
+                  }
+                ],
+                "StartTime": "2026-12-20 09:00:00",
+                "EndTime": ""
+              },
+              "Rss": "https://status.tencentcloud.com/rss/en/ap-seoul/lighthouse",
+              "TimeRegion": "Asia/Seoul"
+            },
+            {
+              "ProductId": "cbs",
+              "ProductName": "Cloud Block Storage",
+              "EventListGroupByZoneAndDate": [],
+              "ProductEventTitle": "",
+              "CurrentStatus": "NORMAL",
+              "CurrentEvent": null,
+              "Rss": "https://status.tencentcloud.com/rss/en/ap-seoul/cbs",
+              "TimeRegion": ""
+            }
+          ]
+        },
+        {
+          "CategoryName": "Database",
+          "ProductList": [
+            {
+              "ProductId": "cdb",
+              "ProductName": "TencentDB for MySQL",
+              "EventListGroupByZoneAndDate": [],
+              "ProductEventTitle": "",
+              "CurrentStatus": "NORMAL",
+              "CurrentEvent": null,
+              "Rss": "https://status.tencentcloud.com/rss/en/ap-seoul/cdb",
+              "TimeRegion": ""
+            }
+          ]
+        }
+      ]
+    }
+  }
+}
