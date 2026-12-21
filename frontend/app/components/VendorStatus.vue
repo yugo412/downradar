@@ -5,10 +5,14 @@ import type {
   ComponentHistory,
   ComponentHistoryDay,
   ComponentStatus,
+  ComponentStatusDay,
   VendorDetail,
 } from '~/types/api'
 
 const props = defineProps<{ vendor: VendorDetail; ownerId?: number }>()
+
+const route = useRoute()
+const router = useRouter()
 
 const { user, canManageServices } = useAuth()
 const isOwner = computed(
@@ -24,6 +28,51 @@ const openIncidents = computed(() => incidents.value.filter((i) => !i.resolvedAt
 // list is already here, so the filter runs in the browser: it is instant, and the
 // page stays one cached fetch that everybody gets the same copy of.
 const search = ref('')
+
+function localDateString(date = new Date()): string {
+  const year = date.getFullYear()
+  const month = String(date.getMonth() + 1).padStart(2, '0')
+  const day = String(date.getDate()).padStart(2, '0')
+  return `${year}-${month}-${day}`
+}
+
+function isCalendarDate(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false
+  const parsed = new Date(`${value}T00:00:00Z`)
+  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value
+}
+
+function requestedHistoryDate(raw: unknown): string {
+  const value = String(raw ?? '').trim()
+  if (!isCalendarDate(value)) return ''
+  if (value >= todayDate.value) return ''
+  return value
+}
+
+// The history date picker. Empty means the live page: the vendor payload's
+// current states. A chosen past date swaps the rows for the statuses
+// reconstructed from status_events for that day, and lives in the query as
+// date=YYYY-MM-DD so a link opens the same historical view.
+const todayDate = ref(localDateString())
+const historyDate = ref(requestedHistoryDate(route.query.date))
+const datePickerOpen = ref(false)
+const historyLoading = ref(Boolean(historyDate.value))
+const historyDateError = ref('')
+const pastComponents = ref<ComponentStatus[] | null>(null)
+
+const viewingPast = computed(
+  () => Boolean(historyDate.value) && historyDate.value < todayDate.value,
+)
+const selectedDateLabel = computed(() => {
+  if (!historyDate.value) return ''
+  const parsed = new Date(`${historyDate.value}T00:00:00`)
+  if (Number.isNaN(parsed.getTime())) return historyDate.value
+  return parsed.toLocaleDateString('en-GB', {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  })
+})
 const needle = computed(() => search.value.trim().toLowerCase())
 const matched = computed(() => {
   if (!needle.value) return components.value
@@ -66,9 +115,6 @@ const naturalAsc: Record<SortKey, boolean> = {
   since: false,
 }
 
-const route = useRoute()
-const router = useRouter()
-
 // The parts of the page are tabs rather than one long scroll, and the open tab
 // is part of the address. The public tabs can be read from the query on the
 // server; the log is staff and owner only, so it joins after the session is
@@ -82,11 +128,15 @@ const tabGroup = useId()
 // never carries a hidden component, so staff need the list that includes them;
 // it is fetched in the browser so the cached page stays the same for everyone.
 const adminComponents = ref<ComponentStatus[] | null>(null)
-const components = computed(() =>
+const liveComponents = computed(() =>
   canManageServices.value && adminComponents.value
     ? adminComponents.value
     : props.vendor.componentsList ?? [],
 )
+const components = computed(() => {
+  if (viewingPast.value) return pastComponents.value ?? []
+  return liveComponents.value
+})
 
 const publicTabs = computed<{ value: PublicTab; label: string }[]>(() => {
   const tabs: { value: PublicTab; label: string }[] = [
@@ -155,12 +205,161 @@ watch(
     historyByComponent.value = {}
     historyError.value = ''
     historyBusy.value = ''
+    // A different service starts live unless its own URL carries a valid date.
+    const nextDate = requestedHistoryDate(route.query.date)
+    historyDate.value = nextDate
+    pastComponents.value = null
+    historyDateError.value = ''
+    historyLoading.value = Boolean(nextDate)
+    datePickerOpen.value = false
+    collapsedGroups.value = {}
     if (isMonitor.value && tab.value === 'incidents') {
       selectTab('components')
     }
     void loadAdminComponents()
+    if (nextDate) void loadPastComponents()
   },
 )
+
+const currentOffset = () => -new Date().getTimezoneOffset()
+
+let pastRequest = 0
+
+async function loadPastComponents() {
+  const request = ++pastRequest
+  const date = historyDate.value
+  if (!date) {
+    pastComponents.value = null
+    historyDateError.value = ''
+    historyLoading.value = false
+    return
+  }
+  historyLoading.value = true
+  historyDateError.value = ''
+  try {
+    const answer = await $fetch<ComponentStatusDay>(
+      `/api/v1/vendors/${encodeURIComponent(props.vendor.slug)}/component-statuses`,
+      { query: { date, offset: currentOffset() } },
+    )
+    if (request !== pastRequest) return
+    pastComponents.value = answer.components
+  } catch (err) {
+    if (request !== pastRequest) return
+    pastComponents.value = null
+    historyDateError.value = apiError(err, 'Could not read the component statuses for that date.')
+  } finally {
+    if (request === pastRequest) historyLoading.value = false
+  }
+}
+
+// The open history bar is part of the view, so its window follows the chosen
+// date: a past date ends the sixty-day bar on that day.
+let historyReload = 0
+
+async function reloadOpenHistory() {
+  const sourceId = openHistory.value
+  if (!sourceId) return
+  const request = ++historyReload
+  delete historyByComponent.value[sourceId]
+  historyError.value = ''
+  historyBusy.value = sourceId
+  try {
+    const query: Record<string, string | number> = {
+      sourceId,
+      offset: currentOffset(),
+    }
+    if (viewingPast.value) query.end = historyDate.value
+    const answer = await $fetch<ComponentHistory>(
+      `/api/v1/vendors/${encodeURIComponent(props.vendor.slug)}/component-history`,
+      { query },
+    )
+    if (request !== historyReload) return
+    historyByComponent.value = {
+      ...historyByComponent.value,
+      [sourceId]: answer,
+    }
+  } catch (err) {
+    if (request !== historyReload) return
+    historyError.value = apiError(err, 'Could not read the component history.')
+  } finally {
+    if (request === historyReload) historyBusy.value = ''
+  }
+}
+
+function syncDateQuery(date: string) {
+  const current = String(route.query.date ?? '').trim()
+  if (date === current) return
+  const query = { ...route.query }
+  if (date) query.date = date
+  else delete query.date
+  router.replace({ query })
+}
+
+async function applyDate(date: string) {
+  historyDate.value = date
+  pastComponents.value = null
+  historyDateError.value = ''
+  pastRequest++
+  if (viewingPast.value) {
+    await loadPastComponents()
+  } else {
+    historyLoading.value = false
+  }
+  await reloadOpenHistory()
+}
+
+async function selectDate(date: string) {
+  const valid = requestedHistoryDate(date)
+  datePickerOpen.value = false
+  if (valid === historyDate.value) {
+    syncDateQuery(valid)
+    return
+  }
+  syncDateQuery(valid)
+  await applyDate(valid)
+}
+
+async function onDateChosen(event: Event) {
+  const value = (event.target as HTMLInputElement).value
+  await selectDate(value)
+}
+
+async function returnToToday() {
+  datePickerOpen.value = false
+  await selectDate('')
+}
+
+watch(
+  () => route.query.date,
+  async (value) => {
+    const raw = String(value ?? '').trim()
+    const valid = requestedHistoryDate(raw)
+    if (raw && !valid) syncDateQuery('')
+    if (valid === historyDate.value) return
+    datePickerOpen.value = false
+    await applyDate(valid)
+  },
+)
+
+onMounted(() => {
+  const clientToday = localDateString()
+  if (todayDate.value !== clientToday) {
+    todayDate.value = clientToday
+  }
+  const raw = String(route.query.date ?? '').trim()
+  const initial = requestedHistoryDate(raw)
+  if (raw && !initial) syncDateQuery('')
+  if (initial !== historyDate.value) {
+    historyDate.value = initial
+    if (initial) void loadPastComponents()
+  } else if (viewingPast.value) {
+    void loadPastComponents()
+  } else if (historyDate.value) {
+    historyDate.value = ''
+    historyLoading.value = false
+    syncDateQuery('')
+  }
+})
 
 const hideBusy = ref('')
 const hideError = ref('')
@@ -175,7 +374,11 @@ async function setComponentHidden(component: ComponentStatus, hidden: boolean) {
       method: 'PATCH',
       body: { sourceId: component.sourceId, hidden },
     })
-    await loadAdminComponents()
+    if (viewingPast.value) {
+      await loadPastComponents()
+    } else {
+      await loadAdminComponents()
+    }
   } catch (err) {
     hideError.value = apiError(err, 'Could not change what the page shows.')
   } finally {
@@ -222,6 +425,14 @@ function dayTooltip(day: ComponentHistoryDay): string {
   return `${dayLabel(day.date)} · ${day.status ? statusMeta(day.status).label : 'No data'}`
 }
 
+function historyAria(name: string, history: ComponentHistory): string {
+  const days = history.days
+  if (!days.length) return `Status history of ${name}`
+  const first = days[0]!.date
+  const last = days[days.length - 1]!.date
+  return `Status history of ${name} from ${dayLabel(first)} to ${dayLabel(last)}`
+}
+
 async function toggleHistory(component: ComponentStatus) {
   if (openHistory.value === component.sourceId) {
     openHistory.value = null
@@ -235,11 +446,16 @@ async function toggleHistory(component: ComponentStatus) {
   historyBusy.value = component.sourceId
   try {
     // The day boundary is the reader's, not the server's: the offset is the
-    // browser's distance from UTC in minutes east of it.
-    const offset = -new Date().getTimezoneOffset()
+    // browser's distance from UTC in minutes east of it. A past view ends the
+    // sixty-day bar on the selected date.
+    const query: Record<string, string | number> = {
+      sourceId: component.sourceId,
+      offset: currentOffset(),
+    }
+    if (viewingPast.value) query.end = historyDate.value
     const answer = await $fetch<ComponentHistory>(
       `/api/v1/vendors/${encodeURIComponent(props.vendor.slug)}/component-history`,
-      { query: { sourceId: component.sourceId, offset } },
+      { query },
     )
     historyByComponent.value = {
       ...historyByComponent.value,
@@ -528,6 +744,30 @@ function groupKey(component: ComponentStatus): string {
   return name ? `group:${name}` : 'ungrouped'
 }
 
+// Group headers toggle their rows. Every group starts open; the state is kept
+// by group key and only applied when the group has matching rows, so a filter
+// that yields rows for a previously collapsed group still shows them.
+const collapsedGroups = ref<Record<string, boolean>>({})
+
+const filteringComponents = computed(
+  () =>
+    Boolean(needle.value) ||
+    statusFilter.value.length > 0 ||
+    (canManageServices.value && hiddenOnly.value),
+)
+
+function groupIsOpen(key: string): boolean {
+  if (filteringComponents.value) return true
+  return !collapsedGroups.value[key]
+}
+
+function toggleGroup(key: string) {
+  collapsedGroups.value = {
+    ...collapsedGroups.value,
+    [key]: !collapsedGroups.value[key],
+  }
+}
+
 // A vendor that reports component groups gets a heading row per group, in the
 // order the API sent them. Rows sort within each group, and a vendor with no
 // groups keeps one unheaded flat list.
@@ -692,7 +932,93 @@ const shownGroups = computed<ComponentGroup[]>(() => {
       </template>
 
       <section v-if="tab === 'components'">
-        <h2 class="mb-3 text-lg font-semibold">Components</h2>
+        <div class="mb-3 flex items-center gap-1.5">
+          <h2 class="text-lg font-semibold">Components</h2>
+          <div class="relative" @keydown.esc="datePickerOpen = false">
+            <button
+              type="button"
+              class="btn btn-ghost btn-sm btn-square"
+              :class="viewingPast ? 'btn-active' : ''"
+              :aria-label="
+                viewingPast
+                  ? `Viewing ${selectedDateLabel}. Change the date`
+                  : 'View component statuses on a past date'
+              "
+              :aria-expanded="datePickerOpen"
+              aria-haspopup="dialog"
+              aria-controls="component-date-picker"
+              @click="datePickerOpen = !datePickerOpen"
+            >
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                class="h-4 w-4"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.5"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <rect x="3" y="5" width="18" height="16" rx="2" />
+                <path d="M16 3v4M8 3v4M3 11h18" />
+              </svg>
+            </button>
+            <div
+              v-if="datePickerOpen"
+              id="component-date-picker"
+              role="dialog"
+              aria-label="Choose a date to view component statuses"
+              class="absolute left-0 z-20 mt-2 w-56 max-w-[calc(100vw-2rem)] rounded-box border border-base-300 bg-base-100 p-3 shadow-lg sm:w-64"
+            >
+              <label class="flex flex-col gap-1 text-xs font-medium opacity-70">
+                View statuses on
+                <input
+                  type="date"
+                  class="input input-bordered input-sm mt-1 w-full font-normal opacity-100"
+                  :value="historyDate || todayDate"
+                  :max="todayDate"
+                  aria-label="Choose a past date"
+                  @change="onDateChosen"
+                />
+              </label>
+              <div class="mt-3 flex items-center justify-between gap-2">
+                <button
+                  v-if="viewingPast"
+                  type="button"
+                  class="btn btn-ghost btn-xs"
+                  @click="returnToToday()"
+                >
+                  Back to today
+                </button>
+                <span v-else class="text-xs opacity-60">Showing live statuses</span>
+                <button
+                  type="button"
+                  class="btn btn-ghost btn-xs"
+                  @click="datePickerOpen = false"
+                >
+                  Close
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div
+          v-if="viewingPast"
+          role="status"
+          class="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-box border border-base-300 bg-base-200/50 px-3 py-2 text-sm"
+        >
+          <span>
+            Viewing <strong>{{ selectedDateLabel }}</strong>
+          </span>
+          <button type="button" class="btn btn-ghost btn-xs" @click="returnToToday()">
+            Back to today
+          </button>
+        </div>
+        <p v-if="historyDateError" role="alert" class="mb-3 text-sm text-error">
+          {{ historyDateError }}
+        </p>
 
         <input
           v-if="components.length"
@@ -748,16 +1074,35 @@ const shownGroups = computed<ComponentGroup[]>(() => {
             </thead>
             <tbody>
               <template v-for="section in shownGroups" :key="section.key">
-                <tr v-if="section.name" class="bg-base-200">
-                  <th colspan="3" scope="colgroup" class="py-2 text-sm font-semibold">
-                    <span class="inline-flex items-baseline gap-2">
-                      {{ section.name }}
-                      <span class="text-xs font-normal tabular-nums opacity-60">
+                <tr v-if="section.name" class="bg-base-200/40">
+                  <th colspan="3" scope="colgroup" class="py-1.5 text-base-content/70">
+                    <button
+                      type="button"
+                      class="inline-flex w-full cursor-pointer items-center gap-2 text-left text-xs font-medium tracking-wide uppercase select-none"
+                      :aria-expanded="groupIsOpen(section.key)"
+                      @click="toggleGroup(section.key)"
+                    >
+                      <svg
+                        class="h-3.5 w-3.5 shrink-0 transition-transform"
+                        :class="groupIsOpen(section.key) ? 'rotate-90' : ''"
+                        viewBox="0 0 20 20"
+                        fill="currentColor"
+                        aria-hidden="true"
+                      >
+                        <path
+                          fill-rule="evenodd"
+                          d="M7.21 14.77a.75.75 0 01.02-1.06L11.168 10 7.23 6.29a.75.75 0 111.04-1.08l4.5 4.25a.75.75 0 010 1.08l-4.5 4.25a.75.75 0 01-1.06-.02z"
+                          clip-rule="evenodd"
+                        />
+                      </svg>
+                      <span>{{ section.name }}</span>
+                      <span class="font-normal normal-case tabular-nums text-base-content/50">
                         {{ section.components.length }}
                       </span>
-                    </span>
+                    </button>
                   </th>
                 </tr>
+                <template v-if="!section.name || groupIsOpen(section.key)">
                 <template v-for="c in section.components" :key="c.sourceId">
                   <tr>
                     <td class="font-medium">
@@ -839,7 +1184,7 @@ const shownGroups = computed<ComponentGroup[]>(() => {
                           <div
                             class="mt-3 flex h-8 items-stretch gap-[2px]"
                             role="img"
-                            :aria-label="`Status history of ${c.name} over the last ${openHistoryData.days.length} days`"
+                            :aria-label="historyAria(c.name, openHistoryData)"
                           >
                             <div
                               v-for="day in openHistoryData.days"
@@ -854,19 +1199,25 @@ const shownGroups = computed<ComponentGroup[]>(() => {
                             </div>
                           </div>
                           <div class="mt-2 flex items-center justify-between text-xs opacity-60">
-                            <span>{{ openHistoryData.days.length }} Days Ago</span>
-                            <span>Today</span>
+                            <span>{{ dayLabel(openHistoryData.days[0]?.date ?? '') }}</span>
+                            <span>{{ viewingPast ? dayLabel(historyDate) : 'Today' }}</span>
                           </div>
                           <p v-if="openHistoryEmpty" class="mt-2 text-xs opacity-60">
-                            No status has been recorded for this component yet.
+                            No status has been recorded for this component in this period.
                           </p>
                         </template>
                       </div>
                     </td>
                   </tr>
                 </template>
+                </template>
               </template>
-              <tr v-if="!shownComponents.length">
+              <tr v-if="historyLoading">
+                <td colspan="3" class="py-6 text-center">
+                  <span class="loading loading-spinner loading-sm" />
+                </td>
+              </tr>
+              <tr v-else-if="!shownComponents.length">
                 <td colspan="3" class="text-center opacity-60">
                   <template v-if="!components.length">No components reported yet.</template>
                   <template v-else-if="hiddenOnly && !hiddenCount">

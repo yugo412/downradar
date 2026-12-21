@@ -28,36 +28,22 @@ type ComponentHistory struct {
 // entry per day in the zone offsetMinutes east of UTC that the browser sent.
 // A day carries the worst state it was in, including the state inherited from
 // the last change before it, so a recovery at noon still marks the morning.
+// When endDate is set (YYYY-MM-DD) the window ends on that calendar day instead
+// of today, both in the reader's zone.
 //
 // The history is the same append-only status_events the vendor timeline reads;
 // a component that was only added yesterday has no rows for the days before.
 func (s *Store) ComponentHistory(
-	ctx context.Context, slug, sourceID string, viewer Viewer, days, offsetMinutes int,
+	ctx context.Context, slug, sourceID string, viewer Viewer, days, offsetMinutes int, endDate string,
 ) (*ComponentHistory, error) {
 	if days < 1 {
 		days = 1
 	}
-	if offsetMinutes < -720 {
-		offsetMinutes = -720
-	}
-	if offsetMinutes > 840 {
-		offsetMinutes = 840
-	}
+	loc := componentLocation(offsetMinutes)
 
-	var serviceID int64
-	err := s.pool.QueryRow(ctx, `
-		select s.id
-		from services s
-		where s.slug = $1 and s.active and s.status = 'published'
-		  and (s.visibility = 'public'
-		       or ($2::bigint > 0 and s.owner_id = $2)
-		       or $3::boolean)`, slug, viewer.UserID, viewer.IsStaff,
-	).Scan(&serviceID)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, ErrNotFound
-	}
+	serviceID, err := s.visibleServiceID(ctx, slug, viewer)
 	if err != nil {
-		return nil, fmt.Errorf("read: component history service %s: %w", slug, err)
+		return nil, err
 	}
 
 	var componentID int64
@@ -80,9 +66,10 @@ func (s *Store) ComponentHistory(
 		return nil, ErrNotFound
 	}
 
-	loc := time.FixedZone("", offsetMinutes*60)
-	now := time.Now().In(loc)
-	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, loc)
+	today, err := componentDay(endDate, loc)
+	if err != nil {
+		return nil, err
+	}
 	from := today.AddDate(0, 0, -(days - 1))
 	until := today.AddDate(0, 0, 1)
 
@@ -139,6 +126,165 @@ func (s *Store) ComponentHistory(
 	}
 
 	return &ComponentHistory{SourceID: sourceID, Days: out}, nil
+}
+
+// ComponentStatusDay is one service's component states reconstructed for a
+// single calendar day in the reader's zone.
+type ComponentStatusDay struct {
+	Date       string          `json:"date"`
+	Components []ComponentView `json:"components"`
+}
+
+// ComponentStatusesOn returns the visible components of a service with the
+// worst status each held on date (YYYY-MM-DD) in the reader's zone. The same
+// daily-worst rule as ComponentHistory is used, carrying prior state into the
+// day from status_events; a component with no recorded state by the end of that
+// day is unknown. Hidden components are included only for staff, matching the
+// current component list.
+func (s *Store) ComponentStatusesOn(
+	ctx context.Context, slug, date string, offsetMinutes int, viewer Viewer,
+) (*ComponentStatusDay, error) {
+	loc := componentLocation(offsetMinutes)
+	day, err := componentDay(date, loc)
+	if err != nil {
+		return nil, err
+	}
+	from := day.UTC()
+	until := day.AddDate(0, 0, 1).UTC()
+
+	serviceID, err := s.visibleServiceID(ctx, slug, viewer)
+	if err != nil {
+		return nil, err
+	}
+
+	type row struct {
+		id   int64
+		view ComponentView
+	}
+	rows, err := s.pool.Query(ctx, `
+		select c.id, c.source_id, c.name, coalesce(c.group_name, ''), c.position,
+		       c.hidden, coalesce(cc.url, '')
+		from components c
+		left join component_checks cc on cc.component_id = c.id
+		where c.service_id = $1 and c.active
+		  and ($2::boolean or not c.hidden)
+		order by c.position, c.name`, serviceID, viewer.IsStaff)
+	if err != nil {
+		return nil, fmt.Errorf("read: component statuses %s: %w", slug, err)
+	}
+	var components []row
+	for rows.Next() {
+		var r row
+		if err := rows.Scan(&r.id, &r.view.SourceID, &r.view.Name, &r.view.Group,
+			&r.view.Position, &r.view.Hidden, &r.view.URL); err != nil {
+			rows.Close()
+			return nil, fmt.Errorf("read: scan component status: %w", err)
+		}
+		components = append(components, r)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+
+	eventRows, err := s.pool.Query(ctx, `
+		select e.component_id, e.status, e.changed_at
+		from status_events e
+		where e.service_id = $1 and e.component_id is not null and e.changed_at < $2
+		order by e.component_id, e.changed_at asc, e.id asc`, serviceID, until)
+	if err != nil {
+		return nil, fmt.Errorf("read: component statuses events %s: %w", slug, err)
+	}
+	type event struct {
+		status string
+		at     time.Time
+	}
+	eventsByComponent := map[int64][]event{}
+	for eventRows.Next() {
+		var componentID int64
+		var e event
+		if err := eventRows.Scan(&componentID, &e.status, &e.at); err != nil {
+			eventRows.Close()
+			return nil, fmt.Errorf("read: scan component status event: %w", err)
+		}
+		eventsByComponent[componentID] = append(eventsByComponent[componentID], e)
+	}
+	eventRows.Close()
+	if err := eventRows.Err(); err != nil {
+		return nil, err
+	}
+
+	out := ComponentStatusDay{Date: day.Format("2006-01-02"), Components: make([]ComponentView, 0, len(components))}
+	for _, c := range components {
+		status := ""
+		var changedAt *time.Time
+		for _, e := range eventsByComponent[c.id] {
+			if e.at.Before(from) {
+				status = e.status
+				at := e.at
+				changedAt = &at
+				continue
+			}
+			if next := worstStatus(status, e.status); next != status {
+				status = next
+				at := e.at
+				changedAt = &at
+			}
+		}
+		c.view.Status = status
+		if c.view.Status == "" {
+			c.view.Status = "unknown"
+		} else {
+			c.view.ChangedAt = changedAt
+		}
+		out.Components = append(out.Components, c.view)
+	}
+	return &out, nil
+}
+
+func componentLocation(offsetMinutes int) *time.Location {
+	if offsetMinutes < -720 {
+		offsetMinutes = -720
+	}
+	if offsetMinutes > 840 {
+		offsetMinutes = 840
+	}
+	return time.FixedZone("", offsetMinutes*60)
+}
+
+// componentDay is midnight of date in loc, or today there when date is empty.
+func componentDay(date string, loc *time.Location) (time.Time, error) {
+	if date != "" {
+		day, err := time.ParseInLocation("2006-01-02", date, loc)
+		if err != nil {
+			return time.Time{}, fmt.Errorf("read: component day %q: %w", date, err)
+		}
+		return day, nil
+	}
+	now := time.Now().In(loc)
+	return time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, loc), nil
+}
+
+// visibleServiceID applies the service visibility rule shared by the component
+// reads: the public sees public published services, owners their own rows, and
+// staff everything published.
+func (s *Store) visibleServiceID(ctx context.Context, slug string, viewer Viewer) (int64, error) {
+	var serviceID int64
+	err := s.pool.QueryRow(ctx, `
+		select s.id
+		from services s
+		where s.slug = $1 and s.active and s.status = 'published'
+		  and (s.visibility = 'public'
+		       or ($2::bigint > 0 and s.owner_id = $2)
+		       or $3::boolean)`, slug, viewer.UserID, viewer.IsStaff,
+	).Scan(&serviceID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return 0, ErrNotFound
+	}
+	if err != nil {
+		return 0, fmt.Errorf("read: visible service %s: %w", slug, err)
+	}
+	return serviceID, nil
 }
 
 // worstStatus keeps the more severe of two states for one day's bar, with an
