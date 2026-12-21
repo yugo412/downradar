@@ -218,3 +218,154 @@ func TestComponentHistoryServesSixtyDays(t *testing.T) {
 		t.Errorf("staff history of a hidden component = %d: %s", rec.Code, rec.Body.String())
 	}
 }
+
+// The history route accepts an optional end date for the sixty-day window and
+// refuses a malformed one.
+func TestComponentHistoryAcceptsEndDate(t *testing.T) {
+	st, router := testRouter(t)
+	ctx := context.Background()
+	slug := alertVendor(t, st)
+
+	id, _, err := st.PublicService(ctx, slug)
+	if err != nil {
+		t.Fatalf("PublicService: %v", err)
+	}
+	if _, err := st.ApplyReport(ctx, id, adapters.Report{
+		Global:    adapters.HealthOK,
+		FetchedAt: time.Now().UTC().AddDate(0, 0, -40),
+		Components: []adapters.ComponentStatus{
+			{SourceID: "web", Name: "Web", Position: 1, Status: adapters.HealthDegraded},
+		},
+	}); err != nil {
+		t.Fatalf("ApplyReport: %v", err)
+	}
+	if _, err := st.ApplyReport(ctx, id, adapters.Report{
+		Global:    adapters.HealthOK,
+		FetchedAt: time.Now().UTC().AddDate(0, 0, -39),
+		Components: []adapters.ComponentStatus{
+			{SourceID: "web", Name: "Web", Position: 1, Status: adapters.HealthOK},
+		},
+	}); err != nil {
+		t.Fatalf("ApplyReport second: %v", err)
+	}
+
+	loc := time.FixedZone("", 420*60)
+	end := time.Now().In(loc).AddDate(0, 0, -30).Format("2006-01-02")
+	path := "/api/v1/vendors/" + slug + "/component-history"
+	rec := call(t, router, http.MethodGet, path+"?sourceId=web&offset=420&end="+end, "", "")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("history with end = %d: %s", rec.Code, rec.Body.String())
+	}
+	var answer componentHistoryAnswer
+	if err := json.Unmarshal(rec.Body.Bytes(), &answer); err != nil {
+		t.Fatalf("decode history: %v", err)
+	}
+	if len(answer.Days) != 60 || answer.Days[59].Date != end {
+		t.Fatalf("window last = %v, want %s", answer.Days[len(answer.Days)-1], end)
+	}
+
+	if rec := call(t, router, http.MethodGet, path+"?sourceId=web&end=21-12-2026", "", ""); rec.Code != http.StatusBadRequest {
+		t.Errorf("bad end date = %d, want 400: %s", rec.Code, rec.Body.String())
+	}
+}
+
+// The past-date component status route serves reconstructed statuses for the
+// chosen day and respects visibility, hidden components and date validation.
+func TestComponentStatusesOnDate(t *testing.T) {
+	st, router := testRouter(t)
+	ctx := context.Background()
+	slug := alertVendor(t, st)
+
+	id, _, err := st.PublicService(ctx, slug)
+	if err != nil {
+		t.Fatalf("PublicService: %v", err)
+	}
+	loc := time.FixedZone("", 420*60)
+	now := time.Now().In(loc)
+	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, loc)
+	incidentDay := today.AddDate(0, 0, -5)
+	recoveryDay := today.AddDate(0, 0, -4)
+
+	if _, err := st.ApplyReport(ctx, id, adapters.Report{
+		Global:    adapters.HealthDegraded,
+		FetchedAt: incidentDay.Add(10 * time.Hour),
+		Components: []adapters.ComponentStatus{
+			{SourceID: "web", Name: "Web", Position: 1, Status: adapters.HealthMajor},
+		},
+	}); err != nil {
+		t.Fatalf("ApplyReport incident: %v", err)
+	}
+	if _, err := st.ApplyReport(ctx, id, adapters.Report{
+		Global:    adapters.HealthOK,
+		FetchedAt: recoveryDay.Add(10 * time.Hour),
+		Components: []adapters.ComponentStatus{
+			{SourceID: "web", Name: "Web", Position: 1, Status: adapters.HealthOK},
+		},
+	}); err != nil {
+		t.Fatalf("ApplyReport recovery: %v", err)
+	}
+
+	path := "/api/v1/vendors/" + slug + "/component-statuses"
+	date := incidentDay.Format("2006-01-02")
+	rec := call(t, router, http.MethodGet, path+"?date="+date+"&offset=420", "", "")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("component statuses = %d: %s", rec.Code, rec.Body.String())
+	}
+	if got := rec.Header().Get("Cache-Control"); got != "no-store" {
+		t.Errorf("Cache-Control = %q, want no-store", got)
+	}
+	var answer struct {
+		Date       string                `json:"date"`
+		Components []store.ComponentView `json:"components"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &answer); err != nil {
+		t.Fatalf("decode statuses: %v", err)
+	}
+	if answer.Date != date || len(answer.Components) != 1 || answer.Components[0].Status != "major" {
+		t.Fatalf("answer = %+v, want web major on %s", answer, date)
+	}
+
+	// A day before any recorded state comes back unknown.
+	before := today.AddDate(0, 0, -30).Format("2006-01-02")
+	rec = call(t, router, http.MethodGet, path+"?date="+before+"&offset=420", "", "")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("component statuses before history = %d: %s", rec.Code, rec.Body.String())
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &answer); err != nil {
+		t.Fatalf("decode statuses before: %v", err)
+	}
+	if len(answer.Components) != 1 || answer.Components[0].Status != "unknown" {
+		t.Errorf("before history = %+v, want unknown", answer.Components)
+	}
+
+	if rec := call(t, router, http.MethodGet, path+"?offset=420", "", ""); rec.Code != http.StatusBadRequest {
+		t.Errorf("missing date = %d, want 400", rec.Code)
+	}
+	if rec := call(t, router, http.MethodGet, path+"?date=bad&offset=420", "", ""); rec.Code != http.StatusBadRequest {
+		t.Errorf("bad date = %d, want 400", rec.Code)
+	}
+	if rec := call(t, router, http.MethodGet, "/api/v1/vendors/missing-service/component-statuses?date="+date, "", ""); rec.Code != http.StatusNotFound {
+		t.Errorf("missing service = %d, want 404", rec.Code)
+	}
+
+	staff := testUser(t, st, auth.RoleAdmin)
+	cookie := sessionFor(t, st, staff)
+	if rec := call(t, router, http.MethodPatch, "/api/v1/services/"+slug+"/components",
+		`{"sourceId":"web","hidden":true}`, cookie); rec.Code != http.StatusOK {
+		t.Fatalf("hiding the component = %d: %s", rec.Code, rec.Body.String())
+	}
+	if rec := call(t, router, http.MethodGet, path+"?date="+date+"&offset=420", "", ""); rec.Code != http.StatusOK {
+		t.Fatalf("public statuses after hiding = %d: %s", rec.Code, rec.Body.String())
+	} else if err := json.Unmarshal(rec.Body.Bytes(), &answer); err != nil {
+		t.Fatalf("decode statuses after hiding: %v", err)
+	} else if len(answer.Components) != 0 {
+		t.Errorf("public statuses after hiding = %+v, want none", answer.Components)
+	}
+	if rec := call(t, router, http.MethodGet, path+"?date="+date+"&offset=420", "", cookie); rec.Code != http.StatusOK {
+		t.Fatalf("staff statuses after hiding = %d: %s", rec.Code, rec.Body.String())
+	} else if err := json.Unmarshal(rec.Body.Bytes(), &answer); err != nil {
+		t.Fatalf("decode staff statuses after hiding: %v", err)
+	} else if len(answer.Components) != 1 || !answer.Components[0].Hidden {
+		t.Errorf("staff statuses after hiding = %+v, want hidden web", answer.Components)
+	}
+}

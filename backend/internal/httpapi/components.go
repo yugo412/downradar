@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"time"
 
 	"downradar.info/backend/internal/auth"
 	"downradar.info/backend/internal/store"
@@ -69,7 +70,8 @@ const componentHistoryDays = 60
 
 // componentHistory serves the daily status bar for one component. It is read
 // when a component row is opened, so a vendor with hundreds of components does
-// not carry every bar with the vendor response itself.
+// not carry every bar with the vendor response itself. end (YYYY-MM-DD) moves
+// the sixty-day window to end on a past date in the reader's zone.
 func (h *handlers) componentHistory(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 
@@ -89,6 +91,14 @@ func (h *handlers) componentHistory(w http.ResponseWriter, r *http.Request) {
 		offset = value
 	}
 
+	end := strings.TrimSpace(r.URL.Query().Get("end"))
+	if end != "" {
+		if _, err := time.Parse("2006-01-02", end); err != nil {
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "the end date must be in YYYY-MM-DD format"})
+			return
+		}
+	}
+
 	// A signed in owner or staff member can read the history of a private
 	// service from the same route the public page uses.
 	viewer := store.Public()
@@ -97,7 +107,7 @@ func (h *handlers) componentHistory(w http.ResponseWriter, r *http.Request) {
 	}
 
 	history, err := h.store.ComponentHistory(
-		r.Context(), r.PathValue("slug"), sourceID, viewer, componentHistoryDays, offset)
+		r.Context(), r.PathValue("slug"), sourceID, viewer, componentHistoryDays, offset, end)
 	if errors.Is(err, store.ErrNotFound) {
 		writeJSON(w, http.StatusNotFound, map[string]string{"error": "Component not found"})
 		return
@@ -107,4 +117,48 @@ func (h *handlers) componentHistory(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, history)
+}
+
+// componentStatuses serves the component list with statuses as they were on a
+// past date: the worst state each component held that day in the reader's zone,
+// reconstructed from status_events. Visibility matches the vendor page, hidden
+// components included only for staff.
+func (h *handlers) componentStatuses(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
+
+	date := strings.TrimSpace(r.URL.Query().Get("date"))
+	if date == "" {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "a date is required"})
+		return
+	}
+	if _, err := time.Parse("2006-01-02", date); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "the date must be in YYYY-MM-DD format"})
+		return
+	}
+
+	offset := 0
+	if raw := strings.TrimSpace(r.URL.Query().Get("offset")); raw != "" {
+		value, err := strconv.Atoi(raw)
+		if err != nil {
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "The offset must be a whole number of minutes"})
+			return
+		}
+		offset = value
+	}
+
+	viewer := store.Public()
+	if user, err := h.authenticate(r); err == nil {
+		viewer = store.Viewer{UserID: user.ID, IsStaff: auth.CanManageServices(user.Role)}
+	}
+
+	statuses, err := h.store.ComponentStatusesOn(r.Context(), r.PathValue("slug"), date, offset, viewer)
+	if errors.Is(err, store.ErrNotFound) {
+		writeJSON(w, http.StatusNotFound, map[string]string{"error": "Service not found"})
+		return
+	}
+	if err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, statuses)
 }

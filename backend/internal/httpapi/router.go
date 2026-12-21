@@ -220,6 +220,7 @@ func NewRouter(st *store.Store, log *slog.Logger, opts Options) http.Handler {
 	mux.HandleFunc("GET /api/v1/vendors/{slug}", h.publicRead(h.getVendor))
 	mux.HandleFunc("OPTIONS /api/v1/vendors/{slug}", h.publicRead(h.getVendor))
 	mux.HandleFunc("GET /api/v1/vendors/{slug}/component-history", h.publicRead(h.componentHistory))
+	mux.HandleFunc("GET /api/v1/vendors/{slug}/component-statuses", h.publicRead(h.componentStatuses))
 	// A group is a page a service links to, so it reads in public. Only staff
 	// may change one; those routes sit with the other staff endpoints.
 	mux.HandleFunc("GET /api/v1/groups/{slug}", h.publicRead(h.getGroup))

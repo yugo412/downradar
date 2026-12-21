@@ -48,6 +48,12 @@ export interface ComponentHistory {
   days: ComponentHistoryDay[]
 }
 
+// The component list with statuses reconstructed for one calendar day.
+export interface ComponentStatusDay {
+  date: string
+  components: ComponentStatus[]
+}
+
 export interface Incident {
   sourceId: string
   name: string
