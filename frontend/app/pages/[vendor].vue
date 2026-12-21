@@ -11,10 +11,26 @@ const { data: vendor, error, refresh } = await useFetch<VendorDetail>(
 )
 
 // A service that does not exist is a real 404, so links and search engines see
-// the right answer. Anything else, such as the API restarting, stays on this
-// page with a note: that is not the visitor's fault and it is usually brief.
+// the right answer. A group can be opened from its short form for the same
+// reason, but only after no service claims the slug. Anything else, such as the
+// API restarting, stays on this page with a note: that is not the visitor's
+// fault and it is usually brief.
 if (error.value?.statusCode === 404) {
-  throw createError({ statusCode: 404, statusMessage: 'Service not found', fatal: true })
+  let hasGroup = false
+  try {
+    const res = await $fetch<{ group: unknown }>(`/api/v1/groups/${slug.value}`)
+    hasGroup = Boolean(res?.group)
+  } catch {
+    hasGroup = false
+  }
+  if (hasGroup) {
+    await navigateTo(
+      { path: `/groups/${slug.value}`, query: route.query, hash: route.hash },
+      { redirectCode: 301 },
+    )
+  } else {
+    throw createError({ statusCode: 404, statusMessage: 'Service not found', fatal: true })
+  }
 }
 
 const isMonitor = computed(() => vendor.value?.kind === 'monitor')
