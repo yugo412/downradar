@@ -510,11 +510,62 @@ function compareComponents(a: ComponentStatus, b: ComponentStatus): number {
   return (left - right) * (sortAsc.value ? 1 : -1)
 }
 
-const shownComponents = computed(() => {
-  const rows = statusFilter.value.length
-    ? visibilityMatched.value.filter((c) => statusFilter.value.includes(c.status))
-    : visibilityMatched.value
-  return [...rows].sort(compareComponents)
+const filteredComponents = computed(() => {
+  if (!statusFilter.value.length) return visibilityMatched.value
+  return visibilityMatched.value.filter((c) => statusFilter.value.includes(c.status))
+})
+
+const shownComponents = computed(() => [...filteredComponents.value].sort(compareComponents))
+
+type ComponentGroup = {
+  key: string
+  name: string
+  components: ComponentStatus[]
+}
+
+function groupKey(component: ComponentStatus): string {
+  const name = (component.group ?? '').trim()
+  return name ? `group:${name}` : 'ungrouped'
+}
+
+// A vendor that reports component groups gets a heading row per group, in the
+// order the API sent them. Rows sort within each group, and a vendor with no
+// groups keeps one unheaded flat list.
+const shownGroups = computed<ComponentGroup[]>(() => {
+  const hasGroups = filteredComponents.value.some((c) => (c.group ?? '').trim() !== '')
+  if (!hasGroups) {
+    return [{ key: 'ungrouped', name: '', components: shownComponents.value }]
+  }
+
+  const sections = new Map<string, ComponentGroup>()
+  for (const component of shownComponents.value) {
+    const key = groupKey(component)
+    let section = sections.get(key)
+    if (!section) {
+      section = {
+        key,
+        name: key === 'ungrouped' ? '' : (component.group ?? '').trim(),
+        components: [],
+      }
+      sections.set(key, section)
+    }
+    section.components.push(component)
+  }
+
+  const ordered: ComponentGroup[] = []
+  const seen = new Set<string>()
+  for (const component of components.value) {
+    const key = groupKey(component)
+    const section = sections.get(key)
+    if (!section || seen.has(key)) continue
+    seen.add(key)
+    ordered.push(section)
+  }
+  for (const [key, section] of sections) {
+    if (!seen.has(key)) ordered.push(section)
+  }
+
+  return ordered
 })
 </script>
 
@@ -696,112 +747,124 @@ const shownComponents = computed(() => {
               </tr>
             </thead>
             <tbody>
-              <template v-for="c in shownComponents" :key="c.sourceId">
-                <tr>
-                  <td class="font-medium">
-                    <button
-                      type="button"
-                      class="link inline-flex items-center gap-1 text-left"
-                      :aria-expanded="openHistory === c.sourceId"
-                      :aria-controls="`component-history-${c.sourceId}`"
-                      @click="toggleHistory(c)"
-                    >
-                      <svg
-                        class="h-3.5 w-3.5 shrink-0 transition-transform"
-                        :class="openHistory === c.sourceId ? 'rotate-90' : ''"
-                        viewBox="0 0 20 20"
-                        fill="currentColor"
-                        aria-hidden="true"
-                      >
-                        <path
-                          fill-rule="evenodd"
-                          d="M7.21 14.77a.75.75 0 01.02-1.06L11.168 10 7.23 6.29a.75.75 0 111.04-1.08l4.5 4.25a.75.75 0 010 1.08l-4.5 4.25a.75.75 0 01-1.06-.02z"
-                          clip-rule="evenodd"
-                        />
-                      </svg>
-                      {{ c.name }}
-                    </button>
-                    <span v-if="c.hidden" class="badge badge-ghost badge-sm ml-1">Hidden</span>
-                    <div
-                      v-if="c.url && isOwner"
-                      class="mt-0.5 break-all font-mono text-xs font-normal opacity-50"
-                    >
-                      {{ c.url }}
-                      <span class="ml-1 badge badge-ghost badge-xs">Visible only to you</span>
-                    </div>
-                  </td>
-                  <td><StatusBadge :status="c.status" size="sm" /></td>
-                  <td class="whitespace-nowrap text-right text-sm opacity-60">
-                    <LiveAgo :at="c.changedAt" />
-                  </td>
+              <template v-for="section in shownGroups" :key="section.key">
+                <tr v-if="section.name" class="bg-base-200">
+                  <th colspan="3" scope="colgroup" class="py-2 text-sm font-semibold">
+                    <span class="inline-flex items-baseline gap-2">
+                      {{ section.name }}
+                      <span class="text-xs font-normal tabular-nums opacity-60">
+                        {{ section.components.length }}
+                      </span>
+                    </span>
+                  </th>
                 </tr>
-                <tr v-if="openHistory === c.sourceId" :id="`component-history-${c.sourceId}`">
-                  <td colspan="3" class="bg-base-200/30">
-                    <div class="rounded-box border border-base-300 bg-base-100 p-4">
-                      <div class="flex flex-wrap items-center justify-between gap-2 text-sm">
-                        <div class="flex flex-wrap items-center gap-2">
-                          <span class="font-medium">{{ c.name }}</span>
-                          <span :class="statusMeta(c.status).ink">
-                            {{ statusMeta(c.status).label }}
-                          </span>
-                        </div>
-                        <button
-                          v-if="canManageServices"
-                          type="button"
-                          class="btn btn-ghost btn-xs"
-                          :disabled="hideBusy === c.sourceId"
-                          @click="setComponentHidden(c, !c.hidden)"
+                <template v-for="c in section.components" :key="c.sourceId">
+                  <tr>
+                    <td class="font-medium">
+                      <button
+                        type="button"
+                        class="link inline-flex items-center gap-1 text-left"
+                        :aria-expanded="openHistory === c.sourceId"
+                        :aria-controls="`component-history-${c.sourceId}`"
+                        @click="toggleHistory(c)"
+                      >
+                        <svg
+                          class="h-3.5 w-3.5 shrink-0 transition-transform"
+                          :class="openHistory === c.sourceId ? 'rotate-90' : ''"
+                          viewBox="0 0 20 20"
+                          fill="currentColor"
+                          aria-hidden="true"
                         >
-                          <span
-                            v-if="hideBusy === c.sourceId"
-                            class="loading loading-spinner loading-xs"
+                          <path
+                            fill-rule="evenodd"
+                            d="M7.21 14.77a.75.75 0 01.02-1.06L11.168 10 7.23 6.29a.75.75 0 111.04-1.08l4.5 4.25a.75.75 0 010 1.08l-4.5 4.25a.75.75 0 01-1.06-.02z"
+                            clip-rule="evenodd"
                           />
-                          {{ c.hidden ? 'Show on the page' : 'Hide from the page' }}
-                        </button>
-                      </div>
-
+                        </svg>
+                        {{ c.name }}
+                      </button>
+                      <span v-if="c.hidden" class="badge badge-ghost badge-sm ml-1">Hidden</span>
                       <div
-                        v-if="historyBusy === c.sourceId"
-                        class="flex justify-center py-6"
+                        v-if="c.url && isOwner"
+                        class="mt-0.5 break-all font-mono text-xs font-normal opacity-50"
                       >
-                        <span class="loading loading-spinner loading-sm" />
+                        {{ c.url }}
+                        <span class="ml-1 badge badge-ghost badge-xs">Visible only to you</span>
                       </div>
-                      <p
-                        v-else-if="historyError"
-                        role="alert"
-                        class="py-4 text-sm text-error"
-                      >
-                        {{ historyError }}
-                      </p>
-                      <template v-else-if="openHistoryData">
-                        <div
-                          class="mt-3 flex h-8 items-stretch gap-[2px]"
-                          role="img"
-                          :aria-label="`Status history of ${c.name} over the last ${openHistoryData.days.length} days`"
-                        >
-                          <div
-                            v-for="day in openHistoryData.days"
-                            :key="day.date"
-                            class="tooltip tooltip-top min-w-0 flex-1"
-                            :data-tip="dayTooltip(day)"
+                    </td>
+                    <td><StatusBadge :status="c.status" size="sm" /></td>
+                    <td class="whitespace-nowrap text-right text-sm opacity-60">
+                      <LiveAgo :at="c.changedAt" />
+                    </td>
+                  </tr>
+                  <tr v-if="openHistory === c.sourceId" :id="`component-history-${c.sourceId}`">
+                    <td colspan="3" class="bg-base-200/30">
+                      <div class="rounded-box border border-base-300 bg-base-100 p-4">
+                        <div class="flex flex-wrap items-center justify-between gap-2 text-sm">
+                          <div class="flex flex-wrap items-center gap-2">
+                            <span class="font-medium">{{ c.name }}</span>
+                            <span :class="statusMeta(c.status).ink">
+                              {{ statusMeta(c.status).label }}
+                            </span>
+                          </div>
+                          <button
+                            v-if="canManageServices"
+                            type="button"
+                            class="btn btn-ghost btn-xs"
+                            :disabled="hideBusy === c.sourceId"
+                            @click="setComponentHidden(c, !c.hidden)"
                           >
                             <span
-                              class="block h-full w-full rounded-[2px]"
-                              :class="historyClass(day.status)"
+                              v-if="hideBusy === c.sourceId"
+                              class="loading loading-spinner loading-xs"
                             />
-                          </div>
+                            {{ c.hidden ? 'Show on the page' : 'Hide from the page' }}
+                          </button>
                         </div>
-                        <div class="mt-2 flex items-center justify-between text-xs opacity-60">
-                          <span>{{ openHistoryData.days.length }} Days Ago</span>
-                          <span>Today</span>
+
+                        <div
+                          v-if="historyBusy === c.sourceId"
+                          class="flex justify-center py-6"
+                        >
+                          <span class="loading loading-spinner loading-sm" />
                         </div>
-                        <p v-if="openHistoryEmpty" class="mt-2 text-xs opacity-60">
-                          No status has been recorded for this component yet.
+                        <p
+                          v-else-if="historyError"
+                          role="alert"
+                          class="py-4 text-sm text-error"
+                        >
+                          {{ historyError }}
                         </p>
-                      </template>
-                    </div>
-                  </td>
-                </tr>
+                        <template v-else-if="openHistoryData">
+                          <div
+                            class="mt-3 flex h-8 items-stretch gap-[2px]"
+                            role="img"
+                            :aria-label="`Status history of ${c.name} over the last ${openHistoryData.days.length} days`"
+                          >
+                            <div
+                              v-for="day in openHistoryData.days"
+                              :key="day.date"
+                              class="tooltip tooltip-top min-w-0 flex-1"
+                              :data-tip="dayTooltip(day)"
+                            >
+                              <span
+                                class="block h-full w-full rounded-[2px]"
+                                :class="historyClass(day.status)"
+                              />
+                            </div>
+                          </div>
+                          <div class="mt-2 flex items-center justify-between text-xs opacity-60">
+                            <span>{{ openHistoryData.days.length }} Days Ago</span>
+                            <span>Today</span>
+                          </div>
+                          <p v-if="openHistoryEmpty" class="mt-2 text-xs opacity-60">
+                            No status has been recorded for this component yet.
+                          </p>
+                        </template>
+                      </div>
+                    </td>
+                  </tr>
+                </template>
               </template>
               <tr v-if="!shownComponents.length">
                 <td colspan="3" class="text-center opacity-60">
