@@ -41,6 +41,7 @@ import (
 	_ "downradar.info/backend/internal/adapters/twogis"
 	_ "downradar.info/backend/internal/adapters/uptimerobot"
 	_ "downradar.info/backend/internal/adapters/vocalstack"
+	_ "downradar.info/backend/internal/adapters/vpsdime"
 	_ "downradar.info/backend/internal/adapters/xai"
 	_ "downradar.info/backend/internal/adapters/xbox"
 )
