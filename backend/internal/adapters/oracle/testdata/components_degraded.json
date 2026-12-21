@@ -1,0 +1,23 @@
+{
+ "realm": "OC1",
+ "regionHealthReports": [
+  {
+   "regionId": "00000000-0000-0000-0000-000000000001",
+   "regionName": "Test Region (Synthetic)",
+   "regionCanonicalName": "test-region-1",
+   "geographicAreaName": "Test",
+   "serviceHealthReports": [
+    {"serviceId": "10000000-0000-0000-0000-000000000001", "serviceName": "Compute", "serviceCanonicalName": "oci-compute", "serviceCategoryId": "c1", "serviceCategoryName": "Cloud Services", "serviceStatus": "NormalPerformance", "incidents": []},
+    {"serviceId": "10000000-0000-0000-0000-000000000002", "serviceName": "Networking", "serviceCanonicalName": "networking", "serviceCategoryId": "c1", "serviceCategoryName": "Cloud Services", "serviceStatus": "Normal", "incidents": []},
+    {"serviceId": "10000000-0000-0000-0000-000000000003", "serviceName": "Object Storage", "serviceCanonicalName": "oci-object-storage", "serviceCategoryId": "c1", "serviceCategoryName": "Cloud Services", "serviceStatus": "Informational", "incidents": []},
+    {"serviceId": "10000000-0000-0000-0000-000000000004", "serviceName": "Database", "serviceCanonicalName": "oci-database", "serviceCategoryId": "c1", "serviceCategoryName": "Cloud Services", "serviceStatus": "ServiceDisruption", "incidents": []},
+    {"serviceId": "10000000-0000-0000-0000-000000000005", "serviceName": "Functions", "serviceCanonicalName": "functions", "serviceCategoryId": "c1", "serviceCategoryName": "Cloud Services", "serviceStatus": "Degraded", "incidents": []},
+    {"serviceId": "10000000-0000-0000-0000-000000000006", "serviceName": "Load Balancing", "serviceCanonicalName": "oci-load-balancing", "serviceCategoryId": "c1", "serviceCategoryName": "Cloud Services", "serviceStatus": "ServiceDown", "incidents": []},
+    {"serviceId": "10000000-0000-0000-0000-000000000007", "serviceName": "DNS", "serviceCanonicalName": "oci-dns", "serviceCategoryId": "c1", "serviceCategoryName": "Cloud Services", "serviceStatus": "Down", "incidents": []},
+    {"serviceId": "10000000-0000-0000-0000-000000000008", "serviceName": "Vault", "serviceCanonicalName": "oci-vault", "serviceCategoryId": "c1", "serviceCategoryName": "Cloud Services", "serviceStatus": "ServiceNotAvailable", "incidents": []},
+    {"serviceId": "10000000-0000-0000-0000-000000000009", "serviceName": "Monitoring", "serviceCanonicalName": "oci-monitoring", "serviceCategoryId": "c1", "serviceCategoryName": "Cloud Services", "serviceStatus": "Maintenance", "incidents": []},
+    {"serviceId": "10000000-0000-0000-0000-000000000010", "serviceName": "Mystery Service", "serviceCanonicalName": "mystery-service", "serviceCategoryId": "c2", "serviceCategoryName": "Other", "serviceStatus": "SomethingNew", "incidents": []}
+   ]
+  }
+ ]
+}

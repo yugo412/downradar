@@ -464,6 +464,17 @@ profiles:
     active_interval_seconds: 300
     visible: false
 
+  # Oracle Cloud Infrastructure publishes health for every region in one large
+  # JSON document, with each region's services as its components and a shared
+  # incident RSS feed. Each service is one region, named by its endpoint, so
+  # the profile is hidden and kept out of the detect queue.
+  oracle-cloud:
+    kind: oracle
+    description: Oracle Cloud Infrastructure's regional status, read from its status JSON and incident feed.
+    poll_interval_seconds: 900
+    active_interval_seconds: 300
+    visible: false
+
   # VPSDime's status page is rendered on the server with no JSON API. Its
   # location table, overall status line and incident records are read from the
   # html. Hidden because it can only ever be VPSDime's own page, so it is kept
