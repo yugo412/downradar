@@ -453,6 +453,17 @@ profiles:
     active_interval_seconds: 300
     visible: false
 
+  # Alibaba Cloud publishes health per region. Each service is one region, whose
+  # products are its components grouped by Alibaba's categories, and its active
+  # events are the region's incidents. The region is the service endpoint, so
+  # the profile is hidden and kept out of the detect queue.
+  alibaba-cloud:
+    kind: alibaba
+    description: Alibaba Cloud's regional health dashboard, read from its own JSON API.
+    poll_interval_seconds: 900
+    active_interval_seconds: 300
+    visible: false
+
   # A profile to choose by hand, not one the detect queue can reach: it answers
   # for any url that is up, so in the queue it would take every page no other
   # profile could read. There is no status page behind it either, the target is
