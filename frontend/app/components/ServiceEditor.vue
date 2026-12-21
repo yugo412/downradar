@@ -177,6 +177,7 @@ async function saveMonitor(payload: MonitorFormPayload) {
             :can-choose-profile="canManageServices"
             :show-slug="canManageServices"
             :show-group="canManageServices"
+            :can-create-group="canManageServices"
             submit-label="Save changes"
             :busy="busy"
             :error="error"

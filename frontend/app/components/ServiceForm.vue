@@ -25,6 +25,8 @@ const props = withDefaults(
     showSlug?: boolean
     // Only staff may put a service into a group; the picker autocompletes one.
     showGroup?: boolean
+    // Creating a group inline is staff-only, like the picker itself.
+    canCreateGroup?: boolean
   }>(),
   {
     initial: null,
@@ -37,6 +39,7 @@ const props = withDefaults(
     canChooseProfile: true,
     showSlug: false,
     showGroup: false,
+    canCreateGroup: false,
   },
 )
 
@@ -272,6 +275,7 @@ function onSubmit() {
       v-if="showGroup"
       v-model="groupId"
       :initial-name="initial?.groupName ?? ''"
+      :can-create="canCreateGroup"
     />
 
     <label v-if="showVisibility" class="form-control w-full">

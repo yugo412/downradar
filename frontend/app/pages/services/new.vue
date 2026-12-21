@@ -77,6 +77,7 @@ async function save(payload: ServicePayload) {
         :show-visibility="true"
         :can-choose-profile="canManageServices"
         :show-group="canManageServices"
+        :can-create-group="canManageServices"
         submit-label="Add service"
         :busy="busy"
         :error="error"
