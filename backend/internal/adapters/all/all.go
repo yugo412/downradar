@@ -24,6 +24,7 @@ import (
 	_ "downradar.info/backend/internal/adapters/microsoft"
 	_ "downradar.info/backend/internal/adapters/midtrans"
 	_ "downradar.info/backend/internal/adapters/opencode"
+	_ "downradar.info/backend/internal/adapters/oracle"
 	_ "downradar.info/backend/internal/adapters/pagerduty"
 	_ "downradar.info/backend/internal/adapters/paypal"
 	_ "downradar.info/backend/internal/adapters/ping"
