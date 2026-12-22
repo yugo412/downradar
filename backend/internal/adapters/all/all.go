@@ -16,6 +16,7 @@ import (
 	_ "downradar.info/backend/internal/adapters/flashduty"
 	_ "downradar.info/backend/internal/adapters/google"
 	_ "downradar.info/backend/internal/adapters/hund"
+	_ "downradar.info/backend/internal/adapters/ibm"
 	_ "downradar.info/backend/internal/adapters/indodax"
 	_ "downradar.info/backend/internal/adapters/instatus"
 	_ "downradar.info/backend/internal/adapters/kunavo"
