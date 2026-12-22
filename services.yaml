@@ -512,6 +512,18 @@ profiles:
     active_interval_seconds: 300
     visible: false
 
+  # Hetzner's status page is a Next.js app whose systems, locations and notices
+  # live in __NEXT_DATA__, with an English Atom feed beside it. Each service
+  # names a location or system as its endpoint and reports the systems under it
+  # as components. Hidden because it is only ever Hetzner's page and needs the
+  # endpoint.
+  hetzner:
+    kind: hetzner
+    description: Hetzner's status page, read from its embedded systems and incident feed.
+    poll_interval_seconds: 900
+    active_interval_seconds: 300
+    visible: false
+
   # A profile to choose by hand, not one the detect queue can reach: it answers
   # for any url that is up, so in the queue it would take every page no other
   # profile could read. There is no status page behind it either, the target is

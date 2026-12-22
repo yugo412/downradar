@@ -1,0 +1,106 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+  <feed xmlns="http://www.w3.org/2005/Atom">
+      <title>Hetzner Online GmbH - Status-Webseite</title>
+      <id>https://status.hetzner.com/</id>
+      <link href="https://status.hetzner.com/en.atom" rel="self" type="application/atom+xml" />
+      <link href="https://status.hetzner.com" rel="alternate" type="text/html" />
+      <icon>https://status.hetzner.com/favicon.ico</icon>
+      <updated>2026-12-21T14:53:04+00:00</updated>
+      <author>
+        <name>Hetzner Online GmbH</name>
+      </author>
+      
+  <entry>
+    <id>https://status.hetzner.com/24d2e841-c44b-4bc6-a51a-4df19ca67c42/1</id>
+    <updated>2026-11-25T16:33:57+00:00</updated>
+    <link href="https://status.hetzner.com/incident/24d2e841-c44b-4bc6-a51a-4df19ca67c42" />
+    <title>Fault of vSwitch coupling</title>
+    <category term="vSwitch"/>
+    
+  <content type="xhtml">
+    <div xmlns="http://www.w3.org/1999/xhtml">
+      <p>Start: 2026-11-25T14:18:00+00:00</p>
+      
+      <p>The vSwitch-Coupling is faulty. Network connections via a vSwitch may be interrupted. Only networks/servers explicitly using a vSwitch are affected.
+
+When using the vSwitch-Coupling, changes may not be configured correctly on the gateways, leading to connectivity loss from dedicated servers to cloud servers. This can either happen, when actively doing changes to a private network, or when a cloud server is being migrated to another vHost.</p>
+      
+    <strong>In_progress</strong>
+    <small>2026-12-14T17:35:50+00:00</small>
+    <p>Unfortunately, the situation has not changed.
+
+Currently, there are only a few remediation options available:
+
+The first is removing any affected cloud server from the private network, and reattach it again.
+Note, this might change the IP address the cloud server uses within the private network, unless you specify it explicitly, when reattaching it. This is possible via the attach dialog from the network/subnet via.
+
+As second resort, you can remove and reattach the vSwitch cloud coupling, which will impact the entire connectivity between any connected cloud server or load balancer and dedicated server. Note, that between removing the coupling and recreating it, you should wait 3-4 minutes for all state to flush.
+
+The third option is opening a ticket for the affected cloud server, so we can migrate it to another vHost.
+
+Exposing private network routes to a vSwitch should not cause impact for any cloud server or load balancer.
+
+We will post an update as soon as new information becomes available.</p>
+    </div>
+  </content>
+  
+  </entry>
+<entry>
+    <id>https://status.hetzner.com/e57931e9-9167-481c-b306-0bf2d9461937/0</id>
+    <updated>2026-12-18T12:51:55+00:00</updated>
+    <link href="https://status.hetzner.com/incident/e57931e9-9167-481c-b306-0bf2d9461937" />
+    <title>Object Storage FSN: The creation of new buckets will be temporarily unavailable from 4 January 2027</title>
+    <category term="Object Storage"/>
+    
+  <content type="xhtml">
+    <div xmlns="http://www.w3.org/1999/xhtml">
+      <p>Start: 2026-12-18T12:47:39+00:00</p>
+      
+      <p>Due to the sharp rise in demand at our FSN site, it will temporarily not be possible to create new buckets at this site from 4 January 2027 at 13:00 CET. Existing buckets are not affected by this and will remain fully available.
+
+We are already in the process of expanding capacity at FSN and expect the expansion to be completed in around four weeks. We will publish an update here as soon as new buckets can be created again.
+
+In the meantime, please use our NBG or HEL locations to create new buckets.
+
+Thank you for your understanding.</p>
+      
+    </div>
+  </content>
+  
+  </entry>
+<entry>
+    <id>https://status.hetzner.com/b02fe7ad-eff7-4bef-aa9a-25283513b13b/0</id>
+    <updated>2026-12-21T10:44:30+00:00</updated>
+    <link href="https://status.hetzner.com/incident/b02fe7ad-eff7-4bef-aa9a-25283513b13b" />
+    <title>Limited Support Hours During the Holiday Season</title>
+    <category term="Support"/>
+    
+  <content type="xhtml">
+    <div xmlns="http://www.w3.org/1999/xhtml">
+      <p>Start: 2026-12-23T23:00:00+00:00</p>
+      <p>Ends on: 2027-01-06T22:59:00+00:00</p>
+      <p>During the Christmas and New Year holidays, including Epiphany, the following limited support hours will apply:
+
+- Thursday, 24 December 2026: until 12 noon
+- Friday to Sunday, 25–27 December 2026: no phone support
+- Monday to Wednesday, 28–30 December 2026: regular support hours (8 am–6 pm)
+- Thursday, 31 December 2026: until 12 noon
+- Friday, 1 January 2027: no phone support
+- Wednesday, 6 January 2027: no phone support
+
+Please note that response times for written support requests may also be longer than usual during the holiday period.
+
+Our data center teams will continue to ensure the operation of our infrastructure and the prompt resolution of technical issues around the clock throughout the holidays.
+
+Customers with a dedicated server that includes phone support can continue to contact our technical support team by phone or by submitting a support request. The direct phone number can be found in Robot under the “Support” menu of the respective server.
+
+Customers with managed servers can continue to access our fee-based on-call support service via the konsoleH administration interface.
+
+We would like to thank you for your trust and cooperation throughout this year. We wish you and your families a wonderful holiday season and a happy New Year, and we look forward to continuing to support you in 2027.</p>
+      
+    </div>
+  </content>
+  
+  </entry>
+  </feed>
