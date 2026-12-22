@@ -548,3 +548,13 @@ profiles:
     description: Watches any web address by asking for it, for a service with no status page.
     poll_interval_seconds: 900
     active_interval_seconds: 300
+
+  # Vultr publishes one shared status document for all of its regions. Each
+  # service names a region endpoint, so the profile is hidden and kept out of
+  # the detect queue.
+  vultr:
+    kind: vultr
+    description: Vultr's server status, read per region from its status JSON document.
+    poll_interval_seconds: 900
+    active_interval_seconds: 300
+    visible: false
