@@ -1,0 +1,41 @@
+[
+ {
+  "date": "1790000000",
+  "arn": "arn:aws:health:us-east-1::event/EC2/AWS_EC2_OPERATIONAL_ISSUE/SYNTH1",
+  "region_name": "N. Virginia",
+  "status": "2",
+  "service": "ec2-us-east-1",
+  "service_name": "Amazon Elastic Compute Cloud",
+  "summary": "Synthetic degradation",
+  "event_log": [
+   {
+    "summary": "Synthetic",
+    "message": "testing",
+    "status": 2,
+    "timestamp": 1790000000
+   }
+  ],
+  "impacted_services": {
+   "ec2-us-east-1": {
+    "service_name": "Amazon Elastic Compute Cloud",
+    "current": "2",
+    "max": "2"
+   },
+   "s3-us-east-1": {
+    "service_name": "Amazon Simple Storage Service",
+    "current": "1",
+    "max": "1"
+   },
+   "cloudwatch-us-east-1": {
+    "service_name": "Amazon CloudWatch",
+    "current": "0",
+    "max": "1"
+   },
+   "route53": {
+    "service_name": "Amazon Route 53",
+    "current": "3",
+    "max": "3"
+   }
+  }
+ }
+]

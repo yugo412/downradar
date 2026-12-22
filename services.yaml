@@ -296,10 +296,12 @@ profiles:
     visible: false
 
   # AWS Health Dashboard is a single-page app whose current events come from a
-  # UTF-16 JSON document. Hidden because it can only ever be AWS's page.
+  # UTF-16 JSON document and whose service catalog is shared by every region.
+  # Each service names a region endpoint or global. Hidden because it needs a
+  # region endpoint and is not offered for automatic detection.
   aws:
     kind: aws
-    description: AWS Health Dashboard, read from its current events.
+    description: AWS Health Dashboard, read per region or global from its service catalog and current events.
     poll_interval_seconds: 900
     active_interval_seconds: 300
     visible: false

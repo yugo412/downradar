@@ -1,0 +1,2729 @@
+{
+ "multipleservices-us-east-1": [
+  {
+   "summary": "[RESOLVED] Increased Connectivity issues in US-EAST-1",
+   "arn": "arn:aws:health:us-east-1::event/MULTIPLE_SERVICES/AWS_MULTIPLE_SERVICES_OPERATIONAL_ISSUE/AWS_MULTIPLE_SERVICES_OPERATIONAL_ISSUE_7EB95_9ACD11D39CE",
+   "status": "1",
+   "date": "1794746282",
+   "event_log": [
+    {
+     "message": "We are seeing significant signs of recovery and are continuing to monitor for full recovery.",
+     "summary": "Increased Connectivity issues in US-EAST-1",
+     "status": "1",
+     "timestamp": 1794753176
+    },
+    {
+     "message": "Between 3:05 AM and 6:10 AM PST we experienced signup errors, authentication issues, and connectivity issues in the US-EAST-1 Region. Customers using IAM Identity Center for aut...",
+     "summary": "[RESOLVED] Increased Connectivity issues in US-EAST-1",
+     "status": "0",
+     "timestamp": 1794754409
+    }
+   ],
+   "impacted_services": {
+    "awsiotdevicemanagement-us-east-1": {
+     "service_name": "AWS IoT Device Management",
+     "current": "0",
+     "max": "1"
+    },
+    "cloudwatch-us-east-1": {
+     "service_name": "Amazon CloudWatch",
+     "current": "0",
+     "max": "1"
+    },
+    "connect-us-east-1": {
+     "service_name": "Amazon Connect",
+     "current": "0",
+     "max": "1"
+    },
+    "elasticsearch-us-east-1": {
+     "service_name": "Amazon OpenSearch Service",
+     "current": "0",
+     "max": "1"
+    },
+    "elb-us-east-1": {
+     "service_name": "Amazon Elastic Load Balancing",
+     "current": "0",
+     "max": "1"
+    },
+    "iamidentitycenter-us-east-1": {
+     "service_name": "AWS IAM Identity Center",
+     "current": "0",
+     "max": "1"
+    },
+    "kiro-us-east-1": {
+     "service_name": "Kiro",
+     "current": "0",
+     "max": "1"
+    },
+    "natgateway-us-east-1": {
+     "service_name": "AWS NAT Gateway",
+     "current": "0",
+     "max": "1"
+    },
+    "signup": {
+     "service_name": "AWS Sign Up",
+     "current": "0",
+     "max": "1"
+    },
+    "state-us-east-1": {
+     "service_name": "AWS Step Functions",
+     "current": "0",
+     "max": "1"
+    },
+    "vpclattice-us-east-1": {
+     "service_name": "Amazon VPC Lattice",
+     "current": "0",
+     "max": "1"
+    }
+   },
+   "impacted_service_status_changes": [
+    {
+     "service": "awsiotdevicemanagement-us-east-1",
+     "service_name": "AWS IoT Device Management",
+     "previous_status": "0",
+     "current_status": "1",
+     "timestamp": 1794746282000
+    },
+    {
+     "service": "cloudwatch-us-east-1",
+     "service_name": "Amazon CloudWatch",
+     "previous_status": "0",
+     "current_status": "1",
+     "timestamp": 1794746282000
+    },
+    {
+     "service": "connect-us-east-1",
+     "service_name": "Amazon Connect",
+     "previous_status": "0",
+     "current_status": "1",
+     "timestamp": 1794746282000
+    },
+    {
+     "service": "elasticsearch-us-east-1",
+     "service_name": "Amazon OpenSearch Service",
+     "previous_status": "0",
+     "current_status": "1",
+     "timestamp": 1794746282000
+    },
+    {
+     "service": "elb-us-east-1",
+     "service_name": "Amazon Elastic Load Balancing",
+     "previous_status": "0",
+     "current_status": "1",
+     "timestamp": 1794746282000
+    },
+    {
+     "service": "iamidentitycenter-us-east-1",
+     "service_name": "AWS IAM Identity Center",
+     "previous_status": "0",
+     "current_status": "1",
+     "timestamp": 1794746282000
+    },
+    {
+     "service": "kiro-us-east-1",
+     "service_name": "Kiro",
+     "previous_status": "0",
+     "current_status": "1",
+     "timestamp": 1794746282000
+    },
+    {
+     "service": "natgateway-us-east-1",
+     "service_name": "AWS NAT Gateway",
+     "previous_status": "0",
+     "current_status": "1",
+     "timestamp": 1794746282000
+    },
+    {
+     "service": "signup",
+     "service_name": "AWS Sign Up",
+     "previous_status": "0",
+     "current_status": "1",
+     "timestamp": 1794746282000
+    },
+    {
+     "service": "state-us-east-1",
+     "service_name": "AWS Step Functions",
+     "previous_status": "0",
+     "current_status": "1",
+     "timestamp": 1794746282000
+    },
+    {
+     "service": "vpclattice-us-east-1",
+     "service_name": "Amazon VPC Lattice",
+     "previous_status": "0",
+     "current_status": "1",
+     "timestamp": 1794746282000
+    },
+    {
+     "service": "awsiotdevicemanagement-us-east-1",
+     "service_name": "AWS IoT Device Management",
+     "previous_status": "1",
+     "current_status": "0",
+     "timestamp": 1794754409000
+    },
+    {
+     "service": "cloudwatch-us-east-1",
+     "service_name": "Amazon CloudWatch",
+     "previous_status": "1",
+     "current_status": "0",
+     "timestamp": 1794754409000
+    },
+    {
+     "service": "connect-us-east-1",
+     "service_name": "Amazon Connect",
+     "previous_status": "1",
+     "current_status": "0",
+     "timestamp": 1794754409000
+    },
+    {
+     "service": "elasticsearch-us-east-1",
+     "service_name": "Amazon OpenSearch Service",
+     "previous_status": "1",
+     "current_status": "0",
+     "timestamp": 1794754409000
+    },
+    {
+     "service": "elb-us-east-1",
+     "service_name": "Amazon Elastic Load Balancing",
+     "previous_status": "1",
+     "current_status": "0",
+     "timestamp": 1794754409000
+    },
+    {
+     "service": "iamidentitycenter-us-east-1",
+     "service_name": "AWS IAM Identity Center",
+     "previous_status": "1",
+     "current_status": "0",
+     "timestamp": 1794754409000
+    },
+    {
+     "service": "kiro-us-east-1",
+     "service_name": "Kiro",
+     "previous_status": "1",
+     "current_status": "0",
+     "timestamp": 1794754409000
+    },
+    {
+     "service": "natgateway-us-east-1",
+     "service_name": "AWS NAT Gateway",
+     "previous_status": "1",
+     "current_status": "0",
+     "timestamp": 1794754409000
+    },
+    {
+     "service": "signup",
+     "service_name": "AWS Sign Up",
+     "previous_status": "1",
+     "current_status": "0",
+     "timestamp": 1794754409000
+    },
+    {
+     "service": "state-us-east-1",
+     "service_name": "AWS Step Functions",
+     "previous_status": "1",
+     "current_status": "0",
+     "timestamp": 1794754409000
+    },
+    {
+     "service": "vpclattice-us-east-1",
+     "service_name": "Amazon VPC Lattice",
+     "previous_status": "1",
+     "current_status": "0",
+     "timestamp": 1794754409000
+    }
+   ]
+  }
+ ],
+ "billingconsole": [
+  {
+   "summary": "[RESOLVED] Inaccurate Estimated Billing Data",
+   "arn": "arn:aws:health:global::event/BILLING/AWS_BILLING_OPERATIONAL_ISSUE/AWS_BILLING_OPERATIONAL_ISSUE_47B68_BACBD91434F",
+   "status": "1",
+   "date": "1784277216",
+   "event_log": [
+    {
+     "message": "We continue to make substantial progress toward resolving the issue affecting estimated cost and usage data displayed in the Billing and Cost Management Console. Our mitigation ...",
+     "summary": "Inaccurate Estimated Billing Data",
+     "status": "1",
+     "timestamp": 1784361935
+    },
+    {
+     "message": "Between July 16 at 7:38 PM PDT and July 18 at 6:00 AM PDT, we began displaying incorrect estimated billing data in the Billing and Cost Management Console, including the Cost an...",
+     "summary": "[RESOLVED] Inaccurate Estimated Billing Data",
+     "status": "0",
+     "timestamp": 1784383061
+    }
+   ]
+  }
+ ],
+ "multipleservices-me-central-1": [
+  {
+   "summary": "Region Availability",
+   "arn": "arn:aws:health:me-central-1::event/MULTIPLE_SERVICES/AWS_MULTIPLE_SERVICES_OPERATIONAL_ISSUE/AWS_MULTIPLE_SERVICES_OPERATIONAL_ISSUE_5E6B8_EF2498889B5",
+   "status": "3",
+   "date": "1772369485",
+   "event_log": [
+    {
+     "message": "We are providing an update on the ongoing service disruption. The Middle East (UAE) Region (ME-CENTRAL-1) has suffered damage as a result of the conflict in the Middle East and ...",
+     "summary": "Increased Error Rates",
+     "status": "3",
+     "timestamp": 1777533954
+    },
+    {
+     "message": "We are providing an update on the disruption affecting the Middle East (UAE) (me-central-1) Region. After a thorough assessment, we have determined that we are unable to restore...",
+     "summary": "Increased Error Rates",
+     "status": "3",
+     "timestamp": 1789468030
+    }
+   ],
+   "impacted_services": {
+    "acm-pca-me-central-1": {
+     "service_name": "AWS Private Certificate Authority",
+     "current": "3",
+     "max": "3"
+    },
+    "airflow-me-central-1": {
+     "service_name": "Amazon Managed Workflows for Apache Airflow",
+     "current": "3",
+     "max": "3"
+    },
+    "amplify": {
+     "service_name": "AWS Amplify",
+     "current": "3",
+     "max": "3"
+    },
+    "apigateway-me-central-1": {
+     "service_name": "Amazon API Gateway",
+     "current": "3",
+     "max": "3"
+    },
+    "appconfig-me-central-1": {
+     "service_name": "AWS AppConfig",
+     "current": "3",
+     "max": "3"
+    },
+    "applicationinsights-me-central-1": {
+     "service_name": "Amazon CloudWatch Application Insights",
+     "current": "3",
+     "max": "3"
+    },
+    "appsync-me-central-1": {
+     "service_name": "AWS AppSync",
+     "current": "3",
+     "max": "3"
+    },
+    "appwizard-me-central-1": {
+     "service_name": "AWS Launch Wizard",
+     "current": "3",
+     "max": "3"
+    },
+    "aps": {
+     "service_name": "Amazon Managed Service for Prometheus",
+     "current": "3",
+     "max": "3"
+    },
+    "athena-me-central-1": {
+     "service_name": "Amazon Athena",
+     "current": "3",
+     "max": "3"
+    },
+    "autoscaling-me-central-1": {
+     "service_name": "Auto Scaling",
+     "current": "3",
+     "max": "3"
+    },
+    "awsiot-me-central-1": {
+     "service_name": "AWS IoT Core",
+     "current": "3",
+     "max": "3"
+    },
+    "awsiotdevicemanagement-me-central-1": {
+     "service_name": "AWS IoT Device Management",
+     "current": "3",
+     "max": "3"
+    },
+    "awswaf-me-central-1": {
+     "service_name": "AWS WAF",
+     "current": "3",
+     "max": "3"
+    },
+    "backup-me-central-1": {
+     "service_name": "AWS Backup",
+     "current": "3",
+     "max": "3"
+    },
+    "batch-me-central-1": {
+     "service_name": "AWS Batch",
+     "current": "3",
+     "max": "3"
+    },
+    "bedrock-me-central-1": {
+     "service_name": "Amazon Bedrock",
+     "current": "3",
+     "max": "3"
+    },
+    "certificatemanager-me-central-1": {
+     "service_name": "AWS Certificate Manager",
+     "current": "3",
+     "max": "3"
+    },
+    "clientvpn-me-central-1": {
+     "service_name": "AWS Client VPN",
+     "current": "3",
+     "max": "3"
+    },
+    "cloudformation-me-central-1": {
+     "service_name": "AWS CloudFormation",
+     "current": "3",
+     "max": "3"
+    },
+    "cloudfront": {
+     "service_name": "Amazon CloudFront",
+     "current": "0",
+     "max": "1"
+    },
+    "cloudhsm-me-central-1": {
+     "service_name": "AWS CloudHSM",
+     "current": "3",
+     "max": "3"
+    },
+    "cloudshell-me-central-1": {
+     "service_name": "AWS CloudShell",
+     "current": "3",
+     "max": "3"
+    },
+    "cloudtrail-me-central-1": {
+     "service_name": "AWS CloudTrail",
+     "current": "3",
+     "max": "3"
+    },
+    "cloudwan": {
+     "service_name": "AWS Cloud WAN",
+     "current": "0",
+     "max": "1"
+    },
+    "cloudwatch-me-central-1": {
+     "service_name": "Amazon CloudWatch",
+     "current": "3",
+     "max": "3"
+    },
+    "cloudwatchsynthetics-me-central-1": {
+     "service_name": "Amazon CloudWatch Synthetics",
+     "current": "3",
+     "max": "3"
+    },
+    "codebuild-me-central-1": {
+     "service_name": "AWS CodeBuild",
+     "current": "3",
+     "max": "3"
+    },
+    "codecommit-me-central-1": {
+     "service_name": "AWS CodeCommit",
+     "current": "3",
+     "max": "3"
+    },
+    "codedeploy-me-central-1": {
+     "service_name": "AWS CodeDeploy",
+     "current": "3",
+     "max": "3"
+    },
+    "codepipeline-me-central-1": {
+     "service_name": "AWS CodePipeline",
+     "current": "3",
+     "max": "3"
+    },
+    "cognito-me-central-1": {
+     "service_name": "Amazon Cognito",
+     "current": "3",
+     "max": "3"
+    },
+    "computeoptimizer-me-central-1": {
+     "service_name": "AWS Compute Optimizer",
+     "current": "3",
+     "max": "3"
+    },
+    "config-me-central-1": {
+     "service_name": "AWS Config",
+     "current": "3",
+     "max": "3"
+    },
+    "consolemobileapp-me-central-1": {
+     "service_name": "AWS Console Mobile App",
+     "current": "3",
+     "max": "3"
+    },
+    "controlcatalog-me-central-1": {
+     "service_name": "Control Catalog",
+     "current": "3",
+     "max": "3"
+    },
+    "controltower-me-central-1": {
+     "service_name": "AWS Control Tower",
+     "current": "3",
+     "max": "3"
+    },
+    "datasync-me-central-1": {
+     "service_name": "AWS DataSync",
+     "current": "3",
+     "max": "3"
+    },
+    "directconnect-me-central-1": {
+     "service_name": "AWS Direct Connect",
+     "current": "3",
+     "max": "3"
+    },
+    "directoryservice-me-central-1": {
+     "service_name": "AWS Directory Service",
+     "current": "3",
+     "max": "3"
+    },
+    "dlm-me-central-1": {
+     "service_name": "Amazon Data Lifecycle Manager",
+     "current": "3",
+     "max": "3"
+    },
+    "dms-me-central-1": {
+     "service_name": "AWS Database Migration Service",
+     "current": "3",
+     "max": "3"
+    },
+    "docdb-me-central-1": {
+     "service_name": "Amazon DocumentDB",
+     "current": "3",
+     "max": "3"
+    },
+    "drs-me-central-1": {
+     "service_name": "AWS Elastic Disaster Recovery",
+     "current": "3",
+     "max": "3"
+    },
+    "dynamodb-me-central-1": {
+     "service_name": "Amazon DynamoDB",
+     "current": "3",
+     "max": "3"
+    },
+    "ec2-me-central-1": {
+     "service_name": "Amazon Elastic Compute Cloud",
+     "current": "3",
+     "max": "3"
+    },
+    "ec2serialconsole-me-central-1": {
+     "service_name": "EC2 Serial Console",
+     "current": "3",
+     "max": "3"
+    },
+    "ec2systemsmanager-me-central-1": {
+     "service_name": "AWS Systems Manager",
+     "current": "3",
+     "max": "3"
+    },
+    "ecr-me-central-1": {
+     "service_name": "Amazon Elastic Container Registry",
+     "current": "3",
+     "max": "3"
+    },
+    "ecs-me-central-1": {
+     "service_name": "Amazon Elastic Container Service",
+     "current": "3",
+     "max": "3"
+    },
+    "eks-me-central-1": {
+     "service_name": "Amazon Elastic Kubernetes Service",
+     "current": "3",
+     "max": "3"
+    },
+    "elasticache-me-central-1": {
+     "service_name": "Amazon ElastiCache",
+     "current": "3",
+     "max": "3"
+    },
+    "elasticbeanstalk-me-central-1": {
+     "service_name": "AWS Elastic Beanstalk",
+     "current": "3",
+     "max": "3"
+    },
+    "elasticfilesystem-me-central-1": {
+     "service_name": "Amazon Elastic File System",
+     "current": "3",
+     "max": "3"
+    },
+    "elasticsearch-me-central-1": {
+     "service_name": "Amazon OpenSearch Service",
+     "current": "3",
+     "max": "3"
+    },
+    "elb-me-central-1": {
+     "service_name": "Amazon Elastic Load Balancing",
+     "current": "3",
+     "max": "3"
+    },
+    "elemental-me-central-1": {
+     "service_name": "AWS Elemental",
+     "current": "3",
+     "max": "3"
+    },
+    "emr-me-central-1": {
+     "service_name": "Amazon Elastic MapReduce",
+     "current": "3",
+     "max": "3"
+    },
+    "emrserverless-me-central-1": {
+     "service_name": "Amazon EMR Serverless",
+     "current": "3",
+     "max": "3"
+    },
+    "endusermessaging-me-central-1": {
+     "service_name": "AWS End User Messaging",
+     "current": "3",
+     "max": "3"
+    },
+    "events-me-central-1": {
+     "service_name": "Amazon EventBridge",
+     "current": "3",
+     "max": "3"
+    },
+    "fargate-me-central-1": {
+     "service_name": "AWS Fargate",
+     "current": "3",
+     "max": "3"
+    },
+    "firehose-me-central-1": {
+     "service_name": "Amazon Data Firehose",
+     "current": "3",
+     "max": "3"
+    },
+    "fis-me-central-1": {
+     "service_name": "AWS Fault Injection Service",
+     "current": "3",
+     "max": "3"
+    },
+    "fms-me-central-1": {
+     "service_name": "AWS Firewall Manager",
+     "current": "3",
+     "max": "3"
+    },
+    "fsx-me-central-1": {
+     "service_name": "Amazon FSx",
+     "current": "3",
+     "max": "3"
+    },
+    "glacier-me-central-1": {
+     "service_name": "Amazon Glacier",
+     "current": "3",
+     "max": "3"
+    },
+    "globalaccelerator": {
+     "service_name": "AWS Global Accelerator",
+     "current": "0",
+     "max": "1"
+    },
+    "glue-me-central-1": {
+     "service_name": "AWS Glue",
+     "current": "3",
+     "max": "3"
+    },
+    "grafana": {
+     "service_name": "Amazon Managed Grafana",
+     "current": "3",
+     "max": "3"
+    },
+    "guardduty-me-central-1": {
+     "service_name": "Amazon GuardDuty",
+     "current": "3",
+     "max": "3"
+    },
+    "iamidentitycenter-me-central-1": {
+     "service_name": "AWS IAM Identity Center",
+     "current": "3",
+     "max": "3"
+    },
+    "iamrolesanywhere-me-central-1": {
+     "service_name": "AWS Identity and Access Management Roles Anywhere",
+     "current": "3",
+     "max": "3"
+    },
+    "imagebuilder-me-central-1": {
+     "service_name": "EC2 Image Builder",
+     "current": "3",
+     "max": "3"
+    },
+    "infrastructureperformance-me-central-1": {
+     "service_name": "Infrastructure Performance",
+     "current": "3",
+     "max": "3"
+    },
+    "inspector-me-central-1": {
+     "service_name": "Amazon Inspector",
+     "current": "3",
+     "max": "3"
+    },
+    "internetconnectivity-me-central-1": {
+     "service_name": "AWS Internet Connectivity",
+     "current": "3",
+     "max": "3"
+    },
+    "internetmonitor-me-central-1": {
+     "service_name": "Amazon CloudWatch Internet Monitor",
+     "current": "3",
+     "max": "3"
+    },
+    "iotdevicedefender-me-central-1": {
+     "service_name": "AWS IoT Device Defender",
+     "current": "3",
+     "max": "3"
+    },
+    "ipam-me-central-1": {
+     "service_name": "Amazon VPC IP Address Manager",
+     "current": "3",
+     "max": "3"
+    },
+    "kafka-me-central-1": {
+     "service_name": "Amazon Managed Streaming for Apache Kafka",
+     "current": "3",
+     "max": "3"
+    },
+    "kinesis-me-central-1": {
+     "service_name": "Amazon Kinesis Data Streams",
+     "current": "3",
+     "max": "3"
+    },
+    "kinesisanalytics-me-central-1": {
+     "service_name": "Amazon Managed Service for Apache Flink",
+     "current": "3",
+     "max": "3"
+    },
+    "kms-me-central-1": {
+     "service_name": "AWS Key Management Service",
+     "current": "3",
+     "max": "3"
+    },
+    "lakeformation-me-central-1": {
+     "service_name": "AWS Lake Formation",
+     "current": "3",
+     "max": "3"
+    },
+    "lambda-me-central-1": {
+     "service_name": "AWS Lambda",
+     "current": "3",
+     "max": "3"
+    },
+    "licensemanager-me-central-1": {
+     "service_name": "AWS License Manager",
+     "current": "3",
+     "max": "3"
+    },
+    "managedssh-me-central-1": {
+     "service_name": "Amazon EC2 Instance Connect",
+     "current": "3",
+     "max": "3"
+    },
+    "management-console": {
+     "service_name": "AWS Management Console",
+     "current": "0",
+     "max": "3"
+    },
+    "mgn-me-central-1": {
+     "service_name": "AWS Application Migration Service",
+     "current": "3",
+     "max": "3"
+    },
+    "mq-me-central-1": {
+     "service_name": "Amazon MQ",
+     "current": "3",
+     "max": "3"
+    },
+    "natgateway-me-central-1": {
+     "service_name": "AWS NAT Gateway",
+     "current": "3",
+     "max": "3"
+    },
+    "neptune-db-me-central-1": {
+     "service_name": "Amazon Neptune",
+     "current": "3",
+     "max": "3"
+    },
+    "networkfirewall-me-central-1": {
+     "service_name": "AWS Network Firewall",
+     "current": "3",
+     "max": "3"
+    },
+    "outposts-me-central-1": {
+     "service_name": "AWS Outposts",
+     "current": "3",
+     "max": "3"
+    },
+    "pca-connector-scep-me-central-1": {
+     "service_name": "AWS Private CA Connector for SCEP",
+     "current": "3",
+     "max": "3"
+    },
+    "pcaconnectorad-me-central-1": {
+     "service_name": "AWS Private CA Connector for Active Directory",
+     "current": "3",
+     "max": "3"
+    },
+    "privatelink-me-central-1": {
+     "service_name": "AWS VPCE PrivateLink",
+     "current": "3",
+     "max": "3"
+    },
+    "quicksight-me-central-1": {
+     "service_name": "AWS Quick",
+     "current": "3",
+     "max": "3"
+    },
+    "ram-me-central-1": {
+     "service_name": "AWS Resource Access Manager",
+     "current": "3",
+     "max": "3"
+    },
+    "rds-me-central-1": {
+     "service_name": "Amazon Relational Database Service",
+     "current": "3",
+     "max": "3"
+    },
+    "reachabilityanalyzer": {
+     "service_name": "Reachability Analyzer",
+     "current": "3",
+     "max": "3"
+    },
+    "redshift-me-central-1": {
+     "service_name": "Amazon Redshift",
+     "current": "3",
+     "max": "3"
+    },
+    "resourceexplorer-me-central-1": {
+     "service_name": "AWS Resource Explorer",
+     "current": "3",
+     "max": "3"
+    },
+    "resourcegroups-me-central-1": {
+     "service_name": "AWS Resource Groups",
+     "current": "3",
+     "max": "3"
+    },
+    "resourcegroupstaggingapi-me-central-1": {
+     "service_name": "AWS Resource Groups Tagging API",
+     "current": "3",
+     "max": "3"
+    },
+    "route53": {
+     "service_name": "Amazon Route 53",
+     "current": "0",
+     "max": "2"
+    },
+    "route53privatedns-me-central-1": {
+     "service_name": "Amazon Route 53 Private DNS",
+     "current": "3",
+     "max": "3"
+    },
+    "route53resolver-me-central-1": {
+     "service_name": "Amazon Route 53 Resolver",
+     "current": "3",
+     "max": "3"
+    },
+    "rum-me-central-1": {
+     "service_name": "Amazon CloudWatch RUM",
+     "current": "3",
+     "max": "3"
+    },
+    "s3-me-central-1": {
+     "service_name": "Amazon Simple Storage Service",
+     "current": "3",
+     "max": "3"
+    },
+    "s3rtc-me-central-1": {
+     "service_name": "Amazon S3 Replication Time Control",
+     "current": "3",
+     "max": "3"
+    },
+    "sagemaker-me-central-1": {
+     "service_name": "Amazon SageMaker",
+     "current": "3",
+     "max": "3"
+    },
+    "scheduler-me-central-1": {
+     "service_name": "Amazon EventBridge Scheduler",
+     "current": "3",
+     "max": "3"
+    },
+    "secretsmanager-me-central-1": {
+     "service_name": "AWS Secrets Manager",
+     "current": "3",
+     "max": "3"
+    },
+    "security-ir-me-central-1": {
+     "service_name": "AWS Security Incident Response",
+     "current": "3",
+     "max": "3"
+    },
+    "securityhub-me-central-1": {
+     "service_name": "AWS Security Hub",
+     "current": "3",
+     "max": "3"
+    },
+    "servicecatalog-me-central-1": {
+     "service_name": "AWS Service Catalog",
+     "current": "3",
+     "max": "3"
+    },
+    "servicediscovery-me-central-1": {
+     "service_name": "AWS Cloud Map",
+     "current": "3",
+     "max": "3"
+    },
+    "servicequotas-me-central-1": {
+     "service_name": "AWS Service Quotas",
+     "current": "3",
+     "max": "3"
+    },
+    "ses-me-central-1": {
+     "service_name": "Amazon Simple Email Service",
+     "current": "3",
+     "max": "3"
+    },
+    "signin-me-central-1": {
+     "service_name": "AWS Sign-In",
+     "current": "3",
+     "max": "3"
+    },
+    "sns-me-central-1": {
+     "service_name": "Amazon Simple Notification Service",
+     "current": "3",
+     "max": "3"
+    },
+    "sqs-me-central-1": {
+     "service_name": "Amazon Simple Queue Service",
+     "current": "3",
+     "max": "3"
+    },
+    "ssmsap-me-central-1": {
+     "service_name": "AWS Systems Manager for SAP",
+     "current": "3",
+     "max": "3"
+    },
+    "state-me-central-1": {
+     "service_name": "AWS Step Functions",
+     "current": "3",
+     "max": "3"
+    },
+    "storagegateway-me-central-1": {
+     "service_name": "AWS Storage Gateway",
+     "current": "3",
+     "max": "3"
+    },
+    "sts-me-central-1": {
+     "service_name": "AWS Security Token Service",
+     "current": "3",
+     "max": "3"
+    },
+    "swf-me-central-1": {
+     "service_name": "Amazon Simple Workflow Service",
+     "current": "3",
+     "max": "3"
+    },
+    "trafficmirroring-me-central-1": {
+     "service_name": "Traffic Mirroring",
+     "current": "3",
+     "max": "3"
+    },
+    "transfer-me-central-1": {
+     "service_name": "AWS Transfer Family",
+     "current": "3",
+     "max": "3"
+    },
+    "transitgateway-me-central-1": {
+     "service_name": "AWS Transit Gateway",
+     "current": "3",
+     "max": "3"
+    },
+    "verifiedaccess": {
+     "service_name": "AWS Verified Access",
+     "current": "3",
+     "max": "3"
+    },
+    "verifiedpermissions-me-central-1": {
+     "service_name": "Amazon Verified Permissions",
+     "current": "3",
+     "max": "3"
+    },
+    "vmimportexport-me-central-1": {
+     "service_name": "VM Import/Export",
+     "current": "3",
+     "max": "3"
+    },
+    "vpc-me-central-1": {
+     "service_name": "Amazon Virtual Private Cloud",
+     "current": "3",
+     "max": "3"
+    },
+    "vpclattice-me-central-1": {
+     "service_name": "Amazon VPC Lattice",
+     "current": "3",
+     "max": "3"
+    },
+    "vpnvpc-me-central-1": {
+     "service_name": "AWS Site-to-Site VPN",
+     "current": "3",
+     "max": "3"
+    },
+    "workspaces": {
+     "service_name": "Amazon WorkSpaces",
+     "current": "3",
+     "max": "3"
+    },
+    "xray-me-central-1": {
+     "service_name": "AWS X-Ray",
+     "current": "3",
+     "max": "3"
+    }
+   },
+   "impacted_service_status_changes": [
+    {
+     "service": "acm-pca-me-central-1",
+     "service_name": "AWS Private Certificate Authority",
+     "previous_status": "0",
+     "current_status": "3",
+     "timestamp": 1772369485000
+    },
+    {
+     "service": "airflow-me-central-1",
+     "service_name": "Amazon Managed Workflows for Apache Airflow",
+     "previous_status": "0",
+     "current_status": "3",
+     "timestamp": 1772369485000
+    },
+    {
+     "service": "amplify",
+     "service_name": "AWS Amplify",
+     "previous_status": "0",
+     "current_status": "3",
+     "timestamp": 1772369485000
+    },
+    {
+     "service": "apigateway-me-central-1",
+     "service_name": "Amazon API Gateway",
+     "previous_status": "0",
+     "current_status": "3",
+     "timestamp": 1772369485000
+    },
+    {
+     "service": "appconfig-me-central-1",
+     "service_name": "AWS AppConfig",
+     "previous_status": "0",
+     "current_status": "3",
+     "timestamp": 1772369485000
+    },
+    {
+     "service": "applicationinsights-me-central-1",
+     "service_name": "Amazon CloudWatch Application Insights",
+     "previous_status": "0",
+     "current_status": "3",
+     "timestamp": 1772369485000
+    },
+    {
+     "service": "appsync-me-central-1",
+     "service_name": "AWS AppSync",
+     "previous_status": "0",
+     "current_status": "3",
+     "timestamp": 1772369485000
+    },
+    {
+     "service": "appwizard-me-central-1",
+     "service_name": "AWS Launch Wizard",
+     "previous_status": "0",
+     "current_status": "3",
+     "timestamp": 1772369485000
+    },
+    {
+     "service": "aps",
+     "service_name": "Amazon Managed Service for Prometheus",
+     "previous_status": "0",
+     "current_status": "3",
+     "timestamp": 1772369485000
+    },
+    {
+     "service": "athena-me-central-1",
+     "service_name": "Amazon Athena",
+     "previous_status": "0",
+     "current_status": "3",
+     "timestamp": 1772369485000
+    },
+    {
+     "service": "autoscaling-me-central-1",
+     "service_name": "Auto Scaling",
+     "previous_status": "0",
+     "current_status": "3",
+     "timestamp": 1772369485000
+    },
+    {
+     "service": "awsiot-me-central-1",
+     "service_name": "AWS IoT Core",
+     "previous_status": "0",
+     "current_status": "3",
+     "timestamp": 1772369485000
+    },
+    {
+     "service": "awsiotdevicemanagement-me-central-1",
+     "service_name": "AWS IoT Device Management",
+     "previous_status": "0",
+     "current_status": "3",
+     "timestamp": 1772369485000
+    },
+    {
+     "service": "awswaf-me-central-1",
+     "service_name": "AWS WAF",
+     "previous_status": "0",
+     "current_status": "3",
+     "timestamp": 1772369485000
+    },
+    {
+     "service": "backup-me-central-1",
+     "service_name": "AWS Backup",
+     "previous_status": "0",
+     "current_status": "3",
+     "timestamp": 1772369485000
+    },
+    {
+     "service": "batch-me-central-1",
+     "service_name": "AWS Batch",
+     "previous_status": "0",
+     "current_status": "3",
+     "timestamp": 1772369485000
+    },
+    {
+     "service": "bedrock-me-central-1",
+     "service_name": "Amazon Bedrock",
+     "previous_status": "0",
+     "current_status": "3",
+     "timestamp": 1772369485000
+    },
+    {
+     "service": "certificatemanager-me-central-1",
+     "service_name": "AWS Certificate Manager",
+     "previous_status": "0",
+     "current_status": "3",
+     "timestamp": 1772369485000
+    },
+    {
+     "service": "clientvpn-me-central-1",
+     "service_name": "AWS Client VPN",
+     "previous_status": "0",
+     "current_status": "3",
+     "timestamp": 1772369485000
+    },
+    {
+     "service": "cloudformation-me-central-1",
+     "service_name": "AWS CloudFormation",
+     "previous_status": "0",
+     "current_status": "3",
+     "timestamp": 1772369485000
+    },
+    {
+     "service": "cloudfront",
+     "service_name": "Amazon CloudFront",
+     "previous_status": "0",
+     "current_status": "1",
+     "timestamp": 1772369485000
+    },
+    {
+     "service": "cloudhsm-me-central-1",
+     "service_name": "AWS CloudHSM",
+     "previous_status": "0",
+     "current_status": "3",
+     "timestamp": 1772369485000
+    },
+    {
+     "service": "cloudshell-me-central-1",
+     "service_name": "AWS CloudShell",
+     "previous_status": "0",
+     "current_status": "3",
+     "timestamp": 1772369485000
+    },
+    {
+     "service": "cloudtrail-me-central-1",
+     "service_name": "AWS CloudTrail",
+     "previous_status": "0",
+     "current_status": "3",
+     "timestamp": 1772369485000
+    },
+    {
+     "service": "cloudwan",
+     "service_name": "AWS Cloud WAN",
+     "previous_status": "0",
+     "current_status": "1",
+     "timestamp": 1772369485000
+    },
+    {
+     "service": "cloudwatch-me-central-1",
+     "service_name": "Amazon CloudWatch",
+     "previous_status": "0",
+     "current_status": "3",
+     "timestamp": 1772369485000
+    },
+    {
+     "service": "cloudwatchsynthetics-me-central-1",
+     "service_name": "Amazon CloudWatch Synthetics",
+     "previous_status": "0",
+     "current_status": "3",
+     "timestamp": 1772369485000
+    },
+    {
+     "service": "codebuild-me-central-1",
+     "service_name": "AWS CodeBuild",
+     "previous_status": "0",
+     "current_status": "3",
+     "timestamp": 1772369485000
+    },
+    {
+     "service": "codecommit-me-central-1",
+     "service_name": "AWS CodeCommit",
+     "previous_status": "0",
+     "current_status": "3",
+     "timestamp": 1772369485000
+    },
+    {
+     "service": "codedeploy-me-central-1",
+     "service_name": "AWS CodeDeploy",
+     "previous_status": "0",
+     "current_status": "3",
+     "timestamp": 1772369485000
+    },
+    {
+     "service": "codepipeline-me-central-1",
+     "service_name": "AWS CodePipeline",
+     "previous_status": "0",
+     "current_status": "3",
+     "timestamp": 1772369485000
+    },
+    {
+     "service": "cognito-me-central-1",
+     "service_name": "Amazon Cognito",
+     "previous_status": "0",
+     "current_status": "3",
+     "timestamp": 1772369485000
+    },
+    {
+     "service": "computeoptimizer-me-central-1",
+     "service_name": "AWS Compute Optimizer",
+     "previous_status": "0",
+     "current_status": "3",
+     "timestamp": 1772369485000
+    },
+    {
+     "service": "config-me-central-1",
+     "service_name": "AWS Config",
+     "previous_status": "0",
+     "current_status": "3",
+     "timestamp": 1772369485000
+    },
+    {
+     "service": "consolemobileapp-me-central-1",
+     "service_name": "AWS Console Mobile App",
+     "previous_status": "0",
+     "current_status": "3",
+     "timestamp": 1772369485000
+    },
+    {
+     "service": "controlcatalog-me-central-1",
+     "service_name": "Control Catalog",
+     "previous_status": "0",
+     "current_status": "3",
+     "timestamp": 1772369485000
+    },
+    {
+     "service": "controltower-me-central-1",
+     "service_name": "AWS Control Tower",
+     "previous_status": "0",
+     "current_status": "3",
+     "timestamp": 1772369485000
+    },
+    {
+     "service": "datasync-me-central-1",
+     "service_name": "AWS DataSync",
+     "previous_status": "0",
+     "current_status": "3",
+     "timestamp": 1772369485000
+    },
+    {
+     "service": "directconnect-me-central-1",
+     "service_name": "AWS Direct Connect",
+     "previous_status": "0",
+     "current_status": "3",
+     "timestamp": 1772369485000
+    },
+    {
+     "service": "directoryservice-me-central-1",
+     "service_name": "AWS Directory Service",
+     "previous_status": "0",
+     "current_status": "3",
+     "timestamp": 1772369485000
+    },
+    {
+     "service": "dlm-me-central-1",
+     "service_name": "Amazon Data Lifecycle Manager",
+     "previous_status": "0",
+     "current_status": "3",
+     "timestamp": 1772369485000
+    },
+    {
+     "service": "dms-me-central-1",
+     "service_name": "AWS Database Migration Service",
+     "previous_status": "0",
+     "current_status": "3",
+     "timestamp": 1772369485000
+    },
+    {
+     "service": "docdb-me-central-1",
+     "service_name": "Amazon DocumentDB",
+     "previous_status": "0",
+     "current_status": "3",
+     "timestamp": 1772369485000
+    },
+    {
+     "service": "drs-me-central-1",
+     "service_name": "AWS Elastic Disaster Recovery",
+     "previous_status": "0",
+     "current_status": "3",
+     "timestamp": 1772369485000
+    },
+    {
+     "service": "dynamodb-me-central-1",
+     "service_name": "Amazon DynamoDB",
+     "previous_status": "0",
+     "current_status": "3",
+     "timestamp": 1772369485000
+    },
+    {
+     "service": "ec2-me-central-1",
+     "service_name": "Amazon Elastic Compute Cloud",
+     "previous_status": "0",
+     "current_status": "3",
+     "timestamp": 1772369485000
+    },
+    {
+     "service": "ec2serialconsole-me-central-1",
+     "service_name": "EC2 Serial Console",
+     "previous_status": "0",
+     "current_status": "3",
+     "timestamp": 1772369485000
+    },
+    {
+     "service": "ec2systemsmanager-me-central-1",
+     "service_name": "AWS Systems Manager",
+     "previous_status": "0",
+     "current_status": "3",
+     "timestamp": 1772369485000
+    },
+    {
+     "service": "ecr-me-central-1",
+     "service_name": "Amazon Elastic Container Registry",
+     "previous_status": "0",
+     "current_status": "3",
+     "timestamp": 1772369485000
+    },
+    {
+     "service": "ecs-me-central-1",
+     "service_name": "Amazon Elastic Container Service",
+     "previous_status": "0",
+     "current_status": "3",
+     "timestamp": 1772369485000
+    },
+    {
+     "service": "eks-me-central-1",
+     "service_name": "Amazon Elastic Kubernetes Service",
+     "previous_status": "0",
+     "current_status": "3",
+     "timestamp": 1772369485000
+    },
+    {
+     "service": "elasticache-me-central-1",
+     "service_name": "Amazon ElastiCache",
+     "previous_status": "0",
+     "current_status": "3",
+     "timestamp": 1772369485000
+    },
+    {
+     "service": "elasticbeanstalk-me-central-1",
+     "service_name": "AWS Elastic Beanstalk",
+     "previous_status": "0",
+     "current_status": "3",
+     "timestamp": 1772369485000
+    },
+    {
+     "service": "elasticfilesystem-me-central-1",
+     "service_name": "Amazon Elastic File System",
+     "previous_status": "0",
+     "current_status": "3",
+     "timestamp": 1772369485000
+    },
+    {
+     "service": "elasticsearch-me-central-1",
+     "service_name": "Amazon OpenSearch Service",
+     "previous_status": "0",
+     "current_status": "3",
+     "timestamp": 1772369485000
+    },
+    {
+     "service": "elb-me-central-1",
+     "service_name": "Amazon Elastic Load Balancing",
+     "previous_status": "0",
+     "current_status": "3",
+     "timestamp": 1772369485000
+    },
+    {
+     "service": "elemental-me-central-1",
+     "service_name": "AWS Elemental",
+     "previous_status": "0",
+     "current_status": "3",
+     "timestamp": 1772369485000
+    },
+    {
+     "service": "emr-me-central-1",
+     "service_name": "Amazon Elastic MapReduce",
+     "previous_status": "0",
+     "current_status": "3",
+     "timestamp": 1772369485000
+    },
+    {
+     "service": "emrserverless-me-central-1",
+     "service_name": "Amazon EMR Serverless",
+     "previous_status": "0",
+     "current_status": "3",
+     "timestamp": 1772369485000
+    },
+    {
+     "service": "endusermessaging-me-central-1",
+     "service_name": "AWS End User Messaging",
+     "previous_status": "0",
+     "current_status": "3",
+     "timestamp": 1772369485000
+    },
+    {
+     "service": "events-me-central-1",
+     "service_name": "Amazon EventBridge",
+     "previous_status": "0",
+     "current_status": "3",
+     "timestamp": 1772369485000
+    },
+    {
+     "service": "fargate-me-central-1",
+     "service_name": "AWS Fargate",
+     "previous_status": "0",
+     "current_status": "3",
+     "timestamp": 1772369485000
+    },
+    {
+     "service": "firehose-me-central-1",
+     "service_name": "Amazon Data Firehose",
+     "previous_status": "0",
+     "current_status": "3",
+     "timestamp": 1772369485000
+    },
+    {
+     "service": "fis-me-central-1",
+     "service_name": "AWS Fault Injection Service",
+     "previous_status": "0",
+     "current_status": "3",
+     "timestamp": 1772369485000
+    },
+    {
+     "service": "fms-me-central-1",
+     "service_name": "AWS Firewall Manager",
+     "previous_status": "0",
+     "current_status": "3",
+     "timestamp": 1772369485000
+    },
+    {
+     "service": "fsx-me-central-1",
+     "service_name": "Amazon FSx",
+     "previous_status": "0",
+     "current_status": "3",
+     "timestamp": 1772369485000
+    },
+    {
+     "service": "glacier-me-central-1",
+     "service_name": "Amazon Glacier",
+     "previous_status": "0",
+     "current_status": "3",
+     "timestamp": 1772369485000
+    },
+    {
+     "service": "globalaccelerator",
+     "service_name": "AWS Global Accelerator",
+     "previous_status": "0",
+     "current_status": "1",
+     "timestamp": 1772369485000
+    },
+    {
+     "service": "glue-me-central-1",
+     "service_name": "AWS Glue",
+     "previous_status": "0",
+     "current_status": "3",
+     "timestamp": 1772369485000
+    },
+    {
+     "service": "grafana",
+     "service_name": "Amazon Managed Grafana",
+     "previous_status": "0",
+     "current_status": "3",
+     "timestamp": 1772369485000
+    },
+    {
+     "service": "guardduty-me-central-1",
+     "service_name": "Amazon GuardDuty",
+     "previous_status": "0",
+     "current_status": "3",
+     "timestamp": 1772369485000
+    },
+    {
+     "service": "iamidentitycenter-me-central-1",
+     "service_name": "AWS IAM Identity Center",
+     "previous_status": "0",
+     "current_status": "3",
+     "timestamp": 1772369485000
+    },
+    {
+     "service": "iamrolesanywhere-me-central-1",
+     "service_name": "AWS Identity and Access Management Roles Anywhere",
+     "previous_status": "0",
+     "current_status": "3",
+     "timestamp": 1772369485000
+    },
+    {
+     "service": "imagebuilder-me-central-1",
+     "service_name": "EC2 Image Builder",
+     "previous_status": "0",
+     "current_status": "3",
+     "timestamp": 1772369485000
+    },
+    {
+     "service": "infrastructureperformance-me-central-1",
+     "service_name": "Infrastructure Performance",
+     "previous_status": "0",
+     "current_status": "3",
+     "timestamp": 1772369485000
+    },
+    {
+     "service": "inspector-me-central-1",
+     "service_name": "Amazon Inspector",
+     "previous_status": "0",
+     "current_status": "3",
+     "timestamp": 1772369485000
+    },
+    {
+     "service": "internetconnectivity-me-central-1",
+     "service_name": "AWS Internet Connectivity",
+     "previous_status": "0",
+     "current_status": "3",
+     "timestamp": 1772369485000
+    },
+    {
+     "service": "internetmonitor-me-central-1",
+     "service_name": "Amazon CloudWatch Internet Monitor",
+     "previous_status": "0",
+     "current_status": "3",
+     "timestamp": 1772369485000
+    },
+    {
+     "service": "iotdevicedefender-me-central-1",
+     "service_name": "AWS IoT Device Defender",
+     "previous_status": "0",
+     "current_status": "3",
+     "timestamp": 1772369485000
+    },
+    {
+     "service": "ipam-me-central-1",
+     "service_name": "Amazon VPC IP Address Manager",
+     "previous_status": "0",
+     "current_status": "3",
+     "timestamp": 1772369485000
+    },
+    {
+     "service": "kafka-me-central-1",
+     "service_name": "Amazon Managed Streaming for Apache Kafka",
+     "previous_status": "0",
+     "current_status": "3",
+     "timestamp": 1772369485000
+    },
+    {
+     "service": "kinesis-me-central-1",
+     "service_name": "Amazon Kinesis Data Streams",
+     "previous_status": "0",
+     "current_status": "3",
+     "timestamp": 1772369485000
+    },
+    {
+     "service": "kinesisanalytics-me-central-1",
+     "service_name": "Amazon Managed Service for Apache Flink",
+     "previous_status": "0",
+     "current_status": "3",
+     "timestamp": 1772369485000
+    },
+    {
+     "service": "kms-me-central-1",
+     "service_name": "AWS Key Management Service",
+     "previous_status": "0",
+     "current_status": "3",
+     "timestamp": 1772369485000
+    },
+    {
+     "service": "lakeformation-me-central-1",
+     "service_name": "AWS Lake Formation",
+     "previous_status": "0",
+     "current_status": "3",
+     "timestamp": 1772369485000
+    },
+    {
+     "service": "lambda-me-central-1",
+     "service_name": "AWS Lambda",
+     "previous_status": "0",
+     "current_status": "3",
+     "timestamp": 1772369485000
+    },
+    {
+     "service": "licensemanager-me-central-1",
+     "service_name": "AWS License Manager",
+     "previous_status": "0",
+     "current_status": "3",
+     "timestamp": 1772369485000
+    },
+    {
+     "service": "managedssh-me-central-1",
+     "service_name": "Amazon EC2 Instance Connect",
+     "previous_status": "0",
+     "current_status": "3",
+     "timestamp": 1772369485000
+    },
+    {
+     "service": "management-console",
+     "service_name": "AWS Management Console",
+     "previous_status": "0",
+     "current_status": "3",
+     "timestamp": 1772369485000
+    },
+    {
+     "service": "mgn-me-central-1",
+     "service_name": "AWS Application Migration Service",
+     "previous_status": "0",
+     "current_status": "3",
+     "timestamp": 1772369485000
+    },
+    {
+     "service": "mq-me-central-1",
+     "service_name": "Amazon MQ",
+     "previous_status": "0",
+     "current_status": "3",
+     "timestamp": 1772369485000
+    },
+    {
+     "service": "natgateway-me-central-1",
+     "service_name": "AWS NAT Gateway",
+     "previous_status": "0",
+     "current_status": "3",
+     "timestamp": 1772369485000
+    },
+    {
+     "service": "neptune-db-me-central-1",
+     "service_name": "Amazon Neptune",
+     "previous_status": "0",
+     "current_status": "3",
+     "timestamp": 1772369485000
+    },
+    {
+     "service": "networkfirewall-me-central-1",
+     "service_name": "AWS Network Firewall",
+     "previous_status": "0",
+     "current_status": "3",
+     "timestamp": 1772369485000
+    },
+    {
+     "service": "outposts-me-central-1",
+     "service_name": "AWS Outposts",
+     "previous_status": "0",
+     "current_status": "3",
+     "timestamp": 1772369485000
+    },
+    {
+     "service": "pca-connector-scep-me-central-1",
+     "service_name": "AWS Private CA Connector for SCEP",
+     "previous_status": "0",
+     "current_status": "3",
+     "timestamp": 1772369485000
+    },
+    {
+     "service": "pcaconnectorad-me-central-1",
+     "service_name": "AWS Private CA Connector for Active Directory",
+     "previous_status": "0",
+     "current_status": "3",
+     "timestamp": 1772369485000
+    },
+    {
+     "service": "privatelink-me-central-1",
+     "service_name": "AWS VPCE PrivateLink",
+     "previous_status": "0",
+     "current_status": "3",
+     "timestamp": 1772369485000
+    },
+    {
+     "service": "quicksight-me-central-1",
+     "service_name": "AWS Quick",
+     "previous_status": "0",
+     "current_status": "3",
+     "timestamp": 1772369485000
+    },
+    {
+     "service": "ram-me-central-1",
+     "service_name": "AWS Resource Access Manager",
+     "previous_status": "0",
+     "current_status": "3",
+     "timestamp": 1772369485000
+    },
+    {
+     "service": "rds-me-central-1",
+     "service_name": "Amazon Relational Database Service",
+     "previous_status": "0",
+     "current_status": "3",
+     "timestamp": 1772369485000
+    },
+    {
+     "service": "reachabilityanalyzer",
+     "service_name": "Reachability Analyzer",
+     "previous_status": "0",
+     "current_status": "3",
+     "timestamp": 1772369485000
+    },
+    {
+     "service": "redshift-me-central-1",
+     "service_name": "Amazon Redshift",
+     "previous_status": "0",
+     "current_status": "3",
+     "timestamp": 1772369485000
+    },
+    {
+     "service": "resourceexplorer-me-central-1",
+     "service_name": "AWS Resource Explorer",
+     "previous_status": "0",
+     "current_status": "3",
+     "timestamp": 1772369485000
+    },
+    {
+     "service": "resourcegroups-me-central-1",
+     "service_name": "AWS Resource Groups",
+     "previous_status": "0",
+     "current_status": "3",
+     "timestamp": 1772369485000
+    },
+    {
+     "service": "resourcegroupstaggingapi-me-central-1",
+     "service_name": "AWS Resource Groups Tagging API",
+     "previous_status": "0",
+     "current_status": "3",
+     "timestamp": 1772369485000
+    },
+    {
+     "service": "route53",
+     "service_name": "Amazon Route 53",
+     "previous_status": "0",
+     "current_status": "2",
+     "timestamp": 1772369485000
+    },
+    {
+     "service": "route53privatedns-me-central-1",
+     "service_name": "Amazon Route 53 Private DNS",
+     "previous_status": "0",
+     "current_status": "3",
+     "timestamp": 1772369485000
+    },
+    {
+     "service": "route53resolver-me-central-1",
+     "service_name": "Amazon Route 53 Resolver",
+     "previous_status": "0",
+     "current_status": "3",
+     "timestamp": 1772369485000
+    },
+    {
+     "service": "rum-me-central-1",
+     "service_name": "Amazon CloudWatch RUM",
+     "previous_status": "0",
+     "current_status": "3",
+     "timestamp": 1772369485000
+    },
+    {
+     "service": "s3-me-central-1",
+     "service_name": "Amazon Simple Storage Service",
+     "previous_status": "0",
+     "current_status": "3",
+     "timestamp": 1772369485000
+    },
+    {
+     "service": "s3rtc-me-central-1",
+     "service_name": "Amazon S3 Replication Time Control",
+     "previous_status": "0",
+     "current_status": "3",
+     "timestamp": 1772369485000
+    },
+    {
+     "service": "sagemaker-me-central-1",
+     "service_name": "Amazon SageMaker",
+     "previous_status": "0",
+     "current_status": "3",
+     "timestamp": 1772369485000
+    },
+    {
+     "service": "scheduler-me-central-1",
+     "service_name": "Amazon EventBridge Scheduler",
+     "previous_status": "0",
+     "current_status": "3",
+     "timestamp": 1772369485000
+    },
+    {
+     "service": "secretsmanager-me-central-1",
+     "service_name": "AWS Secrets Manager",
+     "previous_status": "0",
+     "current_status": "3",
+     "timestamp": 1772369485000
+    },
+    {
+     "service": "security-ir-me-central-1",
+     "service_name": "AWS Security Incident Response",
+     "previous_status": "0",
+     "current_status": "3",
+     "timestamp": 1772369485000
+    },
+    {
+     "service": "securityhub-me-central-1",
+     "service_name": "AWS Security Hub",
+     "previous_status": "0",
+     "current_status": "3",
+     "timestamp": 1772369485000
+    },
+    {
+     "service": "servicecatalog-me-central-1",
+     "service_name": "AWS Service Catalog",
+     "previous_status": "0",
+     "current_status": "3",
+     "timestamp": 1772369485000
+    },
+    {
+     "service": "servicediscovery-me-central-1",
+     "service_name": "AWS Cloud Map",
+     "previous_status": "0",
+     "current_status": "3",
+     "timestamp": 1772369485000
+    },
+    {
+     "service": "servicequotas-me-central-1",
+     "service_name": "AWS Service Quotas",
+     "previous_status": "0",
+     "current_status": "3",
+     "timestamp": 1772369485000
+    },
+    {
+     "service": "ses-me-central-1",
+     "service_name": "Amazon Simple Email Service",
+     "previous_status": "0",
+     "current_status": "3",
+     "timestamp": 1772369485000
+    },
+    {
+     "service": "signin-me-central-1",
+     "service_name": "AWS Sign-In",
+     "previous_status": "0",
+     "current_status": "3",
+     "timestamp": 1772369485000
+    },
+    {
+     "service": "sns-me-central-1",
+     "service_name": "Amazon Simple Notification Service",
+     "previous_status": "0",
+     "current_status": "3",
+     "timestamp": 1772369485000
+    },
+    {
+     "service": "sqs-me-central-1",
+     "service_name": "Amazon Simple Queue Service",
+     "previous_status": "0",
+     "current_status": "3",
+     "timestamp": 1772369485000
+    },
+    {
+     "service": "ssmsap-me-central-1",
+     "service_name": "AWS Systems Manager for SAP",
+     "previous_status": "0",
+     "current_status": "3",
+     "timestamp": 1772369485000
+    },
+    {
+     "service": "state-me-central-1",
+     "service_name": "AWS Step Functions",
+     "previous_status": "0",
+     "current_status": "3",
+     "timestamp": 1772369485000
+    },
+    {
+     "service": "storagegateway-me-central-1",
+     "service_name": "AWS Storage Gateway",
+     "previous_status": "0",
+     "current_status": "3",
+     "timestamp": 1772369485000
+    },
+    {
+     "service": "sts-me-central-1",
+     "service_name": "AWS Security Token Service",
+     "previous_status": "0",
+     "current_status": "3",
+     "timestamp": 1772369485000
+    },
+    {
+     "service": "swf-me-central-1",
+     "service_name": "Amazon Simple Workflow Service",
+     "previous_status": "0",
+     "current_status": "3",
+     "timestamp": 1772369485000
+    },
+    {
+     "service": "trafficmirroring-me-central-1",
+     "service_name": "Traffic Mirroring",
+     "previous_status": "0",
+     "current_status": "3",
+     "timestamp": 1772369485000
+    },
+    {
+     "service": "transfer-me-central-1",
+     "service_name": "AWS Transfer Family",
+     "previous_status": "0",
+     "current_status": "3",
+     "timestamp": 1772369485000
+    },
+    {
+     "service": "transitgateway-me-central-1",
+     "service_name": "AWS Transit Gateway",
+     "previous_status": "0",
+     "current_status": "3",
+     "timestamp": 1772369485000
+    },
+    {
+     "service": "verifiedaccess",
+     "service_name": "AWS Verified Access",
+     "previous_status": "0",
+     "current_status": "3",
+     "timestamp": 1772369485000
+    },
+    {
+     "service": "verifiedpermissions-me-central-1",
+     "service_name": "Amazon Verified Permissions",
+     "previous_status": "0",
+     "current_status": "3",
+     "timestamp": 1772369485000
+    },
+    {
+     "service": "vmimportexport-me-central-1",
+     "service_name": "VM Import/Export",
+     "previous_status": "0",
+     "current_status": "3",
+     "timestamp": 1772369485000
+    },
+    {
+     "service": "vpc-me-central-1",
+     "service_name": "Amazon Virtual Private Cloud",
+     "previous_status": "0",
+     "current_status": "3",
+     "timestamp": 1772369485000
+    },
+    {
+     "service": "vpclattice-me-central-1",
+     "service_name": "Amazon VPC Lattice",
+     "previous_status": "0",
+     "current_status": "3",
+     "timestamp": 1772369485000
+    },
+    {
+     "service": "vpnvpc-me-central-1",
+     "service_name": "AWS Site-to-Site VPN",
+     "previous_status": "0",
+     "current_status": "3",
+     "timestamp": 1772369485000
+    },
+    {
+     "service": "workspaces",
+     "service_name": "Amazon WorkSpaces",
+     "previous_status": "0",
+     "current_status": "3",
+     "timestamp": 1772369485000
+    },
+    {
+     "service": "xray-me-central-1",
+     "service_name": "AWS X-Ray",
+     "previous_status": "0",
+     "current_status": "3",
+     "timestamp": 1772369485000
+    },
+    {
+     "service": "cloudfront",
+     "service_name": "Amazon CloudFront",
+     "previous_status": "1",
+     "current_status": "0",
+     "timestamp": 1789468743000
+    },
+    {
+     "service": "cloudwan",
+     "service_name": "AWS Cloud WAN",
+     "previous_status": "1",
+     "current_status": "0",
+     "timestamp": 1789468743000
+    },
+    {
+     "service": "globalaccelerator",
+     "service_name": "AWS Global Accelerator",
+     "previous_status": "1",
+     "current_status": "0",
+     "timestamp": 1789468743000
+    },
+    {
+     "service": "management-console",
+     "service_name": "AWS Management Console",
+     "previous_status": "3",
+     "current_status": "0",
+     "timestamp": 1789468743000
+    },
+    {
+     "service": "route53",
+     "service_name": "Amazon Route 53",
+     "previous_status": "2",
+     "current_status": "0",
+     "timestamp": 1789468743000
+    }
+   ]
+  }
+ ],
+ "ec2-ap-northeast-1": [
+  {
+   "summary": "[RESOLVED] Elevated API issues and Launch Failures",
+   "arn": "arn:aws:health:ap-northeast-1::event/EC2/AWS_EC2_OPERATIONAL_ISSUE/AWS_EC2_OPERATIONAL_ISSUE_EC778_EFC270B4609",
+   "status": "1",
+   "date": "1794411633",
+   "event_log": [
+    {
+     "message": "引き続き完全な復旧に向けて取り組んでおります。お客様は、他の 2 つの正常なアベイラビリティーゾーン (apne1-az2、apne1-az3) で新しいインスタンスを起動することができます。また、影響を受けているアベイラビリティーゾーンにおける既存のインスタンスへの接続に影響を与えるような変更は行わないことをお客様におすすめいたします。これには、ネッ...",
+     "summary": "Elevated API issues and Launch Failures",
+     "status": "1",
+     "timestamp": 1794426872
+    },
+    {
+     "message": "日本時間 2026 年 11 月 11 日 午後 11 時 46 分から 2026 年 11 月 12 日 午前 5 時 31 分にかけて、AP-NORTHEAST-1 リージョンの主に単一のアベイラビリティーゾーン (apne1-az1) において、断続的な API エラー率の上昇、および新規起動された EC2 インスタンスにおける接続の問題が発生し...",
+     "summary": "[RESOLVED] Elevated API issues and Launch Failures",
+     "status": "0",
+     "timestamp": 1794431489
+    }
+   ],
+   "impacted_services": {
+    "airflow-ap-northeast-1": {
+     "service_name": "Amazon Managed Workflows for Apache Airflow",
+     "current": "0",
+     "max": "1"
+    },
+    "appstream2-ap-northeast-1": {
+     "service_name": "Amazon WorkSpaces Applications",
+     "current": "0",
+     "max": "1"
+    },
+    "athena-ap-northeast-1": {
+     "service_name": "Amazon Athena",
+     "current": "0",
+     "max": "1"
+    },
+    "backup-ap-northeast-1": {
+     "service_name": "AWS Backup",
+     "current": "0",
+     "max": "1"
+    },
+    "cloudwan": {
+     "service_name": "AWS Cloud WAN",
+     "current": "0",
+     "max": "1"
+    },
+    "datasync-ap-northeast-1": {
+     "service_name": "AWS DataSync",
+     "current": "0",
+     "max": "1"
+    },
+    "dms-ap-northeast-1": {
+     "service_name": "AWS Database Migration Service",
+     "current": "0",
+     "max": "1"
+    },
+    "docdb-ap-northeast-1": {
+     "service_name": "Amazon DocumentDB",
+     "current": "0",
+     "max": "1"
+    },
+    "ecs-ap-northeast-1": {
+     "service_name": "Amazon Elastic Container Service",
+     "current": "0",
+     "max": "1"
+    },
+    "eks-ap-northeast-1": {
+     "service_name": "Amazon Elastic Kubernetes Service",
+     "current": "0",
+     "max": "1"
+    },
+    "elasticache-ap-northeast-1": {
+     "service_name": "Amazon ElastiCache",
+     "current": "0",
+     "max": "1"
+    },
+    "elasticfilesystem-ap-northeast-1": {
+     "service_name": "Amazon Elastic File System",
+     "current": "0",
+     "max": "1"
+    },
+    "elb-ap-northeast-1": {
+     "service_name": "Amazon Elastic Load Balancing",
+     "current": "0",
+     "max": "1"
+    },
+    "emr-ap-northeast-1": {
+     "service_name": "Amazon Elastic MapReduce",
+     "current": "0",
+     "max": "1"
+    },
+    "emrserverless-ap-northeast-1": {
+     "service_name": "Amazon EMR Serverless",
+     "current": "0",
+     "max": "1"
+    },
+    "fargate-ap-northeast-1": {
+     "service_name": "AWS Fargate",
+     "current": "0",
+     "max": "1"
+    },
+    "fsx-ap-northeast-1": {
+     "service_name": "Amazon FSx",
+     "current": "0",
+     "max": "1"
+    },
+    "glue-ap-northeast-1": {
+     "service_name": "AWS Glue",
+     "current": "0",
+     "max": "1"
+    },
+    "kinesisanalytics-ap-northeast-1": {
+     "service_name": "Amazon Managed Service for Apache Flink",
+     "current": "0",
+     "max": "1"
+    },
+    "lightsail-ap-northeast-1": {
+     "service_name": "Amazon Lightsail",
+     "current": "0",
+     "max": "1"
+    },
+    "natgateway-ap-northeast-1": {
+     "service_name": "AWS NAT Gateway",
+     "current": "0",
+     "max": "1"
+    },
+    "pcs-ap-northeast-1": {
+     "service_name": "AWS Parallel Computing Service",
+     "current": "0",
+     "max": "1"
+    },
+    "privatelink-ap-northeast-1": {
+     "service_name": "AWS VPCE PrivateLink",
+     "current": "0",
+     "max": "1"
+    },
+    "rds-ap-northeast-1": {
+     "service_name": "Amazon Relational Database Service",
+     "current": "0",
+     "max": "1"
+    },
+    "reachabilityanalyzer-ap-northeast-1": {
+     "service_name": "Reachability Analyzer",
+     "current": "0",
+     "max": "1"
+    },
+    "redshift-ap-northeast-1": {
+     "service_name": "Amazon Redshift",
+     "current": "0",
+     "max": "1"
+    },
+    "route53resolver-ap-northeast-1": {
+     "service_name": "Amazon Route 53 Resolver",
+     "current": "0",
+     "max": "1"
+    },
+    "rtbfabric-ap-northeast-1": {
+     "service_name": "AWS RTB Fabric",
+     "current": "0",
+     "max": "1"
+    },
+    "sagemaker-ap-northeast-1": {
+     "service_name": "Amazon SageMaker",
+     "current": "0",
+     "max": "1"
+    },
+    "sagemaker-unified-studio-ap-northeast-1": {
+     "service_name": "SageMaker Unified Studio",
+     "current": "0",
+     "max": "1"
+    },
+    "storagegateway-ap-northeast-1": {
+     "service_name": "AWS Storage Gateway",
+     "current": "0",
+     "max": "1"
+    },
+    "trafficmirroring-ap-northeast-1": {
+     "service_name": "Traffic Mirroring",
+     "current": "0",
+     "max": "1"
+    },
+    "transfer-ap-northeast-1": {
+     "service_name": "AWS Transfer Family",
+     "current": "0",
+     "max": "1"
+    },
+    "transitgateway-ap-northeast-1": {
+     "service_name": "AWS Transit Gateway",
+     "current": "0",
+     "max": "1"
+    },
+    "vpclattice-ap-northeast-1": {
+     "service_name": "Amazon VPC Lattice",
+     "current": "0",
+     "max": "1"
+    },
+    "workspaces-ap-northeast-1": {
+     "service_name": "Amazon WorkSpaces",
+     "current": "0",
+     "max": "1"
+    },
+    "workspacesweb-ap-northeast-1": {
+     "service_name": "Amazon WorkSpaces Secure Browser",
+     "current": "0",
+     "max": "1"
+    }
+   },
+   "impacted_service_status_changes": [
+    {
+     "service": "airflow-ap-northeast-1",
+     "service_name": "Amazon Managed Workflows for Apache Airflow",
+     "previous_status": "0",
+     "current_status": "1",
+     "timestamp": 1794411633000
+    },
+    {
+     "service": "appstream2-ap-northeast-1",
+     "service_name": "Amazon WorkSpaces Applications",
+     "previous_status": "0",
+     "current_status": "1",
+     "timestamp": 1794411633000
+    },
+    {
+     "service": "athena-ap-northeast-1",
+     "service_name": "Amazon Athena",
+     "previous_status": "0",
+     "current_status": "1",
+     "timestamp": 1794411633000
+    },
+    {
+     "service": "backup-ap-northeast-1",
+     "service_name": "AWS Backup",
+     "previous_status": "0",
+     "current_status": "1",
+     "timestamp": 1794411633000
+    },
+    {
+     "service": "cloudwan",
+     "service_name": "AWS Cloud WAN",
+     "previous_status": "0",
+     "current_status": "1",
+     "timestamp": 1794411633000
+    },
+    {
+     "service": "datasync-ap-northeast-1",
+     "service_name": "AWS DataSync",
+     "previous_status": "0",
+     "current_status": "1",
+     "timestamp": 1794411633000
+    },
+    {
+     "service": "dms-ap-northeast-1",
+     "service_name": "AWS Database Migration Service",
+     "previous_status": "0",
+     "current_status": "1",
+     "timestamp": 1794411633000
+    },
+    {
+     "service": "docdb-ap-northeast-1",
+     "service_name": "Amazon DocumentDB",
+     "previous_status": "0",
+     "current_status": "1",
+     "timestamp": 1794411633000
+    },
+    {
+     "service": "ecs-ap-northeast-1",
+     "service_name": "Amazon Elastic Container Service",
+     "previous_status": "0",
+     "current_status": "1",
+     "timestamp": 1794411633000
+    },
+    {
+     "service": "eks-ap-northeast-1",
+     "service_name": "Amazon Elastic Kubernetes Service",
+     "previous_status": "0",
+     "current_status": "1",
+     "timestamp": 1794411633000
+    },
+    {
+     "service": "elasticache-ap-northeast-1",
+     "service_name": "Amazon ElastiCache",
+     "previous_status": "0",
+     "current_status": "1",
+     "timestamp": 1794411633000
+    },
+    {
+     "service": "elasticfilesystem-ap-northeast-1",
+     "service_name": "Amazon Elastic File System",
+     "previous_status": "0",
+     "current_status": "1",
+     "timestamp": 1794411633000
+    },
+    {
+     "service": "elb-ap-northeast-1",
+     "service_name": "Amazon Elastic Load Balancing",
+     "previous_status": "0",
+     "current_status": "1",
+     "timestamp": 1794411633000
+    },
+    {
+     "service": "emr-ap-northeast-1",
+     "service_name": "Amazon Elastic MapReduce",
+     "previous_status": "0",
+     "current_status": "1",
+     "timestamp": 1794411633000
+    },
+    {
+     "service": "emrserverless-ap-northeast-1",
+     "service_name": "Amazon EMR Serverless",
+     "previous_status": "0",
+     "current_status": "1",
+     "timestamp": 1794411633000
+    },
+    {
+     "service": "fargate-ap-northeast-1",
+     "service_name": "AWS Fargate",
+     "previous_status": "0",
+     "current_status": "1",
+     "timestamp": 1794411633000
+    },
+    {
+     "service": "fsx-ap-northeast-1",
+     "service_name": "Amazon FSx",
+     "previous_status": "0",
+     "current_status": "1",
+     "timestamp": 1794411633000
+    },
+    {
+     "service": "glue-ap-northeast-1",
+     "service_name": "AWS Glue",
+     "previous_status": "0",
+     "current_status": "1",
+     "timestamp": 1794411633000
+    },
+    {
+     "service": "kinesisanalytics-ap-northeast-1",
+     "service_name": "Amazon Managed Service for Apache Flink",
+     "previous_status": "0",
+     "current_status": "1",
+     "timestamp": 1794411633000
+    },
+    {
+     "service": "lightsail-ap-northeast-1",
+     "service_name": "Amazon Lightsail",
+     "previous_status": "0",
+     "current_status": "1",
+     "timestamp": 1794411633000
+    },
+    {
+     "service": "natgateway-ap-northeast-1",
+     "service_name": "AWS NAT Gateway",
+     "previous_status": "0",
+     "current_status": "1",
+     "timestamp": 1794411633000
+    },
+    {
+     "service": "pcs-ap-northeast-1",
+     "service_name": "AWS Parallel Computing Service",
+     "previous_status": "0",
+     "current_status": "1",
+     "timestamp": 1794411633000
+    },
+    {
+     "service": "privatelink-ap-northeast-1",
+     "service_name": "AWS VPCE PrivateLink",
+     "previous_status": "0",
+     "current_status": "1",
+     "timestamp": 1794411633000
+    },
+    {
+     "service": "rds-ap-northeast-1",
+     "service_name": "Amazon Relational Database Service",
+     "previous_status": "0",
+     "current_status": "1",
+     "timestamp": 1794411633000
+    },
+    {
+     "service": "reachabilityanalyzer-ap-northeast-1",
+     "service_name": "Reachability Analyzer",
+     "previous_status": "0",
+     "current_status": "1",
+     "timestamp": 1794411633000
+    },
+    {
+     "service": "redshift-ap-northeast-1",
+     "service_name": "Amazon Redshift",
+     "previous_status": "0",
+     "current_status": "1",
+     "timestamp": 1794411633000
+    },
+    {
+     "service": "route53resolver-ap-northeast-1",
+     "service_name": "Amazon Route 53 Resolver",
+     "previous_status": "0",
+     "current_status": "1",
+     "timestamp": 1794411633000
+    },
+    {
+     "service": "rtbfabric-ap-northeast-1",
+     "service_name": "AWS RTB Fabric",
+     "previous_status": "0",
+     "current_status": "1",
+     "timestamp": 1794411633000
+    },
+    {
+     "service": "sagemaker-ap-northeast-1",
+     "service_name": "Amazon SageMaker",
+     "previous_status": "0",
+     "current_status": "1",
+     "timestamp": 1794411633000
+    },
+    {
+     "service": "sagemaker-unified-studio-ap-northeast-1",
+     "service_name": "SageMaker Unified Studio",
+     "previous_status": "0",
+     "current_status": "1",
+     "timestamp": 1794411633000
+    },
+    {
+     "service": "storagegateway-ap-northeast-1",
+     "service_name": "AWS Storage Gateway",
+     "previous_status": "0",
+     "current_status": "1",
+     "timestamp": 1794411633000
+    },
+    {
+     "service": "trafficmirroring-ap-northeast-1",
+     "service_name": "Traffic Mirroring",
+     "previous_status": "0",
+     "current_status": "1",
+     "timestamp": 1794411633000
+    },
+    {
+     "service": "transfer-ap-northeast-1",
+     "service_name": "AWS Transfer Family",
+     "previous_status": "0",
+     "current_status": "1",
+     "timestamp": 1794411633000
+    },
+    {
+     "service": "transitgateway-ap-northeast-1",
+     "service_name": "AWS Transit Gateway",
+     "previous_status": "0",
+     "current_status": "1",
+     "timestamp": 1794411633000
+    },
+    {
+     "service": "vpclattice-ap-northeast-1",
+     "service_name": "Amazon VPC Lattice",
+     "previous_status": "0",
+     "current_status": "1",
+     "timestamp": 1794411633000
+    },
+    {
+     "service": "workspaces-ap-northeast-1",
+     "service_name": "Amazon WorkSpaces",
+     "previous_status": "0",
+     "current_status": "1",
+     "timestamp": 1794411633000
+    },
+    {
+     "service": "workspacesweb-ap-northeast-1",
+     "service_name": "Amazon WorkSpaces Secure Browser",
+     "previous_status": "0",
+     "current_status": "1",
+     "timestamp": 1794411633000
+    },
+    {
+     "service": "airflow-ap-northeast-1",
+     "service_name": "Amazon Managed Workflows for Apache Airflow",
+     "previous_status": "1",
+     "current_status": "0",
+     "timestamp": 1794431489000
+    },
+    {
+     "service": "appstream2-ap-northeast-1",
+     "service_name": "Amazon WorkSpaces Applications",
+     "previous_status": "1",
+     "current_status": "0",
+     "timestamp": 1794431489000
+    },
+    {
+     "service": "athena-ap-northeast-1",
+     "service_name": "Amazon Athena",
+     "previous_status": "1",
+     "current_status": "0",
+     "timestamp": 1794431489000
+    },
+    {
+     "service": "backup-ap-northeast-1",
+     "service_name": "AWS Backup",
+     "previous_status": "1",
+     "current_status": "0",
+     "timestamp": 1794431489000
+    },
+    {
+     "service": "cloudwan",
+     "service_name": "AWS Cloud WAN",
+     "previous_status": "1",
+     "current_status": "0",
+     "timestamp": 1794431489000
+    },
+    {
+     "service": "datasync-ap-northeast-1",
+     "service_name": "AWS DataSync",
+     "previous_status": "1",
+     "current_status": "0",
+     "timestamp": 1794431489000
+    },
+    {
+     "service": "dms-ap-northeast-1",
+     "service_name": "AWS Database Migration Service",
+     "previous_status": "1",
+     "current_status": "0",
+     "timestamp": 1794431489000
+    },
+    {
+     "service": "docdb-ap-northeast-1",
+     "service_name": "Amazon DocumentDB",
+     "previous_status": "1",
+     "current_status": "0",
+     "timestamp": 1794431489000
+    },
+    {
+     "service": "ecs-ap-northeast-1",
+     "service_name": "Amazon Elastic Container Service",
+     "previous_status": "1",
+     "current_status": "0",
+     "timestamp": 1794431489000
+    },
+    {
+     "service": "eks-ap-northeast-1",
+     "service_name": "Amazon Elastic Kubernetes Service",
+     "previous_status": "1",
+     "current_status": "0",
+     "timestamp": 1794431489000
+    },
+    {
+     "service": "elasticache-ap-northeast-1",
+     "service_name": "Amazon ElastiCache",
+     "previous_status": "1",
+     "current_status": "0",
+     "timestamp": 1794431489000
+    },
+    {
+     "service": "elasticfilesystem-ap-northeast-1",
+     "service_name": "Amazon Elastic File System",
+     "previous_status": "1",
+     "current_status": "0",
+     "timestamp": 1794431489000
+    },
+    {
+     "service": "elb-ap-northeast-1",
+     "service_name": "Amazon Elastic Load Balancing",
+     "previous_status": "1",
+     "current_status": "0",
+     "timestamp": 1794431489000
+    },
+    {
+     "service": "emr-ap-northeast-1",
+     "service_name": "Amazon Elastic MapReduce",
+     "previous_status": "1",
+     "current_status": "0",
+     "timestamp": 1794431489000
+    },
+    {
+     "service": "emrserverless-ap-northeast-1",
+     "service_name": "Amazon EMR Serverless",
+     "previous_status": "1",
+     "current_status": "0",
+     "timestamp": 1794431489000
+    },
+    {
+     "service": "fargate-ap-northeast-1",
+     "service_name": "AWS Fargate",
+     "previous_status": "1",
+     "current_status": "0",
+     "timestamp": 1794431489000
+    },
+    {
+     "service": "fsx-ap-northeast-1",
+     "service_name": "Amazon FSx",
+     "previous_status": "1",
+     "current_status": "0",
+     "timestamp": 1794431489000
+    },
+    {
+     "service": "glue-ap-northeast-1",
+     "service_name": "AWS Glue",
+     "previous_status": "1",
+     "current_status": "0",
+     "timestamp": 1794431489000
+    },
+    {
+     "service": "kinesisanalytics-ap-northeast-1",
+     "service_name": "Amazon Managed Service for Apache Flink",
+     "previous_status": "1",
+     "current_status": "0",
+     "timestamp": 1794431489000
+    },
+    {
+     "service": "lightsail-ap-northeast-1",
+     "service_name": "Amazon Lightsail",
+     "previous_status": "1",
+     "current_status": "0",
+     "timestamp": 1794431489000
+    },
+    {
+     "service": "natgateway-ap-northeast-1",
+     "service_name": "AWS NAT Gateway",
+     "previous_status": "1",
+     "current_status": "0",
+     "timestamp": 1794431489000
+    },
+    {
+     "service": "pcs-ap-northeast-1",
+     "service_name": "AWS Parallel Computing Service",
+     "previous_status": "1",
+     "current_status": "0",
+     "timestamp": 1794431489000
+    },
+    {
+     "service": "privatelink-ap-northeast-1",
+     "service_name": "AWS VPCE PrivateLink",
+     "previous_status": "1",
+     "current_status": "0",
+     "timestamp": 1794431489000
+    },
+    {
+     "service": "rds-ap-northeast-1",
+     "service_name": "Amazon Relational Database Service",
+     "previous_status": "1",
+     "current_status": "0",
+     "timestamp": 1794431489000
+    },
+    {
+     "service": "reachabilityanalyzer-ap-northeast-1",
+     "service_name": "Reachability Analyzer",
+     "previous_status": "1",
+     "current_status": "0",
+     "timestamp": 1794431489000
+    },
+    {
+     "service": "redshift-ap-northeast-1",
+     "service_name": "Amazon Redshift",
+     "previous_status": "1",
+     "current_status": "0",
+     "timestamp": 1794431489000
+    },
+    {
+     "service": "route53resolver-ap-northeast-1",
+     "service_name": "Amazon Route 53 Resolver",
+     "previous_status": "1",
+     "current_status": "0",
+     "timestamp": 1794431489000
+    },
+    {
+     "service": "rtbfabric-ap-northeast-1",
+     "service_name": "AWS RTB Fabric",
+     "previous_status": "1",
+     "current_status": "0",
+     "timestamp": 1794431489000
+    },
+    {
+     "service": "sagemaker-ap-northeast-1",
+     "service_name": "Amazon SageMaker",
+     "previous_status": "1",
+     "current_status": "0",
+     "timestamp": 1794431489000
+    },
+    {
+     "service": "sagemaker-unified-studio-ap-northeast-1",
+     "service_name": "SageMaker Unified Studio",
+     "previous_status": "1",
+     "current_status": "0",
+     "timestamp": 1794431489000
+    },
+    {
+     "service": "storagegateway-ap-northeast-1",
+     "service_name": "AWS Storage Gateway",
+     "previous_status": "1",
+     "current_status": "0",
+     "timestamp": 1794431489000
+    },
+    {
+     "service": "trafficmirroring-ap-northeast-1",
+     "service_name": "Traffic Mirroring",
+     "previous_status": "1",
+     "current_status": "0",
+     "timestamp": 1794431489000
+    },
+    {
+     "service": "transfer-ap-northeast-1",
+     "service_name": "AWS Transfer Family",
+     "previous_status": "1",
+     "current_status": "0",
+     "timestamp": 1794431489000
+    },
+    {
+     "service": "transitgateway-ap-northeast-1",
+     "service_name": "AWS Transit Gateway",
+     "previous_status": "1",
+     "current_status": "0",
+     "timestamp": 1794431489000
+    },
+    {
+     "service": "vpclattice-ap-northeast-1",
+     "service_name": "Amazon VPC Lattice",
+     "previous_status": "1",
+     "current_status": "0",
+     "timestamp": 1794431489000
+    },
+    {
+     "service": "workspaces-ap-northeast-1",
+     "service_name": "Amazon WorkSpaces",
+     "previous_status": "1",
+     "current_status": "0",
+     "timestamp": 1794431489000
+    },
+    {
+     "service": "workspacesweb-ap-northeast-1",
+     "service_name": "Amazon WorkSpaces Secure Browser",
+     "previous_status": "1",
+     "current_status": "0",
+     "timestamp": 1794431489000
+    }
+   ]
+  }
+ ]
+}
