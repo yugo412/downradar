@@ -13,6 +13,7 @@ import (
 	_ "downradar.info/backend/internal/adapters/biznetgio"
 	_ "downradar.info/backend/internal/adapters/cronjob"
 	_ "downradar.info/backend/internal/adapters/cstate"
+	_ "downradar.info/backend/internal/adapters/exoscale"
 	_ "downradar.info/backend/internal/adapters/flashduty"
 	_ "downradar.info/backend/internal/adapters/google"
 	_ "downradar.info/backend/internal/adapters/hetzner"
