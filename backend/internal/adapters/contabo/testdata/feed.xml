@@ -1,0 +1,70 @@
+<?xml version='1.0' encoding='utf-8'?>
+<feed xmlns="http://www.w3.org/2005/Atom">
+	<updated>2026-12-11T13:57:58+01:00</updated>
+	<author>
+  		<name>Contabo</name>
+	</author>
+  	<title>Contabo Server Status</title>
+	<id>https://contabo-status.com/</id>
+	<link rel='alternate' href='https://contabo-status.com/' />
+	<link rel='self' href='https://contabo-status.com/rss.php' />
+
+			<entry>
+			<title>Security Advisory: Microsoft IIS remote code execution vulnerability (CVE-2026-105519)</title>
+			<link rel='alternate' href='https://contabo-status.com#234' />
+      		<id>https://contabo-status.com/234</id>
+      		<updated>2026-12-11T13:57:58+01:00</updated>
+      		<category term="Interruptions"></category>
+      		<summary type="xhtml">
+      			<div xmlns="http://www.w3.org/1999/xhtml">
+	      			<div>
+	      				<b>Description</b>
+	      				<p>WHAT HAPPENED
+On 10 December 2026 Microsoft published CVE-2026-105519, a remote code execution vulnerability in Microsoft IIS. Customers running IIS on the Windows Server versions below are affected. Linux servers and customers not running IIS are not affected.</p>
+	      			</div>
+	      			<div>
+	      				<b>Estimated duration</b>
+	      				<p>0 minutes</p>
+	      			</div>
+				</div>
+			</summary>
+		</entry>
+			<entry>
+			<title>Auto Backup – Delays (global)</title>
+			<link rel='alternate' href='https://contabo-status.com#233' />
+      		<id>https://contabo-status.com/233</id>
+      		<updated>2026-12-07T21:40:22+01:00</updated>
+      		<category term="Interruptions"></category>
+      		<summary type="xhtml">
+      			<div xmlns="http://www.w3.org/1999/xhtml">
+	      			<div>
+	      				<b>Description</b>
+	      				<p>Because of the Object Storage performance degradation, Auto Backup may be slower than usual in all regions. Some backups may stay in "Backing Up" longer, and restores may take longer. Completed backups are not affected.</p>
+	      			</div>
+	      			<div>
+	      				<b>Estimated duration</b>
+	      				<p>0 minutes</p>
+	      			</div>
+				</div>
+			</summary>
+		</entry>
+			<entry>
+			<title>Object Storage – Performance degradation (global)</title>
+			<link rel='alternate' href='https://contabo-status.com#232' />
+      		<id>https://contabo-status.com/232</id>
+      		<updated>2026-12-07T21:39:01+01:00</updated>
+      		<category term="Interruptions"></category>
+      		<summary type="xhtml">
+      			<div xmlns="http://www.w3.org/1999/xhtml">
+	      			<div>
+	      				<b>Description</b>
+	      				<p>Customers using Object Storage may experience slower response times and occasional request timeouts. We are working on several storage systems in parallel to restore performance: adding capacity and redistributing data.</p>
+	      			</div>
+      				<div>
+      					<b>Estimated duration</b>
+      					<p>0 minutes</p>
+	      			</div>
+				</div>
+			</summary>
+		</entry>
+	</feed>
