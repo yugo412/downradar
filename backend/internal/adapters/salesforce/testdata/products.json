@@ -1,0 +1,92 @@
+[
+  {
+    "key": "Tableau",
+    "name": "Tableau",
+    "altDisplayName": "Tableau",
+    "url": "/products/Tableau",
+    "order": 100,
+    "isActive": true,
+    "incidentCount": 0,
+    "maintenanceCount": 0,
+    "productCategory": {
+      "id": "analytics",
+      "name": "Analytics",
+      "categoryOrder": 4
+    }
+  },
+  {
+    "key": "Mulesoft",
+    "name": "MuleSoft",
+    "altDisplayName": "MuleSoft",
+    "url": "/products/Mulesoft",
+    "order": 110,
+    "isActive": true,
+    "incidentCount": 0,
+    "maintenanceCount": 0,
+    "productCategory": {
+      "id": "integration",
+      "name": "Integration",
+      "categoryOrder": 3
+    }
+  },
+  {
+    "key": "Marketing_Cloud",
+    "name": "Marketing Cloud Engagement",
+    "altDisplayName": "Engagement",
+    "url": "/products/Marketing_Cloud",
+    "order": 10,
+    "isActive": true,
+    "incidentCount": 0,
+    "maintenanceCount": 0,
+    "productCategory": {
+      "id": "marketing",
+      "name": "Marketing",
+      "categoryOrder": 2
+    }
+  },
+  {
+    "key": "Spiff",
+    "name": "Spiff",
+    "altDisplayName": "Spiff",
+    "url": "/products/Spiff",
+    "order": 115,
+    "isActive": true,
+    "incidentCount": 0,
+    "maintenanceCount": 2,
+    "productCategory": {
+      "id": "sales_and_service",
+      "name": "Sales and Service",
+      "categoryOrder": 0
+    }
+  },
+  {
+    "key": "Salesforce_Services",
+    "name": "Salesforce Services",
+    "altDisplayName": "Sales and Service",
+    "url": "/products/Salesforce_Services",
+    "order": 0,
+    "isActive": true,
+    "incidentCount": 0,
+    "maintenanceCount": 0,
+    "productCategory": {
+      "id": "sales_and_service",
+      "name": "Sales and Service",
+      "categoryOrder": 0
+    }
+  },
+  {
+    "key": "Slack",
+    "name": "Slack",
+    "altDisplayName": "Slack",
+    "url": "https://slack-status.com",
+    "order": 90,
+    "isActive": false,
+    "incidentCount": 0,
+    "maintenanceCount": 0,
+    "productCategory": {
+      "id": "slack",
+      "name": "Slack",
+      "categoryOrder": 6
+    }
+  }
+]
