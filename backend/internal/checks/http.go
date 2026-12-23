@@ -35,7 +35,17 @@ func (h *HTTP) Check(ctx context.Context, target Target) Result {
 	defer cancel()
 
 	start := time.Now()
-	resp, err := h.client.Get(checkCtx, target.URL)
+	resp, err := h.client.Do(checkCtx, outbound.Request{
+		Method:      target.Method,
+		URL:         target.URL,
+		Headers:     target.Headers,
+		Body:        []byte(target.Body),
+		ContentType: target.BodyType,
+		AuthType:    target.AuthType,
+		Username:    target.AuthUsername,
+		Password:    target.AuthPassword,
+		Token:       target.AuthToken,
+	})
 	elapsed := time.Since(start)
 	if err != nil {
 		return Result{

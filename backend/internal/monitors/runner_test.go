@@ -38,7 +38,7 @@ func newRunnerEnv(t *testing.T) *runnerEnv {
 		t.Skip("DATABASE_URL is not set, skipping the integration test")
 	}
 	ctx := context.Background()
-	st, err := store.New(ctx, dsn, store.Options{})
+	st, err := store.New(ctx, dsn, store.Options{AppKey: "test-app-key"})
 	if err != nil {
 		t.Fatalf("connect store: %v", err)
 	}
@@ -90,20 +90,31 @@ func (e *runnerEnv) count(ctx context.Context, t *testing.T, query string, args 
 }
 
 type testTarget struct {
-	srv       *httptest.Server
-	mu        sync.Mutex
-	statuses  map[string]int
-	hits      map[string]int
-	userAgent string
+	srv         *httptest.Server
+	mu          sync.Mutex
+	statuses    map[string]int
+	hits        map[string]int
+	userAgent   string
+	method      string
+	apiKey      string
+	auth        string
+	body        string
+	contentType string
 }
 
 func newTestTarget(t *testing.T) *testTarget {
 	t.Helper()
 	target := &testTarget{statuses: map[string]int{}, hits: map[string]int{}}
 	target.srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, _ := io.ReadAll(r.Body)
 		target.mu.Lock()
 		target.hits[r.URL.Path]++
 		target.userAgent = r.Header.Get("User-Agent")
+		target.method = r.Method
+		target.apiKey = r.Header.Get("X-Api-Key")
+		target.auth = r.Header.Get("Authorization")
+		target.body = string(body)
+		target.contentType = r.Header.Get("Content-Type")
 		status, ok := target.statuses[r.URL.Path]
 		target.mu.Unlock()
 		if r.URL.Path == "/slow" {
@@ -138,6 +149,12 @@ func (c *testTarget) seenUserAgent() string {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	return c.userAgent
+}
+
+func (c *testTarget) seenRequest() (method, apiKey, auth, body, contentType string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.method, c.apiKey, c.auth, c.body, c.contentType
 }
 
 // registryFor points the safe outbound client at the local test server while it
@@ -451,6 +468,35 @@ func TestRunnerStopsWhenContextIsCancelled(t *testing.T) {
 	case <-done:
 	case <-time.After(2 * time.Second):
 		t.Fatal("runner did not stop after the context was cancelled")
+	}
+}
+
+func TestRunnerSendsTheConfiguredRequest(t *testing.T) {
+	env := newRunnerEnv(t)
+	ctx := context.Background()
+	target := newTestTarget(t)
+	_, _ = env.createMonitor(t, store.MonitorComponentInput{
+		Name:      "Hook",
+		URL:       monitorURL("/hook"),
+		Method:    "POST",
+		Headers:   map[string]string{"X-Api-Key": "header-secret"},
+		AuthType:  "bearer",
+		AuthToken: "token-secret",
+		Body:      `{"ping":true}`,
+		BodyType:  "application/json",
+	})
+
+	runner := New(env.st, registryFor(t, target.srv), 1, time.Second, quietLog())
+	if err := runner.runOnce(ctx); err != nil {
+		t.Fatalf("runOnce: %v", err)
+	}
+
+	method, apiKey, auth, body, contentType := target.seenRequest()
+	if method != http.MethodPost || apiKey != "header-secret" || auth != "Bearer token-secret" {
+		t.Errorf("request = %s key=%q auth=%q", method, apiKey, auth)
+	}
+	if body != `{"ping":true}` || contentType != "application/json" {
+		t.Errorf("body = type %q, %q", contentType, body)
 	}
 }
 

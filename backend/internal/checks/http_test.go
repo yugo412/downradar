@@ -3,6 +3,7 @@ package checks
 import (
 	"context"
 	"errors"
+	"io"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -156,5 +157,44 @@ func TestRegistryFindsRegisteredKinds(t *testing.T) {
 	defaults := DefaultRegistry(nil)
 	if _, ok := defaults.Get(KindHTTP); !ok {
 		t.Error("DefaultRegistry does not have the http kind")
+	}
+}
+
+func TestHTTPCheckSendsConfiguredRequest(t *testing.T) {
+	var mu sync.Mutex
+	var gotMethod, gotKey, gotAuth, gotType, gotBody string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, _ := io.ReadAll(r.Body)
+		mu.Lock()
+		gotMethod = r.Method
+		gotKey = r.Header.Get("X-Api-Key")
+		gotAuth = r.Header.Get("Authorization")
+		gotType = r.Header.Get("Content-Type")
+		gotBody = string(body)
+		mu.Unlock()
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer srv.Close()
+
+	result := NewHTTP(localHTTPClient(srv)).Check(context.Background(), Target{
+		URL:       "http://monitor.example/hook",
+		Method:    http.MethodPost,
+		Headers:   map[string]string{"X-Api-Key": "header-secret"},
+		AuthType:  "bearer",
+		AuthToken: "token-secret",
+		Body:      `{"ping":true}`,
+		BodyType:  "application/json",
+	})
+	if !result.OK || result.Status != adapters.HealthOK {
+		t.Errorf("result = %+v", result)
+	}
+
+	mu.Lock()
+	defer mu.Unlock()
+	if gotMethod != http.MethodPost || gotKey != "header-secret" || gotAuth != "Bearer token-secret" {
+		t.Errorf("request = %s key=%q auth=%q", gotMethod, gotKey, gotAuth)
+	}
+	if gotType != "application/json" || gotBody != `{"ping":true}` {
+		t.Errorf("body = type %q, %q", gotType, gotBody)
 	}
 }

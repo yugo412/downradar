@@ -41,7 +41,7 @@ const (
 )
 
 var monitorIntervals = map[int]bool{
-	300: true, 600: true, 900: true, 1800: true, 3600: true, 7200: true,
+	60: true, 300: true, 600: true, 900: true, 1800: true, 3600: true, 7200: true,
 }
 
 // ValidMonitorInterval reports whether seconds is a cadence a monitor may run at.
@@ -52,7 +52,7 @@ func ValidMonitorInterval(seconds int) bool {
 // MonitorIntervals lists the offered cadences in seconds, oldest first, for the
 // callers that build the picker.
 func MonitorIntervals() []int {
-	return []int{300, 600, 900, 1800, 3600, 7200}
+	return []int{60, 300, 600, 900, 1800, 3600, 7200}
 }
 
 var (
@@ -77,6 +77,19 @@ type MonitorComponentInput struct {
 	URL       string
 	Kind      string
 	TimeoutMS int
+	// Method, Headers, auth and body describe the request. Empty values take
+	// GET, no headers, no auth and no body. On an update, an empty AuthType
+	// keeps the stored credential rather than clearing it; set AuthType to
+	// none to clear it.
+	Method          string
+	Headers         map[string]string
+	AuthType        string
+	AuthUsername    string
+	AuthPassword    string
+	AuthToken       string
+	Body            string
+	BodyType        string
+	IntervalSeconds *int
 }
 
 // NewMonitor is what a signed-in user provides to start monitoring a site.
@@ -102,12 +115,18 @@ type MonitorPatch struct {
 // MonitorCheck is one active component of a due monitor, with the check the
 // runner has to perform.
 type MonitorCheck struct {
-	ComponentID int64
-	SourceID    string
-	Name        string
-	Kind        string
-	URL         string
-	TimeoutMS   int
+	ComponentID     int64
+	SourceID        string
+	Name            string
+	Kind            string
+	URL             string
+	TimeoutMS       int
+	Method          string
+	Headers         map[string]string
+	Auth            MonitorAuth
+	Body            string
+	BodyType        string
+	IntervalSeconds int
 }
 
 // DueMonitor is a monitor whose interval has come round, with its active checks.
@@ -134,12 +153,11 @@ type MonitorCheckResult struct {
 }
 
 func normalizeMonitorComponent(in MonitorComponentInput) (MonitorComponentInput, error) {
-	out := MonitorComponentInput{
-		Name:      strings.TrimSpace(in.Name),
-		URL:       strings.TrimSpace(in.URL),
-		Kind:      strings.ToLower(strings.TrimSpace(in.Kind)),
-		TimeoutMS: in.TimeoutMS,
-	}
+	out := in
+	out.Name = strings.TrimSpace(in.Name)
+	out.URL = strings.TrimSpace(in.URL)
+	out.Kind = strings.ToLower(strings.TrimSpace(in.Kind))
+	out.TimeoutMS = in.TimeoutMS
 	if out.Kind == "" {
 		out.Kind = CheckKindHTTP
 	}
@@ -155,7 +173,11 @@ func normalizeMonitorComponent(in MonitorComponentInput) (MonitorComponentInput,
 	if out.TimeoutMS < 1 || out.TimeoutMS > MaxMonitorCheckTimeoutMS {
 		return MonitorComponentInput{}, ErrMonitorCheckTimeout
 	}
-	return out, nil
+	withRequest, err := normalizeMonitorRequest(out)
+	if err != nil {
+		return MonitorComponentInput{}, err
+	}
+	return withRequest, nil
 }
 
 func limitInTx(ctx context.Context, tx pgx.Tx, userID int64, kind string, fallback int) (int, error) {
@@ -324,12 +346,8 @@ func (s *Store) CreateMonitor(ctx context.Context, actor Viewer, in NewMonitor) 
 		if err != nil {
 			return "", fmt.Errorf("monitors: create component %s: %w", component.Name, err)
 		}
-		if _, err := tx.Exec(ctx, `
-			insert into component_checks (component_id, kind, url, timeout_ms)
-			values ($1, $2, $3, $4)`,
-			componentID, component.Kind, component.URL, component.TimeoutMS,
-		); err != nil {
-			return "", fmt.Errorf("monitors: create check %s: %w", component.Name, err)
+		if err := s.insertMonitorCheck(ctx, tx, componentID, component); err != nil {
+			return "", err
 		}
 	}
 
@@ -422,6 +440,163 @@ func (s *Store) UpdateMonitor(ctx context.Context, actor Viewer, slug string, pa
 	return nil
 }
 
+// insertMonitorCheck writes the request configuration of one component. The
+// secrets are sealed here so the caller never has to remember which columns
+// are plain and which are sealed.
+func (s *Store) insertMonitorCheck(ctx context.Context, tx pgx.Tx, componentID int64, component MonitorComponentInput) error {
+	headers, err := s.sealHeaders(component.Headers)
+	if err != nil {
+		return err
+	}
+	authType := component.AuthType
+	if authType == "" {
+		authType = CheckAuthNone
+	}
+	auth := MonitorAuth{
+		Type:     authType,
+		Username: component.AuthUsername,
+		Password: component.AuthPassword,
+		Token:    component.AuthToken,
+	}
+	if err := validAuthCredentials(auth); err != nil {
+		return err
+	}
+	sealedAuth, err := s.sealAuth(auth)
+	if err != nil {
+		return err
+	}
+	method := component.Method
+	if method == "" {
+		method = CheckMethodGet
+	}
+	if _, err := tx.Exec(ctx, `
+		insert into component_checks (
+			component_id, kind, url, timeout_ms, method, request_headers, auth_type,
+			auth_config, body, body_type, interval_seconds
+		)
+		values ($1, $2, $3, $4, $5, $6, $7, $8, nullif($9, ''), nullif($10, ''), $11)`,
+		componentID, component.Kind, component.URL, component.TimeoutMS, method,
+		headers, authType, sealedAuth, component.Body, component.BodyType,
+		component.IntervalSeconds,
+	); err != nil {
+		return fmt.Errorf("monitors: insert check %s: %w", component.Name, err)
+	}
+	return nil
+}
+
+// updateMonitorCheck rewrites the request configuration of one component. An
+// empty AuthType keeps the stored credential; a non-empty one replaces it, and
+// none clears it.
+func (s *Store) updateMonitorCheck(ctx context.Context, tx pgx.Tx, componentID int64, component MonitorComponentInput) error {
+	var existingHeaders, existingAuth *string
+	var existingAuthType, existingMethod string
+	if err := tx.QueryRow(ctx, `
+		select method, request_headers, auth_type, auth_config
+		from component_checks where component_id = $1`, componentID,
+	).Scan(&existingMethod, &existingHeaders, &existingAuthType, &existingAuth); err != nil {
+		return fmt.Errorf("monitors: read check config: %w", err)
+	}
+	method := component.Method
+	if method == "" {
+		method = existingMethod
+		if method == "" {
+			method = CheckMethodGet
+		}
+	}
+
+	headersRaw := existingHeaders
+	if component.Headers != nil {
+		var err error
+		headersRaw, err = s.sealHeaders(component.Headers)
+		if err != nil {
+			return err
+		}
+	}
+
+	authType := component.AuthType
+	var sealedAuth *string
+	if authType == "" {
+		authType = existingAuthType
+		if authType == "" {
+			authType = CheckAuthNone
+		}
+		sealedAuth = existingAuth
+	} else if authType == existingAuthType {
+		// The form never receives the stored secret, so a blank field means
+		// "keep the saved one" rather than an empty credential.
+		existing, err := s.openAuth(existingAuth)
+		if err != nil {
+			return err
+		}
+		auth := MonitorAuth{Type: authType}
+		switch authType {
+		case CheckAuthBasic:
+			auth.Username = component.AuthUsername
+			if auth.Username == "" {
+				auth.Username = existing.Username
+			}
+			auth.Password = component.AuthPassword
+			if auth.Password == "" {
+				auth.Password = existing.Password
+			}
+		case CheckAuthBearer:
+			auth.Token = component.AuthToken
+			if auth.Token == "" {
+				auth.Token = existing.Token
+			}
+		}
+		if err := validAuthCredentials(auth); err != nil {
+			return err
+		}
+		sealed, err := s.sealAuth(auth)
+		if err != nil {
+			return err
+		}
+		sealedAuth = sealed
+	} else {
+		auth := MonitorAuth{
+			Type:     authType,
+			Username: component.AuthUsername,
+			Password: component.AuthPassword,
+			Token:    component.AuthToken,
+		}
+		if err := validAuthCredentials(auth); err != nil {
+			return err
+		}
+		sealed, err := s.sealAuth(auth)
+		if err != nil {
+			return err
+		}
+		sealedAuth = sealed
+	}
+
+	if _, err := tx.Exec(ctx, `
+		insert into component_checks (
+			component_id, kind, url, timeout_ms, method, request_headers, auth_type,
+			auth_config, body, body_type, interval_seconds, updated_at
+		)
+		values ($1, $2, $3, $4, $5, $6, $7, $8, nullif($9, ''), nullif($10, ''), $11, now())
+		on conflict (component_id) do update set
+			kind            = excluded.kind,
+			url             = excluded.url,
+			timeout_ms      = excluded.timeout_ms,
+			method          = excluded.method,
+			request_headers = excluded.request_headers,
+			auth_type       = excluded.auth_type,
+			auth_config     = excluded.auth_config,
+			body            = excluded.body,
+			body_type       = excluded.body_type,
+			interval_seconds = excluded.interval_seconds,
+			updated_at      = now()`,
+		componentID, component.Kind, component.URL, component.TimeoutMS, method,
+		headersRaw, authType, sealedAuth, component.Body, component.BodyType,
+		component.IntervalSeconds,
+	); err != nil {
+		return fmt.Errorf("monitors: update check: %w", err)
+	}
+	return nil
+}
+
 // AddMonitorComponent adds one checked URL to a monitor and returns its source id.
 func (s *Store) AddMonitorComponent(ctx context.Context, actor Viewer, slug string, in MonitorComponentInput) (string, error) {
 	component, err := normalizeMonitorComponent(in)
@@ -490,12 +665,8 @@ func (s *Store) AddMonitorComponent(ctx context.Context, actor Viewer, slug stri
 	if err != nil {
 		return "", fmt.Errorf("monitors: add component %s: %w", component.Name, err)
 	}
-	if _, err := tx.Exec(ctx, `
-		insert into component_checks (component_id, kind, url, timeout_ms)
-		values ($1, $2, $3, $4)`,
-		componentID, component.Kind, component.URL, component.TimeoutMS,
-	); err != nil {
-		return "", fmt.Errorf("monitors: add check %s: %w", component.Name, err)
+	if err := s.insertMonitorCheck(ctx, tx, componentID, component); err != nil {
+		return "", err
 	}
 	if _, err := tx.Exec(ctx, `update services set updated_at = now() where id = $1`, serviceID); err != nil {
 		return "", fmt.Errorf("monitors: touch %s: %w", slug, err)
@@ -555,16 +726,8 @@ func (s *Store) UpdateMonitorComponent(ctx context.Context, actor Viewer, slug, 
 		componentID, component.Name); err != nil {
 		return fmt.Errorf("monitors: update component %s: %w", sourceID, err)
 	}
-	if _, err := tx.Exec(ctx, `
-		insert into component_checks (component_id, kind, url, timeout_ms, updated_at)
-		values ($1, $2, $3, $4, now())
-		on conflict (component_id) do update set
-			kind       = excluded.kind,
-			url        = excluded.url,
-			timeout_ms = excluded.timeout_ms,
-			updated_at = now()`,
-		componentID, component.Kind, component.URL, component.TimeoutMS); err != nil {
-		return fmt.Errorf("monitors: update check %s: %w", sourceID, err)
+	if err := s.updateMonitorCheck(ctx, tx, componentID, component); err != nil {
+		return err
 	}
 	if _, err := tx.Exec(ctx, `update services set updated_at = now() where id = $1`, serviceID); err != nil {
 		return fmt.Errorf("monitors: touch %s: %w", slug, err)
@@ -659,7 +822,9 @@ func (s *Store) DueMonitors(ctx context.Context, now time.Time) ([]DueMonitor, e
 	}
 	rows, err := s.pool.Query(ctx, `
 		select s.id, s.slug, s.name, s.poll_interval_seconds, s.last_polled_at, s.next_poll_at,
-		       c.id, c.source_id, c.name, cc.kind, cc.url, cc.timeout_ms
+		       c.id, c.source_id, c.name, cc.kind, cc.url, cc.timeout_ms,
+		       cc.method, cc.request_headers, cc.auth_type, cc.auth_config, cc.body,
+		       coalesce(cc.body_type, ''), coalesce(cc.interval_seconds, 0)
 		from services s
 		join components c on c.service_id = s.id and c.active
 		join component_checks cc on cc.component_id = c.id
@@ -681,12 +846,34 @@ func (s *Store) DueMonitors(ctx context.Context, now time.Time) ([]DueMonitor, e
 	for rows.Next() {
 		var m DueMonitor
 		var check MonitorCheck
+		var authType string
+		var headersRaw, authRaw, bodyRaw *string
+		var bodyType string
 		if err := rows.Scan(
 			&m.ID, &m.Slug, &m.Name, &m.PollIntervalSeconds, &m.LastPolledAt, &m.NextPollAt,
 			&check.ComponentID, &check.SourceID, &check.Name, &check.Kind, &check.URL, &check.TimeoutMS,
+			&check.Method, &headersRaw, &authType, &authRaw, &bodyRaw, &bodyType, &check.IntervalSeconds,
 		); err != nil {
 			return nil, fmt.Errorf("monitors: due scan: %w", err)
 		}
+		headers, err := s.openHeaders(headersRaw)
+		if err != nil {
+			return nil, fmt.Errorf("monitors: due headers: %w", err)
+		}
+		auth, err := s.openAuth(authRaw)
+		if err != nil {
+			return nil, fmt.Errorf("monitors: due auth: %w", err)
+		}
+		if authType == "" {
+			authType = CheckAuthNone
+		}
+		auth.Type = authType
+		check.Headers = headers
+		check.Auth = auth
+		if bodyRaw != nil {
+			check.Body = *bodyRaw
+		}
+		check.BodyType = bodyType
 		if len(out) == 0 || out[len(out)-1].ID != m.ID {
 			m.Components = []MonitorCheck{}
 			out = append(out, m)
@@ -754,7 +941,9 @@ func (s *Store) ClaimDueMonitors(ctx context.Context, now time.Time) ([]DueMonit
 
 	for i := range out {
 		componentRows, err := tx.Query(ctx, `
-			select c.id, c.source_id, c.name, cc.kind, cc.url, cc.timeout_ms
+			select c.id, c.source_id, c.name, cc.kind, cc.url, cc.timeout_ms,
+			       cc.method, cc.request_headers, cc.auth_type, cc.auth_config, cc.body,
+			       coalesce(cc.body_type, ''), coalesce(cc.interval_seconds, 0)
 			from components c
 			join component_checks cc on cc.component_id = c.id
 			where c.service_id = $1 and c.active
@@ -765,12 +954,36 @@ func (s *Store) ClaimDueMonitors(ctx context.Context, now time.Time) ([]DueMonit
 		out[i].Components = []MonitorCheck{}
 		for componentRows.Next() {
 			var check MonitorCheck
+			var authType string
+			var headersRaw, authRaw, bodyRaw *string
+			var bodyType string
 			if err := componentRows.Scan(
 				&check.ComponentID, &check.SourceID, &check.Name, &check.Kind, &check.URL, &check.TimeoutMS,
+				&check.Method, &headersRaw, &authType, &authRaw, &bodyRaw, &bodyType, &check.IntervalSeconds,
 			); err != nil {
 				componentRows.Close()
 				return nil, fmt.Errorf("monitors: claim component scan: %w", err)
 			}
+			headers, err := s.openHeaders(headersRaw)
+			if err != nil {
+				componentRows.Close()
+				return nil, fmt.Errorf("monitors: claim headers: %w", err)
+			}
+			auth, err := s.openAuth(authRaw)
+			if err != nil {
+				componentRows.Close()
+				return nil, fmt.Errorf("monitors: claim auth: %w", err)
+			}
+			if authType == "" {
+				authType = CheckAuthNone
+			}
+			auth.Type = authType
+			check.Headers = headers
+			check.Auth = auth
+			if bodyRaw != nil {
+				check.Body = *bodyRaw
+			}
+			check.BodyType = bodyType
 			out[i].Components = append(out[i].Components, check)
 		}
 		componentRows.Close()

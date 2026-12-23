@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -329,5 +330,103 @@ func TestClientClosesBodyWithoutReading(t *testing.T) {
 	}
 	if elapsed >= 200*time.Millisecond {
 		t.Errorf("Get took %s; looks like it waited for the body", elapsed)
+	}
+}
+
+func TestClientSendsConfiguredRequest(t *testing.T) {
+	var mu sync.Mutex
+	var gotMethod, gotKey, gotAuth, gotType, gotBody string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, _ := io.ReadAll(r.Body)
+		mu.Lock()
+		gotMethod = r.Method
+		gotKey = r.Header.Get("X-Api-Key")
+		gotAuth = r.Header.Get("Authorization")
+		gotType = r.Header.Get("Content-Type")
+		gotBody = string(body)
+		mu.Unlock()
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	defer srv.Close()
+
+	client := NewClient(Options{
+		LookupIP: lookupAddress("93.184.216.34"),
+		Dial:     dialTo(srv.Listener.Addr().String()),
+	})
+	resp, err := client.Do(context.Background(), Request{
+		Method:      http.MethodPost,
+		URL:         "http://target.example/hook",
+		Headers:     map[string]string{"X-Api-Key": "header-secret"},
+		Body:        []byte(`{"ping":true}`),
+		ContentType: "application/json",
+		AuthType:    "bearer",
+		Token:       "token-secret",
+	})
+	if err != nil {
+		t.Fatalf("Do: %v", err)
+	}
+	if resp.StatusCode != http.StatusNoContent {
+		t.Errorf("status = %d, want 204", resp.StatusCode)
+	}
+
+	mu.Lock()
+	defer mu.Unlock()
+	if gotMethod != http.MethodPost || gotKey != "header-secret" || gotAuth != "Bearer token-secret" {
+		t.Errorf("request = %s key=%q auth=%q", gotMethod, gotKey, gotAuth)
+	}
+	if gotType != "application/json" || gotBody != `{"ping":true}` {
+		t.Errorf("body = type %q, %q", gotType, gotBody)
+	}
+}
+
+func TestClientDropsConfiguredHeadersOnCrossHostRedirect(t *testing.T) {
+	var mu sync.Mutex
+	var gotSecret, gotAuth, gotUA string
+	final := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		gotSecret = r.Header.Get("X-Secret")
+		gotAuth = r.Header.Get("Authorization")
+		gotUA = r.Header.Get("User-Agent")
+		mu.Unlock()
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer final.Close()
+
+	finalPort := final.Listener.Addr().(*net.TCPAddr).Port
+	start := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, "http://other.example:"+strconv.Itoa(finalPort)+"/final", http.StatusFound)
+	}))
+	defer start.Close()
+	startPort := start.Listener.Addr().(*net.TCPAddr).Port
+
+	client := NewClient(Options{
+		LookupIP: lookupAddress("93.184.216.34"),
+		Dial: func(ctx context.Context, network, addr string) (net.Conn, error) {
+			target := start.Listener.Addr().String()
+			if strings.HasSuffix(addr, ":"+strconv.Itoa(finalPort)) {
+				target = final.Listener.Addr().String()
+			}
+			return (&net.Dialer{Timeout: time.Second}).DialContext(ctx, network, target)
+		},
+	})
+
+	_, err := client.Do(context.Background(), Request{
+		Method:   http.MethodGet,
+		URL:      "http://target.example:" + strconv.Itoa(startPort) + "/start",
+		Headers:  map[string]string{"X-Secret": "should-not-leak"},
+		AuthType: "bearer",
+		Token:    "should-not-leak",
+	})
+	if err != nil {
+		t.Fatalf("Do: %v", err)
+	}
+
+	mu.Lock()
+	defer mu.Unlock()
+	if gotSecret != "" || gotAuth != "" {
+		t.Errorf("redirect carried the secret: X-Secret=%q Authorization=%q", gotSecret, gotAuth)
+	}
+	if gotUA == "" {
+		t.Error("the redirect lost the site User-Agent")
 	}
 }
