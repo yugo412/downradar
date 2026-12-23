@@ -593,3 +593,15 @@ profiles:
     poll_interval_seconds: 900
     active_interval_seconds: 300
     visible: false
+
+  # Salesforce publishes one large Trust status document for every instance,
+  # grouped by location. Each service is one location (NA, EMEA, APAC), whose
+  # active products are its components, and its incidents are the active
+  # incidents that name an instance there. Hidden because it can only ever be
+  # Salesforce's page and needs the endpoint.
+  salesforce:
+    kind: salesforce
+    description: Salesforce Trust's regional status, read from its instance status and active incidents.
+    poll_interval_seconds: 900
+    active_interval_seconds: 300
+    visible: false

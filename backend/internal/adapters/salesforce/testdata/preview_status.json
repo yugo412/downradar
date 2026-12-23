@@ -1,0 +1,77 @@
+[
+  {
+    "key": "USA710S",
+    "location": "NA",
+    "status": "MAJOR_INCIDENT_CORE"
+  },
+  {
+    "key": "AP",
+    "location": "NA",
+    "status": "OK"
+  },
+  {
+    "key": "ARE2S",
+    "location": "EMEA",
+    "status": "MAJOR_INCIDENT_NONCORE"
+  },
+  {
+    "key": "AP0",
+    "location": "APAC",
+    "status": "MAJOR_INCIDENT_CORE"
+  },
+  {
+    "key": "DB30",
+    "location": "NA",
+    "status": "OK"
+  },
+  {
+    "key": "DB50021",
+    "location": "EMEA",
+    "status": "OK"
+  },
+  {
+    "key": "DB401000",
+    "location": "APAC",
+    "status": "OK"
+  },
+  {
+    "key": "ANYPOINTAUTOMATIONSUITE-US",
+    "location": "NA",
+    "status": "OK"
+  },
+  {
+    "key": "ANYPOINTAUTOMATIONSUITE-EU",
+    "location": "EMEA",
+    "status": "MINOR_INCIDENT_CORE"
+  },
+  {
+    "key": "ANYPOINTMANAGEMENTCENTER-JP",
+    "location": "APAC",
+    "status": "OK"
+  },
+  {
+    "key": "10AYPD",
+    "location": "NA",
+    "status": "OK"
+  },
+  {
+    "key": "DUB01PD",
+    "location": "EMEA",
+    "status": "OK"
+  },
+  {
+    "key": "PDASCA",
+    "location": "APAC",
+    "status": "OK"
+  },
+  {
+    "key": "SPIFF-GIC",
+    "location": "NA",
+    "status": "MAINTENANCE_CORE"
+  },
+  {
+    "key": "SPIFF-EU1",
+    "location": "EMEA",
+    "status": "OK"
+  }
+]

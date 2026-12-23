@@ -34,6 +34,7 @@ import (
 	_ "downradar.info/backend/internal/adapters/ping"
 	_ "downradar.info/backend/internal/adapters/playstation"
 	_ "downradar.info/backend/internal/adapters/railway"
+	_ "downradar.info/backend/internal/adapters/salesforce"
 	_ "downradar.info/backend/internal/adapters/sap"
 	_ "downradar.info/backend/internal/adapters/shinory"
 	_ "downradar.info/backend/internal/adapters/slack"
