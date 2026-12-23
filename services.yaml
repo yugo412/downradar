@@ -580,3 +580,16 @@ profiles:
     poll_interval_seconds: 900
     active_interval_seconds: 300
     visible: false
+
+  # Broadcom hosts the VMware Cloud Services status page on its sorryapp portal.
+  # One service is one product group from the page's component tree (or one
+  # component picked by id), named by its endpoint, whose components are the
+  # nodes under that selection and whose incidents are the active and recently
+  # resolved notices naming one of them. Hidden because it can only ever be
+  # Broadcom's page and needs the endpoint, so it stays out of the detect queue.
+  vmware-cloud:
+    kind: vmware-cloud
+    description: VMware Cloud Services' status, read per product group from Broadcom's status API and notices.
+    poll_interval_seconds: 900
+    active_interval_seconds: 300
+    visible: false

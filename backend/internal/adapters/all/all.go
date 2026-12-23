@@ -46,6 +46,7 @@ import (
 	_ "downradar.info/backend/internal/adapters/tencent"
 	_ "downradar.info/backend/internal/adapters/twogis"
 	_ "downradar.info/backend/internal/adapters/uptimerobot"
+	_ "downradar.info/backend/internal/adapters/vmware-cloud"
 	_ "downradar.info/backend/internal/adapters/vocalstack"
 	_ "downradar.info/backend/internal/adapters/vpsdime"
 	_ "downradar.info/backend/internal/adapters/vultr"

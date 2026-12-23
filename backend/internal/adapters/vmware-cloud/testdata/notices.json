@@ -1,0 +1,84 @@
+{
+ "notices": [
+  {
+   "id": 517370,
+   "type": "planned",
+   "state": "scheduled",
+   "timeline_state": "future",
+   "subject": "VMware Avi Cloud Console Maintenance December 23, 2026",
+   "url": "https://status.broadcom.com/notices/wqtwnoaj2xac9xw9-vmware-avi-cloud-console-maintenance-december-23-2026",
+   "begins_at": "2026-12-23T06:00:00.000Z",
+   "ends_at": "2026-12-23T18:00:00.000Z",
+   "began_at": null,
+   "ended_at": null,
+   "created_at": "2026-12-22T09:22:11.602Z",
+   "updated_at": "2026-12-22T09:22:11.609Z",
+   "tag_list": [],
+   "links": {
+    "self": "/api/v1/notices/517370"
+   },
+   "latest_update": {
+    "id": 51243318,
+    "state": "scheduled",
+    "content": "Broadcom will be performing maintenance on the VMware Avi Cloud Console on December 23, 2026, starting at 06:00 UTC, for a duration of 12 hours.\r\n\r\n**Impact**\r\n\r\nDuring the maintenance window, no customer impact is expected and all services will remain operational.",
+    "url": "https://status.broadcom.com/notices/wqtwnoaj2xac9xw9-vmware-avi-cloud-console-maintenance-december-23-2026#update-51243318",
+    "created_at": "2026-12-22T09:22:11.604Z",
+    "updated_at": "2026-12-22T09:22:11.604Z"
+   }
+  },
+  {
+   "id": 516857,
+   "type": "planned",
+   "state": "complete",
+   "timeline_state": "past_recent",
+   "subject": "VMware Live Recovery Maintenance December 21, 2026",
+   "url": "https://status.broadcom.com/notices/xtkdv5ocb9ycxgjr-vmware-live-recovery-maintenance-december-21-2026",
+   "begins_at": "2026-12-21T05:30:00.000Z",
+   "ends_at": "2026-12-21T07:00:00.000Z",
+   "began_at": "2026-12-21T05:30:04.917Z",
+   "ended_at": "2026-12-21T07:00:04.120Z",
+   "created_at": "2026-12-14T09:40:59.560Z",
+   "updated_at": "2026-12-21T07:00:04.161Z",
+   "tag_list": [],
+   "links": {
+    "self": "/api/v1/notices/516857"
+   },
+   "latest_update": {
+    "id": 51243175,
+    "state": "complete",
+    "content": "The maintenance is now complete. Thanks for your patience.",
+    "url": "https://status.broadcom.com/notices/xtkdv5ocb9ycxgjr-vmware-live-recovery-maintenance-december-21-2026#update-51243175",
+    "created_at": "2026-12-21T07:00:04.153Z",
+    "updated_at": "2026-12-21T07:00:04.153Z"
+   }
+  },
+  {
+   "id": 512934,
+   "type": "unplanned",
+   "state": "identified",
+   "timeline_state": "present",
+   "subject": "VMware Cloud on AWS \u2014 Service Disruption in Bahrain Region",
+   "url": "https://status.broadcom.com/notices/dtugppzyeke8vhx8-vmware-cloud-on-aws-service-disruption-in-bahrain-region",
+   "began_at": "2026-10-30T14:22:00.000Z",
+   "ended_at": null,
+   "created_at": "2026-10-30T18:30:59.744Z",
+   "updated_at": "2026-10-30T18:30:59.784Z",
+   "tag_list": [],
+   "links": {
+    "self": "/api/v1/notices/512934"
+   },
+   "latest_update": {
+    "id": 51232061,
+    "state": "identified",
+    "content": "VMware Cloud on AWS SDDC deployments in the Middle East (Bahrain) Region (me-south-1) are impacted by the ongoing AWS regional service disruption. This notice reflects the ongoing disruption described in AWS\u2019s September 15, 2026 update and its confirmed impact on VMware Cloud on AWS\r\n\r\nAWS has not provided a service restoration ETA and has indicated that its next update will be in early 2027. Please refer to the AWS Health Dashboard (https://health.aws.amazon.com/health/status) for details.\r\n\r\nWe will provide further updates as additional information becomes available.",
+    "url": "https://status.broadcom.com/notices/dtugppzyeke8vhx8-vmware-cloud-on-aws-service-disruption-in-bahrain-region#update-51232061",
+    "created_at": "2026-10-30T18:30:59.748Z",
+    "updated_at": "2026-10-30T18:30:59.748Z"
+   }
+  }
+ ],
+ "meta": {
+  "count": 3,
+  "total_count": 3
+ }
+}

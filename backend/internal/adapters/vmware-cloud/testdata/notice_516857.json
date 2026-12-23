@@ -1,0 +1,124 @@
+{
+ "notice": {
+  "id": 516857,
+  "type": "planned",
+  "state": "complete",
+  "timeline_state": "past_recent",
+  "subject": "VMware Live Recovery Maintenance December 21, 2026",
+  "url": "https://status.broadcom.com/notices/xtkdv5ocb9ycxgjr-vmware-live-recovery-maintenance-december-21-2026",
+  "begins_at": "2026-12-21T05:30:00.000Z",
+  "ends_at": "2026-12-21T07:00:00.000Z",
+  "began_at": "2026-12-21T05:30:04.917Z",
+  "ended_at": "2026-12-21T07:00:04.120Z",
+  "created_at": "2026-12-14T09:40:59.560Z",
+  "updated_at": "2026-12-21T07:00:04.161Z",
+  "tag_list": [],
+  "links": {
+   "self": "/api/v1/notices/516857"
+  },
+  "components": [
+   {
+    "id": 61198,
+    "name": "VMware Cloud Services",
+    "description": null,
+    "state": "degraded",
+    "url": "https://status.broadcom.com/services/vmware-cloud-services",
+    "metrics_summary": null,
+    "links": {
+     "children": {
+      "href": "/api/v1/components?filter%5Bparent_id_eq%5D=61198",
+      "count": 10
+     },
+     "metrics": null
+    },
+    "parent_id": null,
+    "position": 757,
+    "created_at": "2024-04-05T11:00:34.542Z",
+    "updated_at": "2026-12-22T09:22:11.609Z"
+   },
+   {
+    "id": 84192,
+    "name": "VMware Live Recovery ",
+    "description": null,
+    "state": "operational",
+    "url": null,
+    "metrics_summary": null,
+    "links": {
+     "children": {
+      "href": "/api/v1/components?filter%5Bparent_id_eq%5D=84192",
+      "count": 2
+     },
+     "metrics": null
+    },
+    "parent_id": 61198,
+    "position": 798,
+    "created_at": "2024-08-12T20:42:05.431Z",
+    "updated_at": "2026-12-18T09:41:56.805Z"
+   },
+   {
+    "id": 62124,
+    "name": "VMware Live Cyber Recovery",
+    "description": null,
+    "state": "operational",
+    "url": null,
+    "metrics_summary": null,
+    "links": {
+     "children": {
+      "href": "/api/v1/components?filter%5Bparent_id_eq%5D=62124",
+      "count": 0
+     },
+     "metrics": null
+    },
+    "parent_id": 84192,
+    "position": 799,
+    "created_at": "2022-09-06T15:44:56.000Z",
+    "updated_at": "2026-12-18T09:41:56.805Z"
+   },
+   {
+    "id": 62126,
+    "name": "VMware Live Site Recovery",
+    "description": null,
+    "state": "operational",
+    "url": null,
+    "metrics_summary": null,
+    "links": {
+     "children": {
+      "href": "/api/v1/components?filter%5Bparent_id_eq%5D=62126",
+      "count": 0
+     },
+     "metrics": null
+    },
+    "parent_id": 84192,
+    "position": 800,
+    "created_at": "2019-04-10T23:22:03.000Z",
+    "updated_at": "2026-12-18T09:41:56.805Z"
+   }
+  ],
+  "updates": [
+   {
+    "id": 51241955,
+    "state": "scheduled",
+    "content": "VMware, a division of Broadcom, will be performing maintenance for VMware Live Recovery on December 21, 2026, starting at 05:30 UTC for a duration of 1.5 hours.\r\n\r\n**Impact**\r\n\r\nCustomers will be unable to perform some operations in VLR, like creating new deployments, deactivating existing deployments, viewing subscription and usage data, and adding ransomware recovery to protected VMs. \r\n\r\nHowever, data replication for existing protected VMs will continue.",
+    "url": "https://status.broadcom.com/notices/xtkdv5ocb9ycxgjr-vmware-live-recovery-maintenance-december-21-2026#update-51241955",
+    "created_at": "2026-12-14T09:40:59.562Z",
+    "updated_at": "2026-12-14T09:40:59.562Z"
+   },
+   {
+    "id": 51243167,
+    "state": "underway",
+    "content": "The scheduled maintenance is now underway. We'll keep you updated on our progress.",
+    "url": "https://status.broadcom.com/notices/xtkdv5ocb9ycxgjr-vmware-live-recovery-maintenance-december-21-2026#update-51243167",
+    "created_at": "2026-12-21T05:30:04.931Z",
+    "updated_at": "2026-12-21T05:30:04.931Z"
+   },
+   {
+    "id": 51243175,
+    "state": "complete",
+    "content": "The maintenance is now complete. Thanks for your patience.",
+    "url": "https://status.broadcom.com/notices/xtkdv5ocb9ycxgjr-vmware-live-recovery-maintenance-december-21-2026#update-51243175",
+    "created_at": "2026-12-21T07:00:04.153Z",
+    "updated_at": "2026-12-21T07:00:04.153Z"
+   }
+  ]
+ }
+}
