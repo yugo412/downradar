@@ -235,6 +235,30 @@ func monitorForEdit(ctx context.Context, tx pgx.Tx, slug string, actor Viewer) (
 	return serviceID, ownerID, nil
 }
 
+// syncMonitorInterval makes the monitor's own interval the shortest effective
+// interval among its active components. A component with no interval of its own
+// follows the monitor, so it counts at the monitor's current interval.
+func syncMonitorInterval(ctx context.Context, tx pgx.Tx, serviceID int64) error {
+	if _, err := tx.Exec(ctx, `
+		update services s
+		set poll_interval_seconds = coalesce((
+				select min(coalesce(cc.interval_seconds, s.poll_interval_seconds))
+				from components c
+				join component_checks cc on cc.component_id = c.id
+				where c.service_id = s.id and c.active
+			), s.poll_interval_seconds),
+			active_interval_seconds = coalesce((
+				select min(coalesce(cc.interval_seconds, s.poll_interval_seconds))
+				from components c
+				join component_checks cc on cc.component_id = c.id
+				where c.service_id = s.id and c.active
+			), s.active_interval_seconds)
+		where s.id = $1 and s.kind = $2`, serviceID, ServiceKindMonitor); err != nil {
+		return fmt.Errorf("monitors: sync interval %d: %w", serviceID, err)
+	}
+	return nil
+}
+
 // CreateMonitor adds a user-created monitor and its components in one
 // transaction. The monitor is live immediately under a private slug, or public
 // if asked, and is due for a first check on the next runner pass.
@@ -677,6 +701,9 @@ func (s *Store) AddMonitorComponent(ctx context.Context, actor Viewer, slug stri
 	if err := s.insertMonitorCheck(ctx, tx, componentID, component); err != nil {
 		return "", err
 	}
+	if err := syncMonitorInterval(ctx, tx, serviceID); err != nil {
+		return "", err
+	}
 	if _, err := tx.Exec(ctx, `update services set updated_at = now() where id = $1`, serviceID); err != nil {
 		return "", fmt.Errorf("monitors: touch %s: %w", slug, err)
 	}
@@ -738,6 +765,9 @@ func (s *Store) UpdateMonitorComponent(ctx context.Context, actor Viewer, slug, 
 	if err := s.updateMonitorCheck(ctx, tx, componentID, component); err != nil {
 		return err
 	}
+	if err := syncMonitorInterval(ctx, tx, serviceID); err != nil {
+		return err
+	}
 	if _, err := tx.Exec(ctx, `update services set updated_at = now() where id = $1`, serviceID); err != nil {
 		return fmt.Errorf("monitors: touch %s: %w", slug, err)
 	}
@@ -787,6 +817,9 @@ func (s *Store) RemoveMonitorComponent(ctx context.Context, actor Viewer, slug, 
 		update components set active = false, updated_at = now() where id = $1`, componentID,
 	); err != nil {
 		return fmt.Errorf("monitors: remove component %s: %w", sourceID, err)
+	}
+	if err := syncMonitorInterval(ctx, tx, serviceID); err != nil {
+		return err
 	}
 	if _, err := tx.Exec(ctx, `update services set updated_at = now() where id = $1`, serviceID); err != nil {
 		return fmt.Errorf("monitors: touch %s: %w", slug, err)

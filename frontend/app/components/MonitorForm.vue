@@ -26,24 +26,51 @@ interface Row {
   sourceId?: string
   name: string
   url: string
-  timeoutMs?: number
+  hasAuth: boolean
+  config: ComponentConfigDraft
+}
+
+function emptyConfig(): ComponentConfigDraft {
+  return {
+    method: 'GET',
+    intervalSeconds: 300,
+    authType: 'none',
+    authUsername: '',
+    authPassword: '',
+    authToken: '',
+    headers: [],
+    body: '',
+    bodyType: 'application/json',
+    timeoutMs: 10000,
+  }
 }
 
 let nextRowKey = 1
 function newRow(): Row {
-  return { key: `new-${nextRowKey++}`, name: '', url: '' }
+  return { key: `new-${nextRowKey++}`, name: '', url: '', hasAuth: false, config: emptyConfig() }
 }
 
 const name = ref(props.initial?.name ?? '')
 const visibility = ref<Visibility>(props.initial?.visibility ?? 'private')
-const interval = ref(props.initial?.pollIntervalSeconds ?? 300)
 const rows = ref<Row[]>(
   (props.initial?.monitorComponents ?? []).map((component) => ({
     key: component.sourceId,
     sourceId: component.sourceId,
     name: component.name,
     url: component.url,
-    timeoutMs: component.timeoutMs,
+    hasAuth: Boolean(component.hasAuth),
+    config: {
+      method: component.method || 'GET',
+      intervalSeconds: component.intervalSeconds ?? props.initial?.pollIntervalSeconds ?? 300,
+      authType: component.authType || 'none',
+      authUsername: component.authUsername ?? '',
+      authPassword: '',
+      authToken: '',
+      headers: (component.headers ?? []).map((name) => ({ name, value: '' })),
+      body: component.body ?? '',
+      bodyType: component.bodyType || 'application/json',
+      timeoutMs: component.timeoutMs ?? 10000,
+    },
   })),
 )
 if (!rows.value.length) rows.value = [newRow()]
@@ -80,8 +107,44 @@ watch(
   },
 )
 
-function addRow() {
-  rows.value.push(newRow())
+const adding = ref(false)
+const addDraft = ref<Row>(newRow())
+const addError = ref('')
+
+function openAdd() {
+  addDraft.value = newRow()
+  addError.value = ''
+  adding.value = true
+}
+
+function saveAdd() {
+  const name = addDraft.value.name.trim()
+  const url = addDraft.value.url.trim()
+  if (!name) {
+    addError.value = 'Name this component.'
+    return
+  }
+  if (!url || !validHTTPURL(url)) {
+    addError.value = 'Enter a full http or https URL, without credentials.'
+    return
+  }
+  if (rows.value.some((row) => row.url.trim() === url)) {
+    addError.value = 'That URL is already checked by this monitor.'
+    return
+  }
+  addDraft.value.name = name
+  addDraft.value.url = url
+  rows.value.push(addDraft.value)
+  adding.value = false
+}
+
+// The modal sits inside the monitor form, so Enter in a field would otherwise
+// submit the monitor instead of adding the component being filled in.
+function onAddKeydown(event: KeyboardEvent) {
+  const target = event.target as HTMLElement | null
+  if (target?.tagName === 'TEXTAREA') return
+  event.preventDefault()
+  saveAdd()
 }
 
 function removeRow(index: number) {
@@ -90,12 +153,9 @@ function removeRow(index: number) {
   if (removed?.sourceId) removedSourceIds.value.push(removed.sourceId)
 }
 
-const intervalOptions = MONITOR_INTERVALS
-
 interface FormErrors {
   name?: string
   visibility?: string
-  interval?: string
   componentCount?: string
   components: Record<string, { name?: string; url?: string }>
   duplicate?: string
@@ -126,9 +186,6 @@ function validate(): boolean {
   if (visibility.value !== 'public' && visibility.value !== 'private') {
     next.visibility = 'Choose public or private.'
   }
-  if (!intervalOptions.some((option) => option.seconds === interval.value)) {
-    next.interval = 'Choose a check interval from the list.'
-  }
   if (rows.value.length === 0) {
     next.componentCount = 'Add at least one URL to check.'
   }
@@ -156,7 +213,6 @@ function validate(): boolean {
   return (
     !next.name &&
     !next.visibility &&
-    !next.interval &&
     !next.componentCount &&
     !next.duplicate &&
     Object.keys(next.components).length === 0
@@ -173,16 +229,32 @@ function onSubmit() {
 }
 
 function submit() {
-  const components: MonitorComponentDraft[] = rows.value.map((row) => ({
-    ...(row.sourceId ? { sourceId: row.sourceId } : {}),
-    name: row.name.trim(),
-    url: row.url.trim(),
-    ...(row.timeoutMs != null ? { timeoutMs: row.timeoutMs } : {}),
-  }))
+  const components: MonitorComponentDraft[] = rows.value.map((row) => {
+    const headers: Record<string, string> = {}
+    for (const header of row.config.headers) {
+      const headerName = header.name.trim()
+      if (headerName) headers[headerName] = header.value
+    }
+    return {
+      ...(row.sourceId ? { sourceId: row.sourceId } : {}),
+      name: row.name.trim(),
+      url: row.url.trim(),
+      timeoutMs: row.config.timeoutMs,
+      method: row.config.method,
+      intervalSeconds: row.config.intervalSeconds || 300,
+      authType: row.config.authType,
+      authUsername: row.config.authUsername,
+      authPassword: row.config.authPassword,
+      authToken: row.config.authToken,
+      headers,
+      body: row.config.body,
+      bodyType: row.config.bodyType,
+    } satisfies MonitorComponentDraft
+  })
   emit('submit', {
     name: name.value.trim(),
     visibility: visibility.value,
-    pollIntervalSeconds: interval.value,
+    pollIntervalSeconds: Math.min(...rows.value.map((row) => row.config.intervalSeconds || 300)),
     components,
     removedSourceIds: [...removedSourceIds.value],
   })
@@ -262,21 +334,6 @@ function confirmPrivate() {
       </p>
     </fieldset>
 
-    <label class="form-control w-full">
-      <span class="label-text mb-1 text-sm font-medium">Check interval</span>
-      <select v-model.number="interval" class="select select-bordered w-full">
-        <option v-for="option in intervalOptions" :key="option.seconds" :value="option.seconds">
-          {{ monitorIntervalOptionLabel(option.seconds) }}
-        </option>
-      </select>
-      <span class="label-text-alt mt-1 opacity-60">
-        Every URL on this monitor is checked once per interval.
-      </span>
-      <span v-if="errors.interval" role="alert" class="label-text-alt mt-1 text-error">
-        {{ errors.interval }}
-      </span>
-    </label>
-
     <div class="form-control w-full">
       <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
         <span class="label-text text-sm font-medium">URLs to check</span>
@@ -328,6 +385,12 @@ function confirmPrivate() {
           <p v-if="errors.components[row.key]?.url" role="alert" class="mt-1 text-xs text-error">
             {{ errors.components[row.key]?.url }}
           </p>
+
+          <MonitorRequestFields
+            class="mt-3"
+            :config="row.config"
+            :has-auth="row.hasAuth"
+          />
         </div>
       </div>
 
@@ -338,7 +401,7 @@ function confirmPrivate() {
         {{ errors.duplicate }}
       </p>
 
-      <button type="button" class="btn btn-outline btn-sm mt-3 self-start" @click="addRow">
+      <button type="button" class="btn btn-outline btn-sm mt-3 self-start" @click="openAdd">
         Add component
       </button>
     </div>
@@ -353,6 +416,66 @@ function confirmPrivate() {
         <span v-if="busy" class="loading loading-spinner loading-xs" />
         {{ submitLabel }}
       </button>
+    </div>
+
+
+    <div
+      v-if="adding"
+      class="fixed inset-0 z-50 overflow-y-auto bg-black/50 p-4"
+      role="dialog"
+      aria-modal="true"
+      @click.self="adding = false"
+      @keydown.enter="onAddKeydown"
+    >
+      <div class="mx-auto my-8 w-full max-w-2xl rounded-box border border-base-300 bg-base-100 shadow-xl">
+        <div class="flex items-center justify-between border-b border-base-300 px-5 py-3">
+          <h2 class="text-lg font-semibold">Add component</h2>
+          <button type="button" class="btn btn-ghost btn-sm" aria-label="Close" @click="adding = false">
+            ✕
+          </button>
+        </div>
+        <div class="p-5">
+          <div class="grid gap-3 sm:grid-cols-2">
+            <label class="form-control w-full">
+              <span class="label-text mb-1 text-sm font-medium">Name</span>
+              <input
+                v-model="addDraft.name"
+                type="text"
+                class="input input-bordered w-full"
+                placeholder="Home"
+                maxlength="80"
+              />
+            </label>
+            <label class="form-control w-full">
+              <span class="label-text mb-1 text-sm font-medium">URL</span>
+              <input
+                v-model="addDraft.url"
+                type="url"
+                class="input input-bordered w-full font-mono"
+                placeholder="https://example.com/health"
+                maxlength="2048"
+              />
+            </label>
+          </div>
+
+          <MonitorRequestFields
+            class="mt-3"
+            :config="addDraft.config"
+            :has-auth="addDraft.hasAuth"
+          />
+
+          <p v-if="addError" role="alert" class="mt-3 text-sm text-error">{{ addError }}</p>
+
+          <div class="mt-4 flex justify-end gap-2">
+            <button type="button" class="btn btn-ghost btn-sm" @click="adding = false">
+              Cancel
+            </button>
+            <button type="button" class="btn btn-primary btn-sm" @click="saveAdd">
+              Add component
+            </button>
+          </div>
+        </div>
+      </div>
     </div>
 
     <ConfirmDialog

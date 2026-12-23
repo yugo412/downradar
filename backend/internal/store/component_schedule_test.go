@@ -124,3 +124,60 @@ func TestComponentsKeepTheirOwnSchedule(t *testing.T) {
 		t.Errorf("a stranger reading the runs = %v, want ErrNotFound", err)
 	}
 }
+
+func TestComponentChangesKeepMonitorIntervalAtTheShortest(t *testing.T) {
+	st := integrationStore(t)
+	ctx := context.Background()
+	owner := monitorTestUser(t, st, "subscriber")
+	viewer := Viewer{UserID: owner.ID}
+	slow, fast, medium := 900, 60, 600
+
+	slug, err := st.CreateMonitor(ctx, viewer, NewMonitor{
+		Name:                uniqueName("interval monitor"),
+		PollIntervalSeconds: 300,
+		Components: []MonitorComponentInput{
+			{Name: "One", URL: "https://one.example.com/", IntervalSeconds: &slow},
+			{Name: "Two", URL: "https://two.example.com/", IntervalSeconds: &slow},
+		},
+	})
+	if err != nil {
+		t.Fatalf("CreateMonitor: %v", err)
+	}
+	cleanupMonitorSlug(t, st, slug)
+	serviceID := monitorServiceID(t, st, slug)
+
+	readInterval := func() int {
+		t.Helper()
+		var seconds int
+		if err := st.pool.QueryRow(ctx,
+			`select poll_interval_seconds from services where id = $1`, serviceID).Scan(&seconds); err != nil {
+			t.Fatalf("read monitor interval: %v", err)
+		}
+		return seconds
+	}
+
+	if _, err := st.AddMonitorComponent(ctx, viewer, slug, MonitorComponentInput{
+		Name: "Fast", URL: "https://fast.example.com/", IntervalSeconds: &fast,
+	}); err != nil {
+		t.Fatalf("AddMonitorComponent: %v", err)
+	}
+	if got := readInterval(); got != fast {
+		t.Errorf("interval after adding a fast component = %d, want %d", got, fast)
+	}
+
+	if err := st.UpdateMonitorComponent(ctx, viewer, slug, "c3", MonitorComponentInput{
+		Name: "Fast", URL: "https://fast.example.com/", IntervalSeconds: &medium,
+	}); err != nil {
+		t.Fatalf("UpdateMonitorComponent: %v", err)
+	}
+	if got := readInterval(); got != medium {
+		t.Errorf("interval after slowing a component = %d, want %d", got, medium)
+	}
+
+	if err := st.RemoveMonitorComponent(ctx, viewer, slug, "c3"); err != nil {
+		t.Fatalf("RemoveMonitorComponent: %v", err)
+	}
+	if got := readInterval(); got != slow {
+		t.Errorf("interval after removing the fastest component = %d, want %d", got, slow)
+	}
+}

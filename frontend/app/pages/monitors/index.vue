@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { AdminService } from '~/types/api'
+import type { AdminService, MonitorComponent } from '~/types/api'
 
 definePageMeta({ ssr: false })
 
@@ -92,6 +92,9 @@ const editing = ref<AdminService | null>(null)
 const removing = ref<AdminService | null>(null)
 const removeBusy = ref(false)
 const removeError = ref('')
+const removingComponent = ref<{ monitor: AdminService; component: MonitorComponent } | null>(null)
+const removeComponentBusy = ref(false)
+const removeComponentError = ref('')
 const purging = ref<AdminService | null>(null)
 const purgeBusy = ref(false)
 const purgeError = ref('')
@@ -144,6 +147,33 @@ async function confirmRemove() {
     removeError.value = apiError(err)
   } finally {
     removeBusy.value = false
+  }
+}
+
+function editComponent(monitor: AdminService, component: MonitorComponent) {
+  return `/monitors/${monitor.slug}/components/${component.sourceId}?edit=1`
+}
+
+function viewComponent(monitor: AdminService, component: MonitorComponent) {
+  return `/monitors/${monitor.slug}/components/${component.sourceId}`
+}
+
+async function confirmRemoveComponent() {
+  if (!removingComponent.value) return
+  removeComponentBusy.value = true
+  removeComponentError.value = ''
+
+  try {
+    await $fetch(
+      `/api/v1/monitors/${removingComponent.value.monitor.slug}/components/${removingComponent.value.component.sourceId}`,
+      { method: 'DELETE' },
+    )
+    removingComponent.value = null
+    await refresh()
+  } catch (err) {
+    removeComponentError.value = apiError(err)
+  } finally {
+    removeComponentBusy.value = false
   }
 }
 
@@ -394,11 +424,19 @@ async function onChanged() {
                       <tr>
                         <th>Component</th>
                         <th>Check URL</th>
+                        <th class="text-right">Actions</th>
                       </tr>
                     </thead>
                     <tbody>
                       <tr v-for="c in m.monitorComponents" :key="c.sourceId">
-                        <td class="font-medium">{{ c.name }}</td>
+                        <td>
+                          <NuxtLink
+                            :to="`/monitors/${m.slug}/components/${c.sourceId}`"
+                            class="link link-hover font-medium"
+                          >
+                            {{ c.name }}
+                          </NuxtLink>
+                        </td>
                         <td>
                           <a
                             :href="c.url"
@@ -409,9 +447,26 @@ async function onChanged() {
                             {{ c.url }}
                           </a>
                         </td>
+                        <td class="text-right">
+                          <div class="flex items-center justify-end gap-1">
+                            <NuxtLink :to="viewComponent(m, c)" class="btn btn-ghost btn-sm">
+                              View
+                            </NuxtLink>
+                            <NuxtLink :to="editComponent(m, c)" class="btn btn-ghost btn-sm">
+                              Edit
+                            </NuxtLink>
+                            <ComponentMenu
+                              :name="c.name"
+                              :paused="m.paused"
+                              :busy="pausing === m.slug"
+                              @pause="toggleChecks(m)"
+                              @remove="removingComponent = { monitor: m, component: c }"
+                            />
+                          </div>
+                        </td>
                       </tr>
                       <tr v-if="!m.monitorComponents.length">
-                        <td colspan="2" class="text-sm opacity-70">No checks.</td>
+                        <td colspan="3" class="text-sm opacity-70">No checks.</td>
                       </tr>
                     </tbody>
                   </table>
@@ -487,7 +542,12 @@ async function onChanged() {
               :key="c.sourceId"
               class="flex flex-col gap-0.5 p-3"
             >
-              <span class="text-sm font-medium">{{ c.name }}</span>
+              <NuxtLink
+                :to="`/monitors/${m.slug}/components/${c.sourceId}`"
+                class="link link-hover text-sm font-medium"
+              >
+                {{ c.name }}
+              </NuxtLink>
               <a
                 :href="c.url"
                 target="_blank"
@@ -496,6 +556,21 @@ async function onChanged() {
               >
                 {{ c.url }}
               </a>
+              <div class="mt-1 flex items-center justify-end gap-1">
+                <NuxtLink :to="viewComponent(m, c)" class="btn btn-ghost btn-xs">
+                  View
+                </NuxtLink>
+                <NuxtLink :to="editComponent(m, c)" class="btn btn-ghost btn-xs">
+                  Edit
+                </NuxtLink>
+                <ComponentMenu
+                  :name="c.name"
+                  :paused="m.paused"
+                  :busy="pausing === m.slug"
+                  @pause="toggleChecks(m)"
+                  @remove="removingComponent = { monitor: m, component: c }"
+                />
+              </div>
             </li>
             <li v-if="!m.monitorComponents.length" class="p-3 text-sm opacity-70">
               No checks.
@@ -566,6 +641,17 @@ async function onChanged() {
       :error="removeError"
       @cancel="removing = null"
       @confirm="confirmRemove"
+    />
+
+    <ConfirmDialog
+      v-if="user && removingComponent"
+      heading="Delete component"
+      :message="`${removingComponent.component.name} is removed from ${removingComponent.monitor.name}. Its history is kept.`"
+      confirm-label="Delete"
+      :busy="removeComponentBusy"
+      :error="removeComponentError"
+      @cancel="removingComponent = null"
+      @confirm="confirmRemoveComponent"
     />
 
     <ConfirmDialog
