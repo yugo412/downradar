@@ -291,6 +291,7 @@ func TestSAPHealthMapping(t *testing.T) {
 		{"X", "", adapters.HealthPartial},
 		{"I", "95", adapters.HealthDegraded},
 		{"I", "40", adapters.HealthDegraded},
+		{"X", "33.33", adapters.HealthPartial},
 		{"M", "99", adapters.HealthUnknown},
 	}
 	for _, tc := range cases {
@@ -298,6 +299,28 @@ func TestSAPHealthMapping(t *testing.T) {
 		if got != tc.want {
 			t.Errorf("healthOf(%s,%s) = %q, want %q", tc.typ, tc.affected, got, tc.want)
 		}
+	}
+}
+
+func TestSAPDecimalAffectedTenantsIsPartial(t *testing.T) {
+	body := `{
+		"solutions":[{"id":"SOL1","name":"Solution","products":[{"name":"Product","dataCenters":[
+			{"id":"DC1","events":[{"affectedTenants":"33.33","begin":"2026-12-23T00:18:08.0000000Z","end":"","status":"Ongoing","type":"X"}]}
+		]}]}],
+		"dataCenters":[{"id":"DC1","name":"Test: Location"}],
+		"lastUpdated":"2026-12-23T01:50:12"
+	}`
+	srv, adapter, _ := serve(t, body)
+
+	rep, err := adapter.Fetch(context.Background(), adapters.Target{URL: srv.URL + "/", Endpoint: "DC1"})
+	if err != nil {
+		t.Fatalf("Fetch: %v", err)
+	}
+	if rep.Global != adapters.HealthPartial {
+		t.Errorf("Global = %q, want partial", rep.Global)
+	}
+	if len(rep.Incidents) != 1 || rep.Incidents[0].Name != "Product: Partial Disruption" || rep.Incidents[0].Impact != "partial" {
+		t.Errorf("incidents = %+v, want a partial disruption", rep.Incidents)
 	}
 }
 

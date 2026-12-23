@@ -380,11 +380,12 @@ func healthOf(ev event) adapters.Health {
 }
 
 func affectedTenants(value flexibleString) int {
-	n, err := strconv.Atoi(strings.TrimSpace(string(value)))
-	if err != nil {
-		return 0
+	raw := strings.TrimSpace(string(value))
+	// SAP sends a percentage and sometimes includes a decimal part.
+	if n, err := strconv.ParseFloat(raw, 64); err == nil {
+		return int(n)
 	}
-	return n
+	return 0
 }
 
 func eventIncident(ev event, display, sourceID, solutionID, code string) (adapters.Incident, bool) {
