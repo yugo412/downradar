@@ -618,3 +618,17 @@ profiles:
     poll_interval_seconds: 900
     active_interval_seconds: 300
     visible: false
+
+  # Contabo publishes its status as server-rendered HTML with an Atom feed
+  # beside it. Each service is one region (EU, US Central, US East, US West,
+  # Singapore, UK, Australia, Japan, India), named by its endpoint, whose
+  # components are the products the page reports for that region and whose
+  # incidents are the notices that name the region or are global. Hidden
+  # because it can only ever be Contabo's page, and kept out of the detect
+  # queue.
+  contabo:
+    kind: contabo
+    description: Contabo's server status page, read per region from its notices and Atom feed.
+    poll_interval_seconds: 900
+    active_interval_seconds: 300
+    visible: false
