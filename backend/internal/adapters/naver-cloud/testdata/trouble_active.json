@@ -1,0 +1,52 @@
+{
+  "code": "SUCCESS",
+  "message": "성공",
+  "success": true,
+  "content": [
+    {
+      "troubleNo": 108,
+      "troubleTypeCode": "PARTIAL",
+      "categoryNo": 4,
+      "serviceNo": 112,
+      "title": "VPC 일부 존에서 DNS 질의 실패",
+      "timelines": [
+        {
+          "timelineNo": 22,
+          "treatmentTypeCode": "IN_RECOVERY",
+          "treatmentDateTime": "2026-12-23T10:25:26",
+          "content": "원인 파악되어 현재 조치 중입니다.",
+          "treatmentTypeName": "장애복구중"
+        },
+        {
+          "timelineNo": 21,
+          "treatmentTypeCode": "DETECTED",
+          "treatmentDateTime": "2026-12-23T09:19:00",
+          "content": "VPC KR-2 리전에서 DNS 질의가 안되는 현상이 감지되었습니다.",
+          "treatmentTypeName": "장애감지"
+        }
+      ],
+      "troubleStartDateTime": "2026-12-23T09:19:00",
+      "troubleEndDateTime": null,
+      "troubleTypeName": "일부장애"
+    },
+    {
+      "troubleNo": 109,
+      "troubleTypeCode": "FATAL",
+      "categoryNo": 1,
+      "serviceNo": 46,
+      "title": "일부 고객의 VM Server 접속 불가",
+      "timelines": [
+        {
+          "timelineNo": 24,
+          "treatmentTypeCode": "DETECTED",
+          "treatmentDateTime": "2026-12-23T11:37:00",
+          "content": "일부 고객의 VM Server 부팅 실패 및 접속 불가 현상이 발생하고 있습니다.",
+          "treatmentTypeName": "장애감지"
+        }
+      ],
+      "troubleStartDateTime": "2026-12-23T11:37:00",
+      "troubleEndDateTime": null,
+      "troubleTypeName": "전체장애"
+    }
+  ]
+}
