@@ -1,0 +1,119 @@
+{
+  "id": 987730,
+  "title": "PHP security releases (17 December 2026): no customer action required",
+  "timestamp_start": 1797523800,
+  "timestamp_end": 0,
+  "updates": [
+    {
+      "id": 1896274,
+      "incident_id": 987730,
+      "message": "We have updated PHP versions 8.2, 8.4, and 8.5 with the latest patches.",
+      "services": [
+        {
+          "group_id": 5975,
+          "group_name": "WP Platform",
+          "incident_update_id": 1896274,
+          "service_id": 19145,
+          "service_name": "North America",
+          "status": 1,
+          "flags": {
+            "archived": false,
+            "deleted": false,
+            "unconfirmed": false
+          }
+        },
+        {
+          "group_id": 5975,
+          "group_name": "WP Platform",
+          "incident_update_id": 1896274,
+          "service_id": 19146,
+          "service_name": "Europe",
+          "status": 1,
+          "flags": {
+            "archived": false,
+            "deleted": false,
+            "unconfirmed": false
+          }
+        },
+        {
+          "group_id": 5975,
+          "group_name": "WP Platform",
+          "incident_update_id": 1896274,
+          "service_id": 19160,
+          "service_name": "Asia / Pacific",
+          "status": 1,
+          "flags": {
+            "archived": false,
+            "deleted": false,
+            "unconfirmed": false
+          }
+        }
+      ],
+      "timestamp": 1797575892,
+      "type": 2,
+      "flags": {
+        "archived": false,
+        "deleted": false,
+        "unconfirmed": false
+      }
+    },
+    {
+      "id": 1896125,
+      "incident_id": 987730,
+      "message": "We are currently deploying patches to the platform. Further updates will be provided as they are available.",
+      "services": [
+        {
+          "group_id": 5975,
+          "group_name": "WP Platform",
+          "incident_update_id": 1896125,
+          "service_id": 19145,
+          "service_name": "North America",
+          "status": 1,
+          "flags": {
+            "archived": false,
+            "deleted": false,
+            "unconfirmed": false
+          }
+        },
+        {
+          "group_id": 5975,
+          "group_name": "WP Platform",
+          "incident_update_id": 1896125,
+          "service_id": 19146,
+          "service_name": "Europe",
+          "status": 1,
+          "flags": {
+            "archived": false,
+            "deleted": false,
+            "unconfirmed": false
+          }
+        },
+        {
+          "group_id": 5975,
+          "group_name": "WP Platform",
+          "incident_update_id": 1896125,
+          "service_id": 19160,
+          "service_name": "Asia / Pacific",
+          "status": 1,
+          "flags": {
+            "archived": false,
+            "deleted": false,
+            "unconfirmed": false
+          }
+        }
+      ],
+      "timestamp": 1797549463,
+      "type": 2,
+      "flags": {
+        "archived": false,
+        "deleted": false,
+        "unconfirmed": false
+      }
+    }
+  ],
+  "flags": {
+    "archived": false,
+    "deleted": false,
+    "unconfirmed": false
+  }
+}

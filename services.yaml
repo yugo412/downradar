@@ -558,3 +558,14 @@ profiles:
     poll_interval_seconds: 900
     active_interval_seconds: 300
     visible: false
+
+  # WP Engine's status page runs on StatusHub, a single-page shell whose data
+  # lives under /api/statuses and /api/incidents/<id>. Each service is one region
+  # (or product) named by its endpoint, so the profile is hidden and kept out of
+  # the detect queue.
+  wp-engine:
+    kind: wp-engine
+    description: WP Engine's status page, read per region from its StatusHub JSON API.
+    poll_interval_seconds: 900
+    active_interval_seconds: 300
+    visible: false
