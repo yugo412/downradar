@@ -569,3 +569,14 @@ profiles:
     poll_interval_seconds: 900
     active_interval_seconds: 300
     visible: false
+
+  # SAP's Cloud Status page is a Trust Center page whose data comes from one
+  # shared products document. Each service names a data center as its endpoint,
+  # whose components are the products offered there, and the profile is hidden
+  # because it is only ever SAP's page and needs that endpoint.
+  sap:
+    kind: sap
+    description: SAP Cloud's Trust Center service status, read per data center from its products document.
+    poll_interval_seconds: 900
+    active_interval_seconds: 300
+    visible: false
