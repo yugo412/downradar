@@ -48,6 +48,7 @@ import (
 	_ "downradar.info/backend/internal/adapters/vocalstack"
 	_ "downradar.info/backend/internal/adapters/vpsdime"
 	_ "downradar.info/backend/internal/adapters/vultr"
+	_ "downradar.info/backend/internal/adapters/wp-engine"
 	_ "downradar.info/backend/internal/adapters/xai"
 	_ "downradar.info/backend/internal/adapters/xbox"
 )
