@@ -95,10 +95,16 @@ keeps only:
 
 The stack is `db`, `redis`, `api` and `web`. Postgres keeps its data in the
 `db-data` volume and Redis in `redis-data`; both are dialled by service name
-(`db:5432`, `redis:6379`). The web server reaches the api as `http://api:8080`
-instead of the host loopback. Deploys are named by commit, so rolling back is
-dispatching the deploy workflow with an earlier tag; the image is shipped as it
-is, without a rebuild:
+(`db:5432`, `redis:6379`) and both compose files wait for their health checks
+before starting the api. The web server reaches the api as `http://api:8080`
+instead of the host loopback.
+
+Redis holds short-lived counters the api shares across restarts. The api
+reaches it through `REDIS_URL`; if Redis is not configured or does not answer,
+the api logs it and keeps those counters in memory for the rest of the process.
+
+Deploys are named by commit, so rolling back is dispatching the deploy workflow
+with an earlier tag; the image is shipped as it is, without a rebuild:
 
 ```bash
 gh workflow run deploy.yml -f image_tag=<earlier sha>

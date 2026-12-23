@@ -10,6 +10,8 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/redis/go-redis/v9"
+
 	"downradar.info/backend/internal/account"
 	_ "downradar.info/backend/internal/adapters/all"
 	"downradar.info/backend/internal/catalog"
@@ -90,6 +92,10 @@ func run() error {
 	}
 
 	p := poller.New(st, cat, cfg.PollConcurrency, cfg.PollTick, log)
+	redisClient := openRedis(ctx, cfg, log)
+	if redisClient != nil {
+		defer func() { _ = redisClient.Close() }()
+	}
 	if summaries := newSummaryGenerator(cfg, st, log); summaries != nil {
 		p.WithSummarizer(summaries)
 		go summaries.Run(ctx)
@@ -239,4 +245,33 @@ func summaryConfigured(cfg config.Config) bool {
 		cfg.OpenAIModel != "" &&
 		cfg.OpenAIBaseURL != "" &&
 		cfg.OpenAITimeout > 0
+}
+
+// openRedis dials the service named by REDIS_URL and checks that it answers.
+// Redis holds ephemeral state, so the api still starts without it and the
+// caller gets nil rather than a failed start.
+func openRedis(ctx context.Context, cfg config.Config, log *slog.Logger) *redis.Client {
+	if cfg.RedisURL == "" {
+		log.Warn("redis is off: REDIS_URL is not set")
+		return nil
+	}
+	opts, err := redis.ParseURL(cfg.RedisURL)
+	if err != nil {
+		log.Warn("redis is off: REDIS_URL is invalid", "error", err)
+		return nil
+	}
+	opts.DialTimeout = 2 * time.Second
+	opts.ReadTimeout = time.Second
+	opts.WriteTimeout = time.Second
+	client := redis.NewClient(opts)
+
+	pingCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
+	defer cancel()
+	if err := client.Ping(pingCtx).Err(); err != nil {
+		log.Warn("redis did not answer", "addr", opts.Addr, "error", err)
+		_ = client.Close()
+		return nil
+	}
+	log.Info("redis connected", "addr", opts.Addr)
+	return client
 }

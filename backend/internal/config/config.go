@@ -8,6 +8,7 @@ import (
 
 type Config struct {
 	DatabaseURL             string
+	RedisURL                string
 	HTTPAddr                string
 	ServicesFile            string
 	PollConcurrency         int
@@ -73,6 +74,7 @@ type Config struct {
 func Load() Config {
 	return Config{
 		DatabaseURL:             env("DATABASE_URL", "postgres://downradar:downradar@localhost:5433/downradar?sslmode=disable"),
+		RedisURL:                env("REDIS_URL", "redis://localhost:6380/0"),
 		HTTPAddr:                env("HTTP_ADDR", ":8080"),
 		ServicesFile:            env("SERVICES_FILE", "services.yaml"),
 		PollConcurrency:         envInt("POLL_CONCURRENCY", 8),
