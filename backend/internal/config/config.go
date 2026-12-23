@@ -15,6 +15,8 @@ type Config struct {
 	PollTick                time.Duration
 	PollInterval            time.Duration
 	ActiveInterval          time.Duration
+	PollFailureThreshold    int
+	PollFailureCounterTTL   time.Duration
 	MonitorConcurrency      int
 	MonitorTick             time.Duration
 	RequestTimeout          time.Duration
@@ -81,6 +83,8 @@ func Load() Config {
 		PollTick:                envDuration("POLL_TICK", 5*time.Second),
 		PollInterval:            envDuration("POLL_INTERVAL", 15*time.Minute),
 		ActiveInterval:          envDuration("ACTIVE_INTERVAL", 5*time.Minute),
+		PollFailureThreshold:    envInt("POLL_FAILURE_THRESHOLD", 3),
+		PollFailureCounterTTL:   envDuration("POLL_FAILURE_COUNTER_TTL", 48*time.Hour),
 		MonitorConcurrency:      envInt("MONITOR_CONCURRENCY", 4),
 		MonitorTick:             envDuration("MONITOR_TICK", 5*time.Second),
 		RequestTimeout:          envDuration("REQUEST_TIMEOUT", 20*time.Second),

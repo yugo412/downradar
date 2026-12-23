@@ -19,6 +19,7 @@ import (
 	"downradar.info/backend/internal/config"
 	"downradar.info/backend/internal/contact"
 	"downradar.info/backend/internal/discord"
+	"downradar.info/backend/internal/failures"
 	"downradar.info/backend/internal/httpapi"
 	"downradar.info/backend/internal/mail"
 	"downradar.info/backend/internal/monitors"
@@ -91,11 +92,13 @@ func run() error {
 		log.Info("channel settings sealed")
 	}
 
-	p := poller.New(st, cat, cfg.PollConcurrency, cfg.PollTick, log)
 	redisClient := openRedis(ctx, cfg, log)
 	if redisClient != nil {
 		defer func() { _ = redisClient.Close() }()
 	}
+
+	p := poller.New(st, cat, cfg.PollConcurrency, cfg.PollTick, log)
+	p.WithFailureTracker(newFailureTracker(cfg, redisClient, log))
 	if summaries := newSummaryGenerator(cfg, st, log); summaries != nil {
 		p.WithSummarizer(summaries)
 		go summaries.Run(ctx)
@@ -274,4 +277,19 @@ func openRedis(ctx context.Context, cfg config.Config, log *slog.Logger) *redis.
 	}
 	log.Info("redis connected", "addr", opts.Addr)
 	return client
+}
+
+// newFailureTracker prefers Redis so the streak survives a restart, and keeps
+// the same threshold in memory when Redis is not configured or not answering.
+func newFailureTracker(cfg config.Config, client *redis.Client, log *slog.Logger) failures.Tracker {
+	memory := failures.NewMemory(cfg.PollFailureThreshold, cfg.PollFailureCounterTTL)
+	if client == nil {
+		log.Warn("redis is off, so consecutive poll failures are counted in memory")
+		return memory
+	}
+	redisTracker := failures.NewRedis(client, failures.RedisOptions{
+		Threshold: cfg.PollFailureThreshold,
+		TTL:       cfg.PollFailureCounterTTL,
+	})
+	return failures.NewFallback(redisTracker, memory, log)
 }

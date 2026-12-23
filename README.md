@@ -99,9 +99,16 @@ The stack is `db`, `redis`, `api` and `web`. Postgres keeps its data in the
 before starting the api. The web server reaches the api as `http://api:8080`
 instead of the host loopback.
 
-Redis holds short-lived counters the api shares across restarts. The api
-reaches it through `REDIS_URL`; if Redis is not configured or does not answer,
-the api logs it and keeps those counters in memory for the rest of the process.
+Redis holds short-lived counters the api shares across restarts. The only
+one so far is the consecutive failed poll count: a vendor enters the staff
+notification feed only after `POLL_FAILURE_THRESHOLD` failed polls in a row
+(three by default), a successful poll clears the streak, and a failure that
+continues does not repeat the notice. `POLL_FAILURE_COUNTER_TTL` (48h by
+default, above the longest wait a page can ask for) is refreshed on every
+failure and starts a quiet streak over. The api reaches Redis through
+`REDIS_URL`; if Redis is not configured or does not answer, the api logs it and
+keeps the same count in memory for the rest of the process, so a Redis outage
+does not bring back one notice per failed poll.
 
 Deploys are named by commit, so rolling back is dispatching the deploy workflow
 with an earlier tag; the image is shipped as it is, without a rebuild:

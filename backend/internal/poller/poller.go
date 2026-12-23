@@ -12,6 +12,7 @@ import (
 	"downradar.info/backend/internal/adapters"
 	"downradar.info/backend/internal/catalog"
 	"downradar.info/backend/internal/detect"
+	"downradar.info/backend/internal/failures"
 	"downradar.info/backend/internal/store"
 )
 
@@ -32,6 +33,7 @@ type Poller struct {
 	profiles    catalog.Profiles
 	detector    *detect.Detector
 	summarizer  Summarizer
+	failures    failures.Tracker
 	concurrency int
 	tick        time.Duration
 	log         *slog.Logger
@@ -58,6 +60,14 @@ func New(st *store.Store, cat catalog.Catalog, concurrency int, tick time.Durati
 // one, the page and the alerts keep their existing wording.
 func (p *Poller) WithSummarizer(s Summarizer) *Poller {
 	p.summarizer = s
+	return p
+}
+
+// WithFailureTracker keeps a streak per vendor and decides when a failure is
+// worth a notice. Without one, the poller falls back to the first failure after
+// a working poll, which is what it did before the streak existed.
+func (p *Poller) WithFailureTracker(t failures.Tracker) *Poller {
+	p.failures = t
 	return p
 }
 
@@ -290,8 +300,8 @@ func (p *Poller) pollOne(ctx context.Context, j job) {
 		first, recErr := p.store.RecordFailure(ctx, j.row.ID, failure)
 		if recErr != nil {
 			p.log.Error("failed to record poll failure", "vendor", j.target.Slug, "error", recErr)
-		} else if first {
-			p.notifyPollFailure(ctx, j, failure)
+		} else {
+			p.notePollFailure(ctx, j, failure, first)
 		}
 		return
 	}
@@ -307,12 +317,13 @@ func (p *Poller) pollOne(ctx context.Context, j job) {
 		first, recErr := p.store.RecordFailure(ctx, j.row.ID, failure)
 		if recErr != nil {
 			p.log.Error("failed to record the rejected poll", "vendor", j.target.Slug, "error", recErr)
-		} else if first {
-			p.notifyPollFailure(ctx, j, failure)
+		} else {
+			p.notePollFailure(ctx, j, failure, first)
 		}
 		return
 	}
 
+	p.clearPollFailures(ctx, j.row.ID, j.target.Slug)
 	p.refreshSummary(j.row.ID, j.target.Slug)
 
 	if changed {
@@ -324,16 +335,56 @@ func (p *Poller) pollOne(ctx context.Context, j job) {
 	}
 }
 
-// notifyPollFailure puts the first failure after a working poll in the staff
-// feed. A failure to write the notice must not hide the failed poll, so this is
-// logged rather than returned.
-func (p *Poller) notifyPollFailure(ctx context.Context, j job, failure store.PollFailure) {
+// notePollFailure counts the failed poll and writes a staff notice once the
+// streak reaches the threshold configured for the tracker. Without a tracker,
+// the first failure after a working poll is the notice, as before.
+func (p *Poller) notePollFailure(ctx context.Context, j job, failure store.PollFailure, first bool) {
+	streak := 1
+	notify := first
+	if p.failures != nil {
+		result, err := p.failures.Failure(ctx, j.row.ID)
+		if err != nil {
+			p.log.Warn("failed to count the failed poll, falling back to the first failure",
+				"vendor", j.target.Slug, "error", err)
+		} else {
+			streak = result.Streak
+			notify = result.Notify
+		}
+	}
+	if !notify {
+		return
+	}
+	if p.notifyPollFailure(ctx, j, failure, streak) || p.failures == nil {
+		return
+	}
+	if err := p.failures.Release(ctx, j.row.ID); err != nil {
+		p.log.Warn("failed to release the polling notice claim", "vendor", j.target.Slug, "error", err)
+	}
+}
+
+// clearPollFailures starts the next streak from one after a poll that worked.
+func (p *Poller) clearPollFailures(ctx context.Context, serviceID int64, slug string) {
+	if p.failures == nil {
+		return
+	}
+	if err := p.failures.Success(ctx, serviceID); err != nil {
+		p.log.Warn("failed to reset the failed poll count", "vendor", slug, "error", err)
+	}
+}
+
+// notifyPollFailure puts one failure streak in the staff feed. It reports
+// whether the notice was written, so a failed write can give up the claim and
+// try again on the next failed poll.
+func (p *Poller) notifyPollFailure(ctx context.Context, j job, failure store.PollFailure, streak int) bool {
 	body := "The status page could not be read."
 	if failure.HTTPStatus != 0 {
 		body = fmt.Sprintf("The status page answered HTTP %d and could not be read: %s.",
 			failure.HTTPStatus, failure.Error)
 	} else if failure.Error != "" {
 		body = fmt.Sprintf("The status page could not be read: %s.", failure.Error)
+	}
+	if streak > 1 {
+		body += fmt.Sprintf(" It has failed %d polls in a row.", streak)
 	}
 	if failure.NextPollAt != nil {
 		body += fmt.Sprintf(" The next attempt is at %s.",
@@ -348,7 +399,9 @@ func (p *Poller) notifyPollFailure(ctx context.Context, j job, failure store.Pol
 		ServiceID: &serviceID,
 	}); err != nil {
 		p.log.Error("failed to record the polling notice", "vendor", j.target.Slug, "error", err)
+		return false
 	}
+	return true
 }
 
 // refreshSummary is best effort: the worker refreshes the sentence in the
