@@ -1,0 +1,1562 @@
+{
+ "solutions": [
+  {
+   "id": "concurapi",
+   "name": "SAP Concur",
+   "portfolioCategory": "Network and Spend Management",
+   "products": [
+    {
+     "name": "Travel",
+     "dataCenters": [
+      {
+       "id": "XAF",
+       "events": [],
+       "isProspective": false
+      },
+      {
+       "id": "XAT",
+       "events": [],
+       "isProspective": false
+      }
+     ]
+    },
+    {
+     "name": "Invoice",
+     "dataCenters": [
+      {
+       "id": "XAF",
+       "events": [],
+       "isProspective": false
+      },
+      {
+       "id": "XAT",
+       "events": [],
+       "isProspective": false
+      }
+     ]
+    },
+    {
+     "name": "Expense",
+     "dataCenters": [
+      {
+       "id": "XAF",
+       "events": [],
+       "isProspective": false
+      },
+      {
+       "id": "XAT",
+       "events": [],
+       "isProspective": false
+      }
+     ]
+    },
+    {
+     "name": "Request",
+     "dataCenters": [
+      {
+       "id": "XAF",
+       "events": [],
+       "isProspective": false
+      },
+      {
+       "id": "XAT",
+       "events": [],
+       "isProspective": false
+      }
+     ]
+    },
+    {
+     "name": "Imaging",
+     "dataCenters": [
+      {
+       "id": "XAF",
+       "events": [],
+       "isProspective": false
+      },
+      {
+       "id": "XAT",
+       "events": [],
+       "isProspective": false
+      }
+     ]
+    },
+    {
+     "name": "Analysis/Intelligence",
+     "dataCenters": [
+      {
+       "id": "XAF",
+       "events": [],
+       "isProspective": false
+      },
+      {
+       "id": "XAT",
+       "events": [],
+       "isProspective": false
+      }
+     ]
+    },
+    {
+     "name": "Mobile",
+     "dataCenters": [
+      {
+       "id": "XAF",
+       "events": [],
+       "isProspective": false
+      },
+      {
+       "id": "XAT",
+       "events": [],
+       "isProspective": false
+      }
+     ]
+    },
+    {
+     "name": "Locate",
+     "dataCenters": [
+      {
+       "id": "XAF",
+       "events": [],
+       "isProspective": false
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ACE362",
+   "name": "SAP SuccessFactors",
+   "portfolioCategory": "Human Capital Management",
+   "products": [
+    {
+     "name": "Advanced Workflow",
+     "dataCenters": [
+      {
+       "id": "XG3",
+       "events": [],
+       "isProspective": false
+      }
+     ]
+    },
+    {
+     "name": "Callidus Thunderbridge Analytics",
+     "dataCenters": [
+      {
+       "id": "XG3",
+       "events": [],
+       "isProspective": false
+      }
+     ]
+    },
+    {
+     "name": "SAP Agent Lifecycle Management",
+     "dataCenters": [
+      {
+       "id": "XG3",
+       "events": [],
+       "isProspective": false
+      }
+     ]
+    },
+    {
+     "name": "SAP Incentive Management",
+     "dataCenters": [
+      {
+       "id": "XG3",
+       "events": [],
+       "isProspective": false
+      }
+     ]
+    },
+    {
+     "name": "SAP Jam Collaboration",
+     "dataCenters": [
+      {
+       "id": "XG9",
+       "events": [],
+       "isProspective": false
+      }
+     ]
+    },
+    {
+     "name": "SAP SuccessFactors Employee Central Payroll",
+     "dataCenters": [
+      {
+       "id": "XG9",
+       "events": [],
+       "isProspective": false
+      }
+     ]
+    },
+    {
+     "name": "SAP SuccessFactors Employee Central Payroll",
+     "dataCenters": [
+      {
+       "id": "XG9",
+       "events": [],
+       "isProspective": false
+      }
+     ]
+    },
+    {
+     "name": "SAP SuccessFactors HCM",
+     "dataCenters": [
+      {
+       "id": "XG9",
+       "events": [],
+       "isProspective": false
+      }
+     ]
+    },
+    {
+     "name": "SAP SuccessFactors Learning Management System",
+     "dataCenters": [
+      {
+       "id": "XG9",
+       "events": [],
+       "isProspective": false
+      }
+     ]
+    },
+    {
+     "name": "SAP SuccessFactors Payroll",
+     "dataCenters": [
+      {
+       "id": "XAF",
+       "events": [],
+       "isProspective": false
+      }
+     ]
+    },
+    {
+     "name": "SAP SuccessFactors Recruiting Marketing",
+     "dataCenters": [
+      {
+       "id": "XG9",
+       "events": [],
+       "isProspective": false
+      }
+     ]
+    },
+    {
+     "name": "SAP SuccessFactors Work Zone",
+     "dataCenters": [
+      {
+       "id": "XA6",
+       "events": [],
+       "isProspective": false
+      },
+      {
+       "id": "XAF",
+       "events": [],
+       "isProspective": false
+      },
+      {
+       "id": "XAT",
+       "events": [],
+       "isProspective": false
+      }
+     ]
+    },
+    {
+     "name": "SAP SuccessFactors Workforce Analytics",
+     "dataCenters": [
+      {
+       "id": "XG9",
+       "events": [],
+       "isProspective": false
+      }
+     ]
+    },
+    {
+     "name": "SAP Territory and Quota",
+     "dataCenters": [
+      {
+       "id": "XG3",
+       "events": [],
+       "isProspective": false
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ACE381",
+   "name": "SAP Commerce Cloud",
+   "portfolioCategory": "CRM and Customer Experience",
+   "products": [
+    {
+     "name": "SAP Commerce Cloud",
+     "dataCenters": [
+      {
+       "id": "XMN",
+       "events": [],
+       "isProspective": false
+      }
+     ]
+    },
+    {
+     "name": "SAP Commerce Cloud, context-driven services",
+     "dataCenters": [
+      {
+       "id": "XAF",
+       "events": [],
+       "isProspective": false
+      }
+     ]
+    },
+    {
+     "name": "SAP Upscale Commerce",
+     "dataCenters": [
+      {
+       "id": "XAF",
+       "events": [],
+       "isProspective": false
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "NZA182",
+   "name": "SAP HANA Enterprise Cloud",
+   "portfolioCategory": "ERP and Finance",
+   "products": [
+    {
+     "name": "SAP HANA Enterprise Cloud",
+     "dataCenters": [
+      {
+       "id": "FR4",
+       "events": [],
+       "isProspective": false
+      },
+      {
+       "id": "XA6",
+       "events": [],
+       "isProspective": false
+      },
+      {
+       "id": "XAF",
+       "events": [],
+       "isProspective": false
+      },
+      {
+       "id": "XAT",
+       "events": [],
+       "isProspective": false
+      },
+      {
+       "id": "XG3",
+       "events": [],
+       "isProspective": false
+      },
+      {
+       "id": "XG9",
+       "events": [],
+       "isProspective": false
+      },
+      {
+       "id": "XMN",
+       "events": [],
+       "isProspective": false
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "NZA722",
+   "name": "RISE with SAP S/4HANA Cloud, private edition",
+   "portfolioCategory": "ERP and Finance",
+   "products": [
+    {
+     "name": "RISE with SAP S/4HANA Cloud, private edition",
+     "dataCenters": [
+      {
+       "id": "FR4",
+       "events": [],
+       "isProspective": false
+      },
+      {
+       "id": "XA6",
+       "events": [],
+       "isProspective": false
+      },
+      {
+       "id": "XAF",
+       "events": [],
+       "isProspective": false
+      },
+      {
+       "id": "XAT",
+       "events": [],
+       "isProspective": false
+      },
+      {
+       "id": "XG3",
+       "events": [],
+       "isProspective": false
+      },
+      {
+       "id": "XG9",
+       "events": [],
+       "isProspective": false
+      },
+      {
+       "id": "XMN",
+       "events": [],
+       "isProspective": false
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "NZA743",
+   "name": "AI",
+   "portfolioCategory": "Business Technology Platform",
+   "products": [
+    {
+     "name": "AI Launchpad",
+     "dataCenters": [
+      {
+       "id": "XA6",
+       "events": [],
+       "isProspective": false
+      },
+      {
+       "id": "XAF",
+       "events": [],
+       "isProspective": false
+      },
+      {
+       "id": "XAT",
+       "events": [],
+       "isProspective": false
+      },
+      {
+       "id": "XG9",
+       "events": [],
+       "isProspective": false
+      }
+     ]
+    },
+    {
+     "name": "Business Entity Recognition",
+     "dataCenters": [
+      {
+       "id": "XAF",
+       "events": [],
+       "isProspective": false
+      },
+      {
+       "id": "XAT",
+       "events": [],
+       "isProspective": false
+      }
+     ]
+    },
+    {
+     "name": "Data Attribute Recommendation",
+     "dataCenters": [
+      {
+       "id": "XA6",
+       "events": [],
+       "isProspective": false
+      },
+      {
+       "id": "XAF",
+       "events": [],
+       "isProspective": false
+      },
+      {
+       "id": "XAT",
+       "events": [],
+       "isProspective": false
+      }
+     ]
+    },
+    {
+     "name": "Document Information Extraction",
+     "dataCenters": [
+      {
+       "id": "XA6",
+       "events": [],
+       "isProspective": false
+      },
+      {
+       "id": "XAF",
+       "events": [],
+       "isProspective": false
+      },
+      {
+       "id": "XAT",
+       "events": [],
+       "isProspective": false
+      },
+      {
+       "id": "XG9",
+       "events": [],
+       "isProspective": false
+      }
+     ]
+    },
+    {
+     "name": "Joule",
+     "dataCenters": [
+      {
+       "id": "XA6",
+       "events": [],
+       "isProspective": false
+      },
+      {
+       "id": "XAF",
+       "events": [],
+       "isProspective": false
+      },
+      {
+       "id": "XAT",
+       "events": [],
+       "isProspective": false
+      },
+      {
+       "id": "XG9",
+       "events": [],
+       "isProspective": false
+      }
+     ]
+    },
+    {
+     "name": "Personalized Recommendation",
+     "dataCenters": [
+      {
+       "id": "XA6",
+       "events": [],
+       "isProspective": false
+      },
+      {
+       "id": "XAF",
+       "events": [],
+       "isProspective": false
+      },
+      {
+       "id": "XAT",
+       "events": [],
+       "isProspective": false
+      }
+     ]
+    },
+    {
+     "name": "SAP AI Core",
+     "dataCenters": [
+      {
+       "id": "XA6",
+       "events": [],
+       "isProspective": false
+      },
+      {
+       "id": "XAF",
+       "events": [],
+       "isProspective": false
+      },
+      {
+       "id": "XAT",
+       "events": [],
+       "isProspective": false
+      },
+      {
+       "id": "XG9",
+       "events": [],
+       "isProspective": false
+      }
+     ]
+    },
+    {
+     "name": "SAP Consulting Capability",
+     "dataCenters": [
+      {
+       "id": "XAF",
+       "events": [],
+       "isProspective": false
+      },
+      {
+       "id": "XAT",
+       "events": [],
+       "isProspective": false
+      }
+     ]
+    },
+    {
+     "name": "Service Ticket Intelligence",
+     "dataCenters": [
+      {
+       "id": "XAF",
+       "events": [],
+       "isProspective": false
+      }
+     ]
+    },
+    {
+     "name": "document grounding",
+     "dataCenters": [
+      {
+       "id": "XA6",
+       "events": [],
+       "isProspective": false
+      },
+      {
+       "id": "XAF",
+       "events": [],
+       "isProspective": false
+      },
+      {
+       "id": "XAT",
+       "events": [],
+       "isProspective": false
+      },
+      {
+       "id": "XG9",
+       "events": [],
+       "isProspective": false
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "NZA744",
+   "name": "Application Development and Automation",
+   "portfolioCategory": "Business Technology Platform",
+   "products": [
+    {
+     "name": "Intelligent Situation Automation",
+     "dataCenters": [
+      {
+       "id": "XAF",
+       "events": [],
+       "isProspective": false
+      }
+     ]
+    },
+    {
+     "name": "Joule Studio",
+     "dataCenters": [
+      {
+       "id": "XAF",
+       "events": [],
+       "isProspective": false
+      },
+      {
+       "id": "XAT",
+       "events": [],
+       "isProspective": false
+      }
+     ]
+    },
+    {
+     "name": "SAP BAIP, ABAP Environment",
+     "dataCenters": [
+      {
+       "id": "XA6",
+       "events": [],
+       "isProspective": false
+      },
+      {
+       "id": "XAF",
+       "events": [],
+       "isProspective": false
+      },
+      {
+       "id": "XAT",
+       "events": [],
+       "isProspective": false
+      },
+      {
+       "id": "XG9",
+       "events": [],
+       "isProspective": false
+      }
+     ]
+    },
+    {
+     "name": "SAP Build Apps",
+     "dataCenters": [
+      {
+       "id": "XA6",
+       "events": [],
+       "isProspective": false
+      },
+      {
+       "id": "XAF",
+       "events": [],
+       "isProspective": false
+      },
+      {
+       "id": "XAT",
+       "events": [],
+       "isProspective": false
+      },
+      {
+       "id": "XG9",
+       "events": [],
+       "isProspective": false
+      }
+     ]
+    },
+    {
+     "name": "SAP Build Code",
+     "dataCenters": [
+      {
+       "id": "XA6",
+       "events": [],
+       "isProspective": false
+      },
+      {
+       "id": "XAF",
+       "events": [],
+       "isProspective": false
+      },
+      {
+       "id": "XAT",
+       "events": [],
+       "isProspective": false
+      }
+     ]
+    },
+    {
+     "name": "SAP Build Process Automation",
+     "dataCenters": [
+      {
+       "id": "XA6",
+       "events": [],
+       "isProspective": false
+      },
+      {
+       "id": "XAF",
+       "events": [],
+       "isProspective": false
+      },
+      {
+       "id": "XAT",
+       "events": [],
+       "isProspective": false
+      },
+      {
+       "id": "XG9",
+       "events": [],
+       "isProspective": false
+      },
+      {
+       "id": "XMN",
+       "events": [],
+       "isProspective": false
+      }
+     ]
+    },
+    {
+     "name": "SAP Build Work Zone, advanced edition",
+     "dataCenters": [
+      {
+       "id": "XA6",
+       "events": [],
+       "isProspective": false
+      },
+      {
+       "id": "XAF",
+       "events": [],
+       "isProspective": false
+      },
+      {
+       "id": "XAT",
+       "events": [],
+       "isProspective": false
+      },
+      {
+       "id": "XG9",
+       "events": [],
+       "isProspective": false
+      },
+      {
+       "id": "XMN",
+       "events": [],
+       "isProspective": false
+      }
+     ]
+    },
+    {
+     "name": "SAP Build Work Zone, standard edition",
+     "dataCenters": [
+      {
+       "id": "XA6",
+       "events": [],
+       "isProspective": false
+      },
+      {
+       "id": "XAF",
+       "events": [],
+       "isProspective": false
+      },
+      {
+       "id": "XAT",
+       "events": [],
+       "isProspective": false
+      },
+      {
+       "id": "XG9",
+       "events": [],
+       "isProspective": false
+      },
+      {
+       "id": "XMN",
+       "events": [],
+       "isProspective": false
+      }
+     ]
+    },
+    {
+     "name": "SAP Business Application Studio",
+     "dataCenters": [
+      {
+       "id": "XA6",
+       "events": [],
+       "isProspective": false
+      },
+      {
+       "id": "XAF",
+       "events": [],
+       "isProspective": false
+      },
+      {
+       "id": "XAT",
+       "events": [],
+       "isProspective": false
+      },
+      {
+       "id": "XG9",
+       "events": [],
+       "isProspective": false
+      },
+      {
+       "id": "XMN",
+       "events": [],
+       "isProspective": false
+      }
+     ]
+    },
+    {
+     "name": "SAP Cloud Portal service",
+     "dataCenters": [
+      {
+       "id": "FR4",
+       "events": [],
+       "isProspective": false
+      },
+      {
+       "id": "XA6",
+       "events": [],
+       "isProspective": false
+      },
+      {
+       "id": "XAF",
+       "events": [],
+       "isProspective": false
+      },
+      {
+       "id": "XAT",
+       "events": [],
+       "isProspective": false
+      },
+      {
+       "id": "XG9",
+       "events": [],
+       "isProspective": false
+      },
+      {
+       "id": "XMN",
+       "events": [],
+       "isProspective": false
+      }
+     ]
+    },
+    {
+     "name": "SAP Document Management service",
+     "dataCenters": [
+      {
+       "id": "XA6",
+       "events": [],
+       "isProspective": false
+      },
+      {
+       "id": "XAF",
+       "events": [],
+       "isProspective": false
+      },
+      {
+       "id": "XAT",
+       "events": [],
+       "isProspective": false
+      },
+      {
+       "id": "XG9",
+       "events": [],
+       "isProspective": false
+      },
+      {
+       "id": "XMN",
+       "events": [],
+       "isProspective": false
+      }
+     ]
+    },
+    {
+     "name": "SAP Document service",
+     "dataCenters": [
+      {
+       "id": "FR4",
+       "events": [],
+       "isProspective": false
+      }
+     ]
+    },
+    {
+     "name": "SAP Forms service by Adobe",
+     "dataCenters": [
+      {
+       "id": "FR4",
+       "events": [],
+       "isProspective": false
+      },
+      {
+       "id": "XA6",
+       "events": [],
+       "isProspective": false
+      },
+      {
+       "id": "XAF",
+       "events": [],
+       "isProspective": false
+      },
+      {
+       "id": "XAT",
+       "events": [],
+       "isProspective": false
+      }
+     ]
+    },
+    {
+     "name": "SAP Mobile Services",
+     "dataCenters": [
+      {
+       "id": "FR4",
+       "events": [],
+       "isProspective": false
+      },
+      {
+       "id": "XA6",
+       "events": [],
+       "isProspective": false
+      },
+      {
+       "id": "XAF",
+       "events": [],
+       "isProspective": false
+      },
+      {
+       "id": "XAT",
+       "events": [],
+       "isProspective": false
+      },
+      {
+       "id": "XG9",
+       "events": [],
+       "isProspective": false
+      },
+      {
+       "id": "XMN",
+       "events": [],
+       "isProspective": false
+      }
+     ]
+    },
+    {
+     "name": "SAP Task Center",
+     "dataCenters": [
+      {
+       "id": "XAF",
+       "events": [],
+       "isProspective": false
+      },
+      {
+       "id": "XAT",
+       "events": [],
+       "isProspective": false
+      }
+     ]
+    },
+    {
+     "name": "SAP Task Center service",
+     "dataCenters": [
+      {
+       "id": "XA6",
+       "events": [],
+       "isProspective": false
+      },
+      {
+       "id": "XAF",
+       "events": [],
+       "isProspective": false
+      },
+      {
+       "id": "XAT",
+       "events": [],
+       "isProspective": false
+      },
+      {
+       "id": "XG9",
+       "events": [],
+       "isProspective": false
+      },
+      {
+       "id": "XMN",
+       "events": [],
+       "isProspective": false
+      }
+     ]
+    },
+    {
+     "name": "SAP Web IDE",
+     "dataCenters": [
+      {
+       "id": "FR4",
+       "events": [],
+       "isProspective": false
+      }
+     ]
+    },
+    {
+     "name": "UI flexibility service",
+     "dataCenters": [
+      {
+       "id": "XA6",
+       "events": [],
+       "isProspective": false
+      },
+      {
+       "id": "XAF",
+       "events": [],
+       "isProspective": false
+      },
+      {
+       "id": "XAT",
+       "events": [],
+       "isProspective": false
+      },
+      {
+       "id": "XG9",
+       "events": [],
+       "isProspective": false
+      },
+      {
+       "id": "XMN",
+       "events": [],
+       "isProspective": false
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "NZA752",
+   "name": "Data and Analytics",
+   "portfolioCategory": "Business Technology Platform",
+   "products": [
+    {
+     "name": "Object Store on SAP BTP",
+     "dataCenters": [
+      {
+       "id": "XA6",
+       "events": [],
+       "isProspective": false
+      },
+      {
+       "id": "XAF",
+       "events": [],
+       "isProspective": false
+      },
+      {
+       "id": "XAT",
+       "events": [],
+       "isProspective": false
+      },
+      {
+       "id": "XG3",
+       "events": [],
+       "isProspective": false
+      },
+      {
+       "id": "XG9",
+       "events": [],
+       "isProspective": false
+      },
+      {
+       "id": "XMN",
+       "events": [],
+       "isProspective": false
+      }
+     ]
+    },
+    {
+     "name": "PostgreSQL on SAP BTP, hyperscaler option",
+     "dataCenters": [
+      {
+       "id": "XA6",
+       "events": [],
+       "isProspective": false
+      },
+      {
+       "id": "XAF",
+       "events": [],
+       "isProspective": false
+      },
+      {
+       "id": "XAT",
+       "events": [],
+       "isProspective": false
+      },
+      {
+       "id": "XG3",
+       "events": [],
+       "isProspective": false
+      },
+      {
+       "id": "XG9",
+       "events": [],
+       "isProspective": false
+      },
+      {
+       "id": "XMN",
+       "events": [],
+       "isProspective": false
+      }
+     ]
+    },
+    {
+     "name": "Redis on SAP BTP, hyperscaler option",
+     "dataCenters": [
+      {
+       "id": "XA6",
+       "events": [],
+       "isProspective": false
+      },
+      {
+       "id": "XAF",
+       "events": [],
+       "isProspective": false
+      },
+      {
+       "id": "XAT",
+       "events": [],
+       "isProspective": false
+      },
+      {
+       "id": "XG3",
+       "events": [],
+       "isProspective": false
+      },
+      {
+       "id": "XG9",
+       "events": [],
+       "isProspective": false
+      },
+      {
+       "id": "XMN",
+       "events": [],
+       "isProspective": false
+      }
+     ]
+    },
+    {
+     "name": "SAP ASE service",
+     "dataCenters": [
+      {
+       "id": "FR4",
+       "events": [],
+       "isProspective": false
+      }
+     ]
+    },
+    {
+     "name": "SAP Analytics Cloud",
+     "dataCenters": [
+      {
+       "id": "FR4",
+       "events": [],
+       "isProspective": false
+      },
+      {
+       "id": "XA6",
+       "events": [],
+       "isProspective": false
+      },
+      {
+       "id": "XAF",
+       "events": [],
+       "isProspective": false
+      },
+      {
+       "id": "XAT",
+       "events": [],
+       "isProspective": false
+      }
+     ]
+    },
+    {
+     "name": "SAP Business Data Cloud",
+     "dataCenters": [
+      {
+       "id": "XA6",
+       "events": [],
+       "isProspective": false
+      },
+      {
+       "id": "XAF",
+       "events": [],
+       "isProspective": false
+      },
+      {
+       "id": "XAT",
+       "events": [],
+       "isProspective": false
+      }
+     ]
+    },
+    {
+     "name": "SAP Business Data Cloud Connect",
+     "dataCenters": [
+      {
+       "id": "XA6",
+       "events": [],
+       "isProspective": false
+      },
+      {
+       "id": "XAF",
+       "events": [],
+       "isProspective": false
+      },
+      {
+       "id": "XAT",
+       "events": [],
+       "isProspective": false
+      }
+     ]
+    },
+    {
+     "name": "SAP Data Accelerator Hub",
+     "dataCenters": [
+      {
+       "id": "XAF",
+       "events": [],
+       "isProspective": false
+      },
+      {
+       "id": "XAT",
+       "events": [],
+       "isProspective": false
+      }
+     ]
+    },
+    {
+     "name": "SAP Data Quality Management, microservices for location data",
+     "dataCenters": [
+      {
+       "id": "FR4",
+       "events": [],
+       "isProspective": false
+      },
+      {
+       "id": "XAF",
+       "events": [],
+       "isProspective": false
+      }
+     ]
+    },
+    {
+     "name": "SAP Databricks",
+     "dataCenters": [
+      {
+       "id": "XA6",
+       "events": [],
+       "isProspective": false
+      },
+      {
+       "id": "XAF",
+       "events": [],
+       "isProspective": false
+      },
+      {
+       "id": "XAT",
+       "events": [],
+       "isProspective": false
+      }
+     ]
+    },
+    {
+     "name": "SAP Datasphere",
+     "dataCenters": [
+      {
+       "id": "XA6",
+       "events": [],
+       "isProspective": false
+      },
+      {
+       "id": "XAF",
+       "events": [],
+       "isProspective": false
+      },
+      {
+       "id": "XAT",
+       "events": [],
+       "isProspective": false
+      }
+     ]
+    },
+    {
+     "name": "SAP Datasphere, SAP BW Bridge",
+     "dataCenters": [
+      {
+       "id": "XAF",
+       "events": [],
+       "isProspective": false
+      },
+      {
+       "id": "XAT",
+       "events": [],
+       "isProspective": false
+      }
+     ]
+    },
+    {
+     "name": "SAP Datasphere, data composer",
+     "dataCenters": [
+      {
+       "id": "XAF",
+       "events": [],
+       "isProspective": false
+      }
+     ]
+    },
+    {
+     "name": "SAP HANA Cloud",
+     "dataCenters": [
+      {
+       "id": "XA6",
+       "events": [],
+       "isProspective": false
+      },
+      {
+       "id": "XAF",
+       "events": [],
+       "isProspective": false
+      },
+      {
+       "id": "XAT",
+       "events": [],
+       "isProspective": false
+      },
+      {
+       "id": "XG3",
+       "events": [],
+       "isProspective": false
+      },
+      {
+       "id": "XG9",
+       "events": [],
+       "isProspective": false
+      },
+      {
+       "id": "XMN",
+       "events": [],
+       "isProspective": false
+      }
+     ]
+    },
+    {
+     "name": "SAP HANA Cloud tools",
+     "dataCenters": [
+      {
+       "id": "XA6",
+       "events": [],
+       "isProspective": false
+      },
+      {
+       "id": "XAF",
+       "events": [],
+       "isProspective": false
+      },
+      {
+       "id": "XAT",
+       "events": [],
+       "isProspective": false
+      },
+      {
+       "id": "XG3",
+       "events": [],
+       "isProspective": false
+      },
+      {
+       "id": "XG9",
+       "events": [],
+       "isProspective": false
+      },
+      {
+       "id": "XMN",
+       "events": [],
+       "isProspective": false
+      }
+     ]
+    },
+    {
+     "name": "SAP HANA Cloud, data lake",
+     "dataCenters": [
+      {
+       "id": "XA6",
+       "events": [],
+       "isProspective": false
+      },
+      {
+       "id": "XAF",
+       "events": [],
+       "isProspective": false
+      },
+      {
+       "id": "XAT",
+       "events": [],
+       "isProspective": false
+      },
+      {
+       "id": "XG3",
+       "events": [],
+       "isProspective": false
+      },
+      {
+       "id": "XG9",
+       "events": [],
+       "isProspective": false
+      },
+      {
+       "id": "XMN",
+       "events": [],
+       "isProspective": false
+      }
+     ]
+    },
+    {
+     "name": "SAP HANA service for SAP BTP, Cloud Foundry environment",
+     "dataCenters": [
+      {
+       "id": "XAF",
+       "events": [],
+       "isProspective": false
+      }
+     ]
+    },
+    {
+     "name": "SAP HANA service for SAP BTP, Neo environment",
+     "dataCenters": [
+      {
+       "id": "FR4",
+       "events": [],
+       "isProspective": false
+      }
+     ]
+    },
+    {
+     "name": "SAP HANA spatial services",
+     "dataCenters": [
+      {
+       "id": "XAF",
+       "events": [],
+       "isProspective": false
+      }
+     ]
+    },
+    {
+     "name": "SAP Master Data Governance, cloud edition",
+     "dataCenters": [
+      {
+       "id": "XAF",
+       "events": [],
+       "isProspective": false
+      }
+     ]
+    },
+    {
+     "name": "SAP Snowflake",
+     "dataCenters": [
+      {
+       "id": "XA6",
+       "events": [],
+       "isProspective": false
+      },
+      {
+       "id": "XAF",
+       "events": [],
+       "isProspective": false
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "dataCenters": [
+  {
+   "id": "XMN",
+   "name": "UK: London",
+   "latitude": "51.50643000000000",
+   "longitude": "-0.12721000000000",
+   "countryCode": "GB"
+  },
+  {
+   "id": "XAF",
+   "name": "Germany: Frankfurt",
+   "latitude": "50.11092",
+   "longitude": "8.68212",
+   "countryCode": "DE"
+  },
+  {
+   "id": "XA6",
+   "name": "Singapore",
+   "latitude": "1.29088000000000",
+   "longitude": "103.85239000000000",
+   "countryCode": "SG"
+  },
+  {
+   "id": "XG9",
+   "name": "Japan: Tokyo",
+   "latitude": "35.68468000000000",
+   "longitude": "139.80881000000000",
+   "countryCode": "JP"
+  },
+  {
+   "id": "XAT",
+   "name": "Japan: Tokyo",
+   "latitude": "35.68468000000000",
+   "longitude": "139.80881000000000",
+   "countryCode": "JP"
+  },
+  {
+   "id": "XG3",
+   "name": "USA: Ashburn, VA",
+   "latitude": "39.05232000000000",
+   "longitude": "-77.48270000000000",
+   "countryCode": "US"
+  },
+  {
+   "id": "FR4",
+   "name": "Germany: Frankfurt",
+   "latitude": "50.09770000000000",
+   "longitude": "8.58720000000000",
+   "countryCode": "DE"
+  }
+ ],
+ "lastUpdated": "2026-12-23T01:50:12.569947977"
+}
