@@ -174,6 +174,11 @@ async function confirmRemove() {
             {{ isMonitor ? 'All monitors' : 'All services' }}
           </NuxtLink>
         </li>
+        <li v-if="meta?.service.groupName && meta.service.groupSlug">
+          <NuxtLink :to="`/groups/${meta.service.groupSlug}`">
+            {{ meta.service.groupName }}
+          </NuxtLink>
+        </li>
         <li v-if="meta">{{ meta.service.name }}</li>
       </ul>
     </div>
