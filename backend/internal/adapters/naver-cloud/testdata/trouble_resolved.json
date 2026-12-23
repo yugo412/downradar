@@ -1,0 +1,70 @@
+{
+  "code": "SUCCESS",
+  "message": "성공",
+  "content": [
+    {
+      "troubleNo": 7,
+      "troubleTypeCode": "PARTIAL",
+      "categoryNo": 4,
+      "serviceNo": 112,
+      "multiLanguageNo": 7,
+      "locale": "ko_KR",
+      "title": "VPC 일부 존에서 DNS 질의 실패",
+      "timelines": [
+        {
+          "timelineNo": 18,
+          "treatmentTypeCode": "RESOLVED",
+          "treatmentDateTime": "2026-11-24T19:29:00",
+          "content": "조치 완료되어 장애 해소되었습니다.",
+          "treatmentTypeName": "장애해결"
+        },
+        {
+          "timelineNo": 17,
+          "treatmentTypeCode": "IN_RECOVERY",
+          "treatmentDateTime": "2026-11-24T19:25:26",
+          "content": "원인 파악되어 현재 조치 중입니다.",
+          "treatmentTypeName": "장애복구중"
+        },
+        {
+          "timelineNo": 16,
+          "treatmentTypeCode": "DETECTED",
+          "treatmentDateTime": "2026-11-24T18:19:00",
+          "content": "VPC KR-2 리전에서 DNS 질의가 안되는 현상이 감지되었습니다.",
+          "treatmentTypeName": "장애감지"
+        }
+      ],
+      "troubleEndDateTime": "2026-11-24T19:29:00",
+      "troubleStartDateTime": "2026-11-24T18:19:00",
+      "troubleTypeName": "일부장애"
+    },
+    {
+      "troubleNo": 6,
+      "troubleTypeCode": "PARTIAL",
+      "categoryNo": 3,
+      "serviceNo": 70,
+      "multiLanguageNo": 6,
+      "locale": "ko_KR",
+      "title": "NAS 오류 — 일부 고객 영향",
+      "timelines": [
+        {
+          "timelineNo": 15,
+          "treatmentTypeCode": "RESOLVED",
+          "treatmentDateTime": "2026-07-15T22:47:00",
+          "content": "NAS 상품 장애가 복구되었습니다. ",
+          "treatmentTypeName": "장애해결"
+        },
+        {
+          "timelineNo": 14,
+          "treatmentTypeCode": "DETECTED",
+          "treatmentDateTime": "2026-07-15T21:11:00",
+          "content": "NAS 서비스 장애가 감지되었습니다. 일부 고객에게 영향이 있으며, 원인 확인 및 대응을 진행 중입니다.",
+          "treatmentTypeName": "장애감지"
+        }
+      ],
+      "troubleEndDateTime": "2026-07-15T22:47:00",
+      "troubleStartDateTime": "2026-07-15T21:11:00",
+      "troubleTypeName": "일부장애"
+    }
+  ],
+  "success": true
+}

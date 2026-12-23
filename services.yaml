@@ -605,3 +605,16 @@ profiles:
     poll_interval_seconds: 900
     active_interval_seconds: 300
     visible: false
+
+  # Naver Cloud Platform's status dashboard is a Nuxt app at
+  # www.ncloud.com/serviceStatus whose data lives under /serviceStatus. Each
+  # service is one region (KR, JP, SGN, USWN, HK, DEN), whose products are its
+  # components grouped by category and whose troubles are its incidents. The
+  # region is the service endpoint, so the profile is hidden and kept out of
+  # the detect queue.
+  naver-cloud:
+    kind: naver-cloud
+    description: Naver Cloud Platform's regional status dashboard, read from its own JSON API.
+    poll_interval_seconds: 900
+    active_interval_seconds: 300
+    visible: false

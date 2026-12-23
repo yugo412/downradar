@@ -1,0 +1,163 @@
+{
+  "code": "SUCCESS",
+  "message": "성공",
+  "content": [
+    {
+      "serviceNo": 46,
+      "serviceCode": "SV_0002",
+      "serviceName": "Server",
+      "sortOrder": 1,
+      "category": {
+        "categoryNo": 1,
+        "categoryCode": "SVR",
+        "categoryName": "Compute",
+        "sortOrder": 1
+      }
+    },
+    {
+      "serviceNo": 47,
+      "serviceCode": "SV_0003",
+      "serviceName": "SSD Server",
+      "sortOrder": 2,
+      "category": {
+        "categoryNo": 1,
+        "categoryCode": "SVR",
+        "categoryName": "Compute",
+        "sortOrder": 1
+      }
+    },
+    {
+      "serviceNo": 48,
+      "serviceCode": "SV_0004",
+      "serviceName": "GPU Server",
+      "sortOrder": 3,
+      "category": {
+        "categoryNo": 1,
+        "categoryCode": "SVR",
+        "categoryName": "Compute",
+        "sortOrder": 1
+      }
+    },
+    {
+      "serviceNo": 49,
+      "serviceCode": "SV_0006",
+      "serviceName": "Bare Metal Server",
+      "sortOrder": 5,
+      "category": {
+        "categoryNo": 1,
+        "categoryCode": "SVR",
+        "categoryName": "Compute",
+        "sortOrder": 1
+      }
+    },
+    {
+      "serviceNo": 80,
+      "serviceCode": "SV_0099",
+      "serviceName": "Container Registry",
+      "sortOrder": 1,
+      "category": {
+        "categoryNo": 2,
+        "categoryCode": "CNTR",
+        "categoryName": "Containers",
+        "sortOrder": 2
+      }
+    },
+    {
+      "serviceNo": 70,
+      "serviceCode": "SV_0014",
+      "serviceName": "NAS",
+      "sortOrder": 5,
+      "category": {
+        "categoryNo": 3,
+        "categoryCode": "STRG",
+        "categoryName": "Storage",
+        "sortOrder": 3
+      }
+    },
+    {
+      "serviceNo": 112,
+      "serviceCode": "SV_0155",
+      "serviceName": "VPC (Virtual Private Cloud)",
+      "sortOrder": 1,
+      "category": {
+        "categoryNo": 4,
+        "categoryCode": "NET",
+        "categoryName": "Networking",
+        "sortOrder": 4
+      }
+    },
+    {
+      "serviceNo": 120,
+      "serviceCode": "SV_0242",
+      "serviceName": "Tibero",
+      "sortOrder": 14,
+      "category": {
+        "categoryNo": 5,
+        "categoryCode": "DB",
+        "categoryName": "Database",
+        "sortOrder": 5
+      }
+    },
+    {
+      "serviceNo": 30,
+      "serviceCode": "SV_0059",
+      "serviceName": "CLOVA Chatbot",
+      "sortOrder": 3,
+      "category": {
+        "categoryNo": 7,
+        "categoryCode": "AI",
+        "categoryName": "AI Services",
+        "sortOrder": 7
+      }
+    },
+    {
+      "serviceNo": 2,
+      "serviceCode": "SV_0062",
+      "serviceName": "Maps",
+      "sortOrder": 2,
+      "category": {
+        "categoryNo": 8,
+        "categoryCode": "APP",
+        "categoryName": "Application Services",
+        "sortOrder": 8
+      }
+    },
+    {
+      "serviceNo": 83,
+      "serviceCode": "SV_0022",
+      "serviceName": "Global CDN",
+      "sortOrder": 2,
+      "category": {
+        "categoryNo": 12,
+        "categoryCode": "CTDVR",
+        "categoryName": "Content Delivery",
+        "sortOrder": 13
+      }
+    },
+    {
+      "serviceNo": 74,
+      "serviceCode": "SV_0089",
+      "serviceName": "SourceCommit",
+      "sortOrder": 2,
+      "category": {
+        "categoryNo": 13,
+        "categoryCode": "DEVTL",
+        "categoryName": "Developer Tools",
+        "sortOrder": 14
+      }
+    },
+    {
+      "serviceNo": 121,
+      "serviceCode": null,
+      "serviceName": "Portal",
+      "sortOrder": 1,
+      "category": {
+        "categoryNo": 20,
+        "categoryCode": null,
+        "categoryName": "Portal",
+        "sortOrder": 23
+      }
+    }
+  ],
+  "success": true
+}

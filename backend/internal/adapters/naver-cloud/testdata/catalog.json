@@ -1,0 +1,169 @@
+[
+  {
+    "serviceCode": "SV_0002",
+    "serviceName": "Server",
+    "upperServiceCode": "SVR",
+    "upperServiceName": "compute",
+    "regionCodes": [
+      "KR",
+      "USWN",
+      "SGN",
+      "HK",
+      "JP",
+      "DEN"
+    ],
+    "sortOrder": 1,
+    "platformTypeCode": "CLASSIC"
+  },
+  {
+    "serviceCode": "SV_0099",
+    "serviceName": "Container Registry",
+    "upperServiceCode": "CNTR",
+    "upperServiceName": "containers",
+    "regionCodes": [
+      "KR",
+      "SGN",
+      "USWN",
+      "JP",
+      "DEN"
+    ],
+    "sortOrder": 1,
+    "platformTypeCode": "VPC"
+  },
+  {
+    "serviceCode": "SV_0155",
+    "serviceName": "VPC (Virtual Private Cloud)",
+    "upperServiceCode": "NET",
+    "upperServiceName": "networking",
+    "regionCodes": [
+      "KR",
+      "SGN",
+      "JP"
+    ],
+    "sortOrder": 1,
+    "platformTypeCode": "VPC"
+  },
+  {
+    "serviceCode": "SV_0003",
+    "serviceName": "SSD Server",
+    "upperServiceCode": "SVR",
+    "upperServiceName": "compute",
+    "regionCodes": [
+      "KR",
+      "USWN",
+      "SGN",
+      "JP",
+      "DEN"
+    ],
+    "sortOrder": 2,
+    "platformTypeCode": "CLASSIC"
+  },
+  {
+    "serviceCode": "SV_0022",
+    "serviceName": "Global CDN",
+    "upperServiceCode": "CTDVR",
+    "upperServiceName": "contentDelivery",
+    "regionCodes": [
+      "KR",
+      "USWN",
+      "SGN",
+      "HK",
+      "JP",
+      "DEN"
+    ],
+    "sortOrder": 2,
+    "platformTypeCode": "COMMON"
+  },
+  {
+    "serviceCode": "SV_0062",
+    "serviceName": "Maps",
+    "upperServiceCode": "APP",
+    "upperServiceName": "applicationService",
+    "regionCodes": [
+      "KR",
+      "USWN",
+      "SGN",
+      "HK",
+      "JP",
+      "DEN"
+    ],
+    "sortOrder": 2,
+    "platformTypeCode": "COMMON"
+  },
+  {
+    "serviceCode": "SV_0089",
+    "serviceName": "SourceCommit",
+    "upperServiceCode": "DEVTL",
+    "upperServiceName": "devTools",
+    "regionCodes": [
+      "KR",
+      "SGN"
+    ],
+    "sortOrder": 2,
+    "platformTypeCode": "COMMON"
+  },
+  {
+    "serviceCode": "SV_0004",
+    "serviceName": "GPU Server",
+    "upperServiceCode": "SVR",
+    "upperServiceName": "compute",
+    "regionCodes": [
+      "KR",
+      "SGN",
+      "JP"
+    ],
+    "sortOrder": 3,
+    "platformTypeCode": "VPC"
+  },
+  {
+    "serviceCode": "SV_0059",
+    "serviceName": "CLOVA Chatbot",
+    "upperServiceCode": "AI",
+    "upperServiceName": "aiService",
+    "regionCodes": [
+      "KR",
+      "JP"
+    ],
+    "sortOrder": 3,
+    "platformTypeCode": "CLASSIC"
+  },
+  {
+    "serviceCode": "SV_0006",
+    "serviceName": "Bare Metal Server",
+    "upperServiceCode": "SVR",
+    "upperServiceName": "compute",
+    "regionCodes": [
+      "KR",
+      "USWN",
+      "SGN",
+      "JP",
+      "DEN"
+    ],
+    "sortOrder": 5,
+    "platformTypeCode": "VPC"
+  },
+  {
+    "serviceCode": "SV_0014",
+    "serviceName": "NAS",
+    "upperServiceCode": "STRG",
+    "upperServiceName": "storage",
+    "regionCodes": [
+      "KR",
+      "USWN",
+      "SGN",
+      "JP",
+      "DEN"
+    ],
+    "sortOrder": 5,
+    "platformTypeCode": "CLASSIC"
+  },
+  {
+    "serviceCode": "SV_0242",
+    "serviceName": "Tibero",
+    "upperServiceCode": "DB",
+    "upperServiceName": "database",
+    "regionCodes": [],
+    "sortOrder": 16,
+    "platformTypeCode": "VPC"
+  }
+]
