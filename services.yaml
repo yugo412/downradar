@@ -538,6 +538,18 @@ profiles:
     active_interval_seconds: 300
     visible: false
 
+  # Heroku's status page reports the platform as three systems, Apps, Data and
+  # Tools, with the open incidents and scheduled maintenance in the same JSON.
+  # One service covers the platform and those systems are its components.
+  # Hidden because it can only ever be Heroku's page.
+  heroku:
+    kind: heroku
+    description: Heroku's status page, read from its own status JSON with the Apps, Data and Tools systems as components.
+    endpoint: /api/v4/current-status
+    poll_interval_seconds: 900
+    active_interval_seconds: 300
+    visible: false
+
   # A profile to choose by hand, not one the detect queue can reach: it answers
   # for any url that is up, so in the queue it would take every page no other
   # profile could read. There is no status page behind it either, the target is
