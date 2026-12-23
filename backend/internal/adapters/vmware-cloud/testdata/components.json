@@ -1,0 +1,460 @@
+{
+ "components": [
+  {
+   "id": 62118,
+   "name": "Cloud Services Console",
+   "description": "Authentication Services is a shared service across multiple Broadcom portals and can be subscribed to by visiting the Support/Partner Services status page.",
+   "state": "operational",
+   "url": null,
+   "metrics_summary": null,
+   "links": {
+    "children": {
+     "href": "/api/v1/components?filter%5Bparent_id_eq%5D=62118",
+     "count": 0
+    },
+    "metrics": null
+   },
+   "parent_id": 61198,
+   "position": 758,
+   "created_at": "2022-05-09T15:47:33.000Z",
+   "updated_at": "2026-12-18T09:41:56.805Z"
+  },
+  {
+   "id": 62274,
+   "name": "VMware Cloud on AWS / AWS SDDC",
+   "description": null,
+   "state": "degraded",
+   "url": null,
+   "metrics_summary": null,
+   "links": {
+    "children": {
+     "href": "/api/v1/components?filter%5Bparent_id_eq%5D=62274",
+     "count": 4
+    },
+    "metrics": null
+   },
+   "parent_id": 61198,
+   "position": 759,
+   "created_at": "2024-04-08T15:01:55.805Z",
+   "updated_at": "2026-12-18T09:41:56.805Z"
+  },
+  {
+   "id": 91622,
+   "name": "VMware Cloud Logs",
+   "description": null,
+   "state": "operational",
+   "url": null,
+   "metrics_summary": null,
+   "links": {
+    "children": {
+     "href": "/api/v1/components?filter%5Bparent_id_eq%5D=91622",
+     "count": 2
+    },
+    "metrics": null
+   },
+   "parent_id": 61198,
+   "position": 789,
+   "created_at": "2025-11-10T12:03:31.383Z",
+   "updated_at": "2026-12-18T09:41:56.805Z"
+  },
+  {
+   "id": 62238,
+   "name": "VMware HCX",
+   "description": "VMware Hybrid Cloud Extension delivers secure and seamless app mobility and infrastructure hybridity across vSphere 5.0+ versions, on-premises and in the cloud.",
+   "state": "operational",
+   "url": null,
+   "metrics_summary": null,
+   "links": {
+    "children": {
+     "href": "/api/v1/components?filter%5Bparent_id_eq%5D=62238",
+     "count": 0
+    },
+    "metrics": null
+   },
+   "parent_id": 61198,
+   "position": 795,
+   "created_at": "2018-08-16T17:49:06.000Z",
+   "updated_at": "2026-12-18T09:41:56.805Z"
+  },
+  {
+   "id": 62240,
+   "name": "VCF Solutions Catalog",
+   "description": "https://vcf.broadcom.com/vsc",
+   "state": "operational",
+   "url": null,
+   "metrics_summary": null,
+   "links": {
+    "children": {
+     "href": "/api/v1/components?filter%5Bparent_id_eq%5D=62240",
+     "count": 0
+    },
+    "metrics": null
+   },
+   "parent_id": 61198,
+   "position": 796,
+   "created_at": "2019-07-11T03:07:41.000Z",
+   "updated_at": "2026-12-18T09:41:56.805Z"
+  },
+  {
+   "id": 62247,
+   "name": "VMware Avi Cloud Console",
+   "description": null,
+   "state": "operational",
+   "url": null,
+   "metrics_summary": null,
+   "links": {
+    "children": {
+     "href": "/api/v1/components?filter%5Bparent_id_eq%5D=62247",
+     "count": 0
+    },
+    "metrics": null
+   },
+   "parent_id": 61198,
+   "position": 797,
+   "created_at": "2022-03-22T12:34:43.000Z",
+   "updated_at": "2026-12-22T09:22:11.608Z"
+  },
+  {
+   "id": 84192,
+   "name": "VMware Live Recovery ",
+   "description": null,
+   "state": "operational",
+   "url": null,
+   "metrics_summary": null,
+   "links": {
+    "children": {
+     "href": "/api/v1/components?filter%5Bparent_id_eq%5D=84192",
+     "count": 2
+    },
+    "metrics": null
+   },
+   "parent_id": 61198,
+   "position": 798,
+   "created_at": "2024-08-12T20:42:05.431Z",
+   "updated_at": "2026-12-18T09:41:56.805Z"
+  },
+  {
+   "id": 86086,
+   "name": "Product Interoperability Matrix",
+   "description": null,
+   "state": "operational",
+   "url": null,
+   "metrics_summary": null,
+   "links": {
+    "children": {
+     "href": "/api/v1/components?filter%5Bparent_id_eq%5D=86086",
+     "count": 0
+    },
+    "metrics": null
+   },
+   "parent_id": 61198,
+   "position": 801,
+   "created_at": "2024-10-11T15:47:49.710Z",
+   "updated_at": "2026-12-18T09:41:56.805Z"
+  },
+  {
+   "id": 86352,
+   "name": "VMware Ports and Protocols",
+   "description": null,
+   "state": "operational",
+   "url": null,
+   "metrics_summary": null,
+   "links": {
+    "children": {
+     "href": "/api/v1/components?filter%5Bparent_id_eq%5D=86352",
+     "count": 0
+    },
+    "metrics": null
+   },
+   "parent_id": 61198,
+   "position": 802,
+   "created_at": "2024-10-29T13:11:21.438Z",
+   "updated_at": "2026-12-18T09:41:56.805Z"
+  },
+  {
+   "id": 86353,
+   "name": "VMware Configuration Maximums",
+   "description": null,
+   "state": "operational",
+   "url": null,
+   "metrics_summary": null,
+   "links": {
+    "children": {
+     "href": "/api/v1/components?filter%5Bparent_id_eq%5D=86353",
+     "count": 0
+    },
+    "metrics": null
+   },
+   "parent_id": 61198,
+   "position": 803,
+   "created_at": "2024-10-29T13:11:21.509Z",
+   "updated_at": "2026-12-18T09:41:56.805Z"
+  },
+  {
+   "id": 62122,
+   "name": "VMware Cloud on AWS",
+   "description": "Deliver vSphere-based, Consistent Hybrid Operating Environments on AWS Cloud",
+   "state": "degraded",
+   "url": null,
+   "metrics_summary": null,
+   "links": {
+    "children": {
+     "href": "/api/v1/components?filter%5Bparent_id_eq%5D=62122",
+     "count": 1
+    },
+    "metrics": null
+   },
+   "parent_id": 62274,
+   "position": 760,
+   "created_at": "2017-07-22T01:30:32.000Z",
+   "updated_at": "2026-12-18T09:41:56.805Z"
+  },
+  {
+   "id": 62123,
+   "name": "HCX",
+   "description": null,
+   "state": "degraded",
+   "url": null,
+   "metrics_summary": null,
+   "links": {
+    "children": {
+     "href": "/api/v1/components?filter%5Bparent_id_eq%5D=62123",
+     "count": 0
+    },
+    "metrics": null
+   },
+   "parent_id": 62274,
+   "position": 786,
+   "created_at": "2019-04-10T23:22:52.000Z",
+   "updated_at": "2026-12-18T09:41:56.805Z"
+  },
+  {
+   "id": 62125,
+   "name": "VMware Cloud Flex Storage",
+   "description": null,
+   "state": "degraded",
+   "url": null,
+   "metrics_summary": null,
+   "links": {
+    "children": {
+     "href": "/api/v1/components?filter%5Bparent_id_eq%5D=62125",
+     "count": 0
+    },
+    "metrics": null
+   },
+   "parent_id": 62274,
+   "position": 787,
+   "created_at": "2022-09-06T15:50:16.000Z",
+   "updated_at": "2026-12-18T09:41:56.805Z"
+  },
+  {
+   "id": 62127,
+   "name": "VMware Cloud on AWS Outposts",
+   "description": null,
+   "state": "degraded",
+   "url": null,
+   "metrics_summary": null,
+   "links": {
+    "children": {
+     "href": "/api/v1/components?filter%5Bparent_id_eq%5D=62127",
+     "count": 0
+    },
+    "metrics": null
+   },
+   "parent_id": 62274,
+   "position": 788,
+   "created_at": "2022-08-19T13:11:49.000Z",
+   "updated_at": "2026-12-18T09:41:56.805Z"
+  },
+  {
+   "id": 62211,
+   "name": "Asia Pacific (Mumbai)",
+   "description": null,
+   "state": "operational",
+   "url": null,
+   "metrics_summary": null,
+   "links": {
+    "children": {
+     "href": "/api/v1/components?filter%5Bparent_id_eq%5D=62211",
+     "count": 0
+    },
+    "metrics": null
+   },
+   "parent_id": 91622,
+   "position": 790,
+   "created_at": "2022-03-16T13:38:51.000Z",
+   "updated_at": "2026-12-18T09:41:56.805Z"
+  },
+  {
+   "id": 62213,
+   "name": "Asia Pacific (Sydney)",
+   "description": null,
+   "state": "operational",
+   "url": null,
+   "metrics_summary": null,
+   "links": {
+    "children": {
+     "href": "/api/v1/components?filter%5Bparent_id_eq%5D=62213",
+     "count": 0
+    },
+    "metrics": null
+   },
+   "parent_id": 91622,
+   "position": 791,
+   "created_at": "2021-03-18T01:20:53.000Z",
+   "updated_at": "2026-12-18T09:41:56.805Z"
+  },
+  {
+   "id": 62124,
+   "name": "VMware Live Cyber Recovery",
+   "description": null,
+   "state": "operational",
+   "url": null,
+   "metrics_summary": null,
+   "links": {
+    "children": {
+     "href": "/api/v1/components?filter%5Bparent_id_eq%5D=62124",
+     "count": 0
+    },
+    "metrics": null
+   },
+   "parent_id": 84192,
+   "position": 799,
+   "created_at": "2022-09-06T15:44:56.000Z",
+   "updated_at": "2026-12-18T09:41:56.805Z"
+  },
+  {
+   "id": 62126,
+   "name": "VMware Live Site Recovery",
+   "description": null,
+   "state": "operational",
+   "url": null,
+   "metrics_summary": null,
+   "links": {
+    "children": {
+     "href": "/api/v1/components?filter%5Bparent_id_eq%5D=62126",
+     "count": 0
+    },
+    "metrics": null
+   },
+   "parent_id": 84192,
+   "position": 800,
+   "created_at": "2019-04-10T23:22:03.000Z",
+   "updated_at": "2026-12-18T09:41:56.805Z"
+  },
+  {
+   "id": 62128,
+   "name": "VMware Cloud on AWS SDDC",
+   "description": null,
+   "state": "degraded",
+   "url": null,
+   "metrics_summary": null,
+   "links": {
+    "children": {
+     "href": "/api/v1/components?filter%5Bparent_id_eq%5D=62128",
+     "count": 5
+    },
+    "metrics": null
+   },
+   "parent_id": 62122,
+   "position": 761,
+   "created_at": "2019-04-10T23:23:25.000Z",
+   "updated_at": "2026-12-18T09:41:56.805Z"
+  },
+  {
+   "id": 62151,
+   "name": "US West (Oregon)",
+   "description": null,
+   "state": "operational",
+   "url": null,
+   "metrics_summary": null,
+   "links": {
+    "children": {
+     "href": "/api/v1/components?filter%5Bparent_id_eq%5D=62151",
+     "count": 0
+    },
+    "metrics": null
+   },
+   "parent_id": 62128,
+   "position": 762,
+   "created_at": "2019-04-10T23:23:55.000Z",
+   "updated_at": "2026-12-18T09:41:56.805Z"
+  },
+  {
+   "id": 62148,
+   "name": "US West (N. California)",
+   "description": null,
+   "state": "operational",
+   "url": null,
+   "metrics_summary": null,
+   "links": {
+    "children": {
+     "href": "/api/v1/components?filter%5Bparent_id_eq%5D=62148",
+     "count": 0
+    },
+    "metrics": null
+   },
+   "parent_id": 62128,
+   "position": 763,
+   "created_at": "2019-04-10T23:23:42.000Z",
+   "updated_at": "2026-12-18T09:41:56.805Z"
+  },
+  {
+   "id": 62150,
+   "name": "US East (Ohio)",
+   "description": null,
+   "state": "operational",
+   "url": null,
+   "metrics_summary": null,
+   "links": {
+    "children": {
+     "href": "/api/v1/components?filter%5Bparent_id_eq%5D=62150",
+     "count": 0
+    },
+    "metrics": null
+   },
+   "parent_id": 62128,
+   "position": 764,
+   "created_at": "2019-07-12T23:09:56.000Z",
+   "updated_at": "2026-12-18T09:41:56.805Z"
+  },
+  {
+   "id": 62149,
+   "name": "US East (N. Virginia)",
+   "description": null,
+   "state": "operational",
+   "url": null,
+   "metrics_summary": null,
+   "links": {
+    "children": {
+     "href": "/api/v1/components?filter%5Bparent_id_eq%5D=62149",
+     "count": 0
+    },
+    "metrics": null
+   },
+   "parent_id": 62128,
+   "position": 765,
+   "created_at": "2019-04-10T23:23:25.000Z",
+   "updated_at": "2026-12-18T09:41:56.805Z"
+  },
+  {
+   "id": 62146,
+   "name": "Middle East (Bahrain)",
+   "description": null,
+   "state": "degraded",
+   "url": null,
+   "metrics_summary": null,
+   "links": {
+    "children": {
+     "href": "/api/v1/components?filter%5Bparent_id_eq%5D=62146",
+     "count": 0
+    },
+    "metrics": null
+   },
+   "parent_id": 62128,
+   "position": 767,
+   "created_at": "2023-08-28T16:43:34.000Z",
+   "updated_at": "2026-12-18T09:41:56.805Z"
+  }
+ ]
+}
