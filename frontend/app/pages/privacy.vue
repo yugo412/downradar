@@ -36,7 +36,7 @@ useSeoMeta({
         </li>
         <li>
           <strong>Monitor details:</strong> the URLs a monitor owner adds, the owner account they
-          belong to, the check results and history kept for them, and — for a public monitor — the
+          belong to, the check results and history kept for them, and, for a public monitor, the
           display name shown as attribution.
         </li>
         <li>

@@ -1,12 +1,16 @@
 <script setup lang="ts">
+// One channel in the alert builder's left column. The row selects the channel
+// and the switch on the right turns it on or off. Pausing is a real request on
+// its own, so the switch stays disabled until the channel has something saved
+// to pause.
 type Channel = 'email' | 'webhook' | 'telegram' | 'slack' | 'discord' | 'teams' | 'lark' | 'ntfy' | 'rss'
 
-defineProps<{
+const props = defineProps<{
   label: string
   icon: Channel
   active: boolean
   on: boolean
-  paused: boolean
+  paused?: boolean
   busy?: boolean
 }>()
 
@@ -14,34 +18,63 @@ const emit = defineEmits<{
   select: []
   pause: [event: Event]
 }>()
+
+const LOGOS: Record<Channel, string> = {
+  email: '/channels/email.svg',
+  webhook: '/channels/webhook.svg',
+  telegram: '/channels/telegram.svg',
+  slack: '/channels/slack.svg',
+  discord: '/channels/discord.svg',
+  teams: '/channels/teams.svg',
+  lark: '/channels/lark.svg',
+  ntfy: '/channels/ntfy.svg',
+  rss: '/channels/rss.svg',
+}
+
+const logoUrl = computed(() => `url(${LOGOS[props.icon]})`)
+const switchTitle = computed(() => {
+  if (!props.on) return `Set up ${props.label} first to turn it on`
+  return props.paused ? `Enable ${props.label} alerts` : `Pause ${props.label} alerts`
+})
 </script>
 
 <template>
-  <li
-    class="flex items-center gap-1 rounded-btn"
-    :class="active ? 'bg-base-200 font-medium' : 'hover:bg-base-200'"
+  <div
+    class="alert-way"
+    :class="{ 'is-active': active, 'is-on': on }"
+    @click="emit('select')"
   >
     <button
       type="button"
-      class="flex min-w-0 flex-1 items-center gap-2 rounded-btn px-3 py-2 text-left text-sm"
-      :aria-current="active ? 'true' : undefined"
-      @click="emit('select')"
+      class="alert-way-main"
+      :id="`tab-${icon}`"
+      role="tab"
+      :aria-selected="active"
+      :aria-controls="`way-${icon}`"
+      @click.stop="emit('select')"
     >
-      <ChannelIcon :kind="icon" />
-      <span class="min-w-0">{{ label }}</span>
+      <span
+        class="alert-way-logo"
+        :style="{ '--channel-logo': logoUrl }"
+        aria-hidden="true"
+      />
+      <span class="min-w-0 flex-1 text-left">{{ label }}</span>
     </button>
     <label
-      class="flex shrink-0 items-center px-2 py-2"
-      :class="on ? 'cursor-pointer' : 'cursor-not-allowed opacity-40'"
+      class="alert-way-switch"
+      :class="on ? 'cursor-pointer' : 'cursor-not-allowed'"
+      :title="switchTitle"
+      @click.stop
     >
       <input
         type="checkbox"
-        class="switch switch-warning switch-sm"
+        class="switch switch-sm switch-primary"
         :checked="on && !paused"
         :disabled="!on || busy"
-        :aria-label="!on ? `${label} is not set up` : paused ? `Start ${label}` : `Pause ${label}`"
+        :aria-label="`Enable ${label} alerts`"
+        @click.stop
         @change="emit('pause', $event)"
       >
     </label>
-  </li>
+  </div>
 </template>

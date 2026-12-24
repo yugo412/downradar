@@ -1470,3 +1470,195 @@ input[type="search"]::-webkit-search-decoration {
   appearance: none;
   display: none;
 }
+
+/* ---------- Alert page ---------- */
+
+.alert-way {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  width: 100%;
+  padding: 0.55rem 0.65rem;
+  border-radius: 0.65rem;
+  border: 1px solid transparent;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: color-mix(in oklab, var(--color-base-content) 62%, transparent);
+  background: transparent;
+  transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease;
+}
+.alert-way:hover {
+  background: color-mix(in oklab, var(--color-base-200) 65%, transparent);
+  color: var(--color-base-content);
+}
+.alert-way.is-active {
+  background: color-mix(in oklab, var(--color-primary) 7%, var(--color-base-100));
+  border-color: color-mix(in oklab, var(--color-primary) 22%, var(--color-base-100));
+  color: var(--color-base-content);
+  font-weight: 600;
+}
+.alert-way.is-on .alert-way-state {
+  background: color-mix(in oklab, var(--color-success) 12%, var(--color-base-100));
+  color: var(--color-success);
+}
+
+.target-row {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.5rem 0.55rem;
+  border-radius: 0.55rem;
+  cursor: pointer;
+  transition: background-color 110ms ease;
+}
+.target-row:hover {
+  background: color-mix(in oklab, var(--color-base-200) 55%, transparent);
+}
+
+.glance-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.65rem 0;
+  border-top: 1px solid color-mix(in oklab, var(--color-base-300) 55%, transparent);
+  font-size: 0.8125rem;
+}
+.glance-row:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+
+.alerts-card {
+  background:
+    radial-gradient(240px 140px at 100% 0%, color-mix(in oklab, var(--color-primary) 16%, transparent), transparent 70%),
+    var(--color-base-100);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .alert-way,
+  .target-row {
+    transition: none;
+  }
+}
+
+/* The alert channel row: a selectable button with the channel logo, and a
+   switch beside it that pauses that channel on its own. */
+.alert-way {
+  display: flex;
+  align-items: center;
+  gap: 0.15rem;
+  width: 100%;
+  padding: 0;
+  border-radius: 0.65rem;
+  border: 1px solid transparent;
+  color: color-mix(in oklab, var(--color-base-content) 62%, transparent);
+  background: transparent;
+  transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease;
+}
+.alert-way:hover {
+  background: color-mix(in oklab, var(--color-base-200) 65%, transparent);
+  color: var(--color-base-content);
+}
+.alert-way.is-active {
+  background: color-mix(in oklab, var(--color-primary) 7%, var(--color-base-100));
+  border-color: color-mix(in oklab, var(--color-primary) 22%, var(--color-base-100));
+  color: var(--color-base-content);
+  font-weight: 600;
+}
+.alert-way-main {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-width: 0;
+  flex: 1;
+  padding: 0.5rem 0.1rem 0.5rem 0.4rem;
+  text-align: left;
+  font-size: 0.8125rem;
+  font-weight: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+.alert-way-logo {
+  display: inline-block;
+  width: 1rem;
+  height: 1rem;
+  flex-shrink: 0;
+  background-color: currentColor;
+  -webkit-mask-image: var(--channel-logo);
+  mask-image: var(--channel-logo);
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-position: center;
+  mask-position: center;
+  -webkit-mask-size: contain;
+  mask-size: contain;
+  opacity: 0.55;
+}
+.alert-way.is-active .alert-way-logo {
+  background-color: var(--color-primary);
+  opacity: 1;
+}
+.alert-way-switch {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.25rem 0.3rem 0.25rem 0;
+  flex-shrink: 0;
+}
+.alert-way-switch input:disabled {
+  opacity: 0.35;
+}
+
+/* Offline Tabler mask fallbacks used by the FlyonUI alert markup. */
+.icon-\[tabler--check\] {
+  display: inline-block;
+  background-color: currentColor;
+  -webkit-mask-position: center;
+  mask-position: center;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-size: contain;
+  mask-size: contain;
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12l5 5L20 7'/%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12l5 5L20 7'/%3E%3C/svg%3E");
+}
+.icon-\[tabler--alert-triangle\] {
+  display: inline-block;
+  background-color: currentColor;
+  -webkit-mask-position: center;
+  mask-position: center;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-size: contain;
+  mask-size: contain;
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 9v4m0 4h.01M5.07 19h13.86c1.54 0 2.5-1.67 1.73-3L13.73 4c-.77-1.33-2.69-1.33-3.46 0L3.34 16c-.77 1.33.19 3 1.73 3Z'/%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 9v4m0 4h.01M5.07 19h13.86c1.54 0 2.5-1.67 1.73-3L13.73 4c-.77-1.33-2.69-1.33-3.46 0L3.34 16c-.77 1.33.19 3 1.73 3Z'/%3E%3C/svg%3E");
+}
+
+.channel-icon {
+  display: inline-block;
+  width: 1rem;
+  height: 1rem;
+  flex-shrink: 0;
+  background-color: currentColor;
+  -webkit-mask-image: var(--channel-logo);
+  mask-image: var(--channel-logo);
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-position: center;
+  mask-position: center;
+  -webkit-mask-size: contain;
+  mask-size: contain;
+}
+.icon-\[tabler--info\] {
+  display: inline-block;
+  background-color: currentColor;
+  -webkit-mask-position: center;
+  mask-position: center;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-size: contain;
+  mask-size: contain;
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 16v-4m0-4h.01'/%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 16v-4m0-4h.01'/%3E%3C/svg%3E");
+}

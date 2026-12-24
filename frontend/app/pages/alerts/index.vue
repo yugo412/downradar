@@ -449,10 +449,7 @@ watch(
               <AppIcon name="bell" class="size-5" />
             </span>
             <div>
-              <div class="flex flex-wrap items-center gap-2">
-                <h1 class="text-[1.75rem] leading-tight font-bold tracking-[-0.03em] sm:text-3xl">Alerts</h1>
-                <span class="badge badge-soft badge-info badge-sm">Your account</span>
-              </div>
+              <h1 class="text-[1.75rem] leading-tight font-bold tracking-[-0.03em] sm:text-3xl">Alerts</h1>
               <p class="mt-1 max-w-2xl text-sm leading-relaxed text-base-content/50">
                 You get a message each time one of these changes status. Emails, chats and posts
                 carry a link that stops them as well.
@@ -461,12 +458,16 @@ watch(
           </div>
         </div>
 
-        <p v-if="error" role="alert" class="alert alert-error mt-5">{{ error }}</p>
-        <p v-if="notice" role="alert" class="alert alert-warning mt-5">{{ notice }}</p>
-        <p v-if="atLimit" class="alert alert-warning mt-5">
+        <AlertBox v-if="error" tone="error" title="Could not load your alerts" class="mt-5">
+          {{ error }}
+        </AlertBox>
+        <AlertBox v-if="notice" tone="warning" title="Notice" class="mt-5">
+          {{ notice }}
+        </AlertBox>
+        <AlertBox v-if="atLimit" tone="warning" title="Alert limit reached" class="mt-5">
           Your account has reached its limit of {{ limit }} service{{ limit === 1 ? '' : 's' }}.
           Remove one before adding another.
-        </p>
+        </AlertBox>
 
         <div v-if="loading" class="flex justify-center py-16">
           <span class="loading loading-spinner" />
@@ -483,7 +484,7 @@ watch(
           <section class="mt-6 rounded-2xl border border-base-300 bg-base-100 shadow-sm" aria-label="Alert filters">
             <div class="flex flex-col gap-3 p-3.5 sm:flex-row sm:items-center sm:justify-between sm:p-4">
               <label class="relative block min-w-0 flex-1 sm:max-w-sm">
-                <span class="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-base-content/35">
+                <span class="pointer-events-none absolute top-1/2 left-3 z-10 -translate-y-1/2 text-base-content/35">
                   <AppIcon name="search" class="size-4" />
                 </span>
                 <input
@@ -568,7 +569,7 @@ watch(
                     <th scope="col" class="hidden min-w-[8rem] sm:table-cell">Arrives by</th>
                     <th scope="col" class="hidden min-w-[8rem] md:table-cell">Added</th>
                     <th scope="col" class="min-w-[7rem]">State</th>
-                    <th scope="col" class="w-[6rem] text-right">Actions</th>
+                    <th scope="col" class="w-[7rem] text-right">Actions</th>
                   </tr>
                 </thead>
                 <tbody class="divide-y divide-base-300/55">

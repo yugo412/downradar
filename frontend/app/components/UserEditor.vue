@@ -15,9 +15,9 @@ const busy = ref(false)
 const error = ref('')
 
 const roles: { value: Role; label: string }[] = [
-  { value: 'admin', label: 'admin — everything, including people' },
-  { value: 'moderator', label: 'moderator — the service catalogue' },
-  { value: 'subscriber', label: 'subscriber — services of their own' },
+  { value: 'admin', label: 'admin: everything, including people' },
+  { value: 'moderator', label: 'moderator: the service catalogue' },
+  { value: 'subscriber', label: 'subscriber: services of their own' },
 ]
 
 async function save() {

@@ -335,7 +335,7 @@ onBeforeUnmount(() => {
       <button
         v-if="(query || modelValue !== null) && !creating"
         type="button"
-        class="btn btn-ghost btn-xs absolute inset-y-0 right-1 my-auto"
+        class="btn btn-ghost btn-xs absolute inset-y-0 right-1 z-10 my-auto"
         aria-label="Remove from group"
         title="Leave ungrouped"
         @click="clearSelection"

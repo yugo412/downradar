@@ -2,12 +2,11 @@
 import type { AlertField } from '~/types/api'
 
 // A list of name and value pairs, which is how a webhook's headers are written.
-// Rows are added and removed; a row left completely empty is dropped by the
-// server, so a screen that leaves one behind is not an error.
+// The preview puts an empty name and value above the list with one Add header
+// button, and the saved rows sit under it where they can still be edited.
 //
-// Adding and removing are links rather than buttons: a button's own look is its
-// fill, and a ghost one has none until it is hovered, which never happens on a
-// phone.
+// A row left completely empty is dropped by the server, so a screen that leaves
+// one behind is not an error.
 const props = withDefaults(
   defineProps<{
     label: string
@@ -23,8 +22,14 @@ const props = withDefaults(
 
 const fields = defineModel<AlertField[]>({ required: true })
 
+const draftName = ref('')
+const draftValue = ref('')
+
 function add() {
-  fields.value = [...fields.value, { name: '', value: '' }]
+  if (!draftName.value.trim() && !draftValue.value.trim()) return
+  fields.value = [...fields.value, { name: draftName.value, value: draftValue.value }]
+  draftName.value = ''
+  draftValue.value = ''
 }
 
 function remove(index: number) {
@@ -36,37 +41,59 @@ function remove(index: number) {
   <div>
     <p v-if="props.showLabel" class="text-sm font-medium">{{ props.label }}</p>
 
-    <div v-for="(field, index) in fields" :key="index" class="mt-2 flex items-center gap-2">
-      <!-- The name and the value are one control rather than two fields that
-           happen to sit beside each other. -->
-      <div class="join min-w-0 flex-1">
-        <input
-          v-model="field.name"
-          type="text"
-          :placeholder="props.namePlaceholder"
-          :aria-label="`${props.label} name`"
-          class="input input-bordered input-sm join-item min-w-0 flex-1"
-        >
-        <input
-          v-model="field.value"
-          type="text"
-          :placeholder="props.valuePlaceholder"
-          :aria-label="`${props.label} value`"
-          class="input input-bordered input-sm join-item min-w-0 flex-[2]"
-        >
-      </div>
-      <button
-        type="button"
-        class="link text-sm opacity-70"
-        :aria-label="`Remove this ${props.label.toLowerCase()}`"
-        @click="remove(index)"
+    <div class="grid gap-2 sm:grid-cols-[1fr_1fr_auto]">
+      <input
+        v-model="draftName"
+        type="text"
+        :placeholder="props.namePlaceholder"
+        :aria-label="`New ${props.label.toLowerCase()} name`"
+        class="input input-bordered h-9 text-sm"
+        @keydown.enter.prevent="add"
       >
-        ✕
+      <input
+        v-model="draftValue"
+        type="text"
+        :placeholder="props.valuePlaceholder"
+        :aria-label="`New ${props.label.toLowerCase()} value`"
+        class="input input-bordered h-9 text-sm"
+        @keydown.enter.prevent="add"
+      >
+      <button type="button" class="btn btn-outline btn-sm h-9 border-base-300 bg-base-100" @click="add">
+        {{ props.addLabel }}
       </button>
     </div>
 
-    <button type="button" class="link mt-2 text-sm" @click="add">
-      {{ props.addLabel }}
-    </button>
+    <div v-if="fields.length" class="mt-2 space-y-2">
+      <div
+        v-for="(field, index) in fields"
+        :key="index"
+        class="flex items-center gap-2 rounded-lg border border-base-300/80 p-1.5"
+      >
+        <div class="grid min-w-0 flex-1 gap-1.5 sm:grid-cols-2">
+          <input
+            v-model="field.name"
+            type="text"
+            :placeholder="props.namePlaceholder"
+            :aria-label="`${props.label} name`"
+            class="input input-bordered input-sm min-w-0 text-sm"
+          >
+          <input
+            v-model="field.value"
+            type="text"
+            :placeholder="props.valuePlaceholder"
+            :aria-label="`${props.label} value`"
+            class="input input-bordered input-sm min-w-0 text-sm"
+          >
+        </div>
+        <button
+          type="button"
+          class="btn btn-text btn-xs h-8 w-8 shrink-0 text-base-content/45 hover:text-error"
+          :aria-label="`Remove this ${props.label.toLowerCase()}`"
+          @click="remove(index)"
+        >
+          <AppIcon name="x" class="size-3.5" />
+        </button>
+      </div>
+    </div>
   </div>
 </template>
