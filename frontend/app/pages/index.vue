@@ -1210,20 +1210,7 @@ useSeoMeta({
 
     <!-- Developer API & MCP -->
     <section id="developers" class="mx-auto max-w-7xl px-4 pb-16 sm:px-6 lg:px-8">
-      <div class="flex flex-col gap-2">
-        <div
-          class="flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.16em] text-primary"
-        >
-          <span class="h-px w-5 bg-primary/40"></span>For developers
-        </div>
-        <h2 class="text-2xl font-bold tracking-[-0.03em] sm:text-3xl">Status API &amp; MCP server</h2>
-        <p class="max-w-2xl text-sm leading-relaxed text-base-content/55 sm:text-base">
-          Free, read-only JSON endpoints and a read-only Model Context Protocol connector with the
-          current status of every monitored service. No key, no signup.
-        </p>
-      </div>
-
-      <div class="mt-9">
+      <div>
         <div
           class="flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.16em] text-primary"
         >
