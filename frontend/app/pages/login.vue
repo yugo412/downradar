@@ -5,7 +5,7 @@ useSeoMeta({ title: 'Sign in', robots: 'noindex, nofollow' })
 
 const route = useRoute()
 const { user, loaded, signIn, sendSignInLink, signInWithLink } = useAuth()
-const { providers, load: loadProviders, signInURL } = useAuthProviders()
+const { providers, load: loadProviders } = useAuthProviders()
 
 const email = ref('')
 const password = ref('')
@@ -106,65 +106,98 @@ function backToForm() {
 </script>
 
 <template>
-  <div class="mx-auto max-w-md px-4 py-8">
-    <h1 class="text-2xl font-bold tracking-tight">Sign in</h1>
-
-    <div class="mt-6 rounded-box border border-base-300 bg-base-100 p-5 shadow-sm">
-      <p v-if="oauthError" role="alert" class="mb-4 text-sm text-error">{{ oauthError }}</p>
-
+  <AuthShell
+    title="Sign in"
+    lead="Sign in to get alerts when a service changes, or to manage the services you watch."
+    footnote-relaxed
+  >
+    <AuthCard>
       <p v-if="linkState === 'busy'" class="flex items-center gap-2 text-sm opacity-80">
         <span class="loading loading-spinner loading-sm" />
         Signing you in from the link in your email.
       </p>
 
-      <template v-else-if="sent">
-        <p class="text-sm">
-          The link is on its way to <span class="font-medium">{{ sentTo }}</span>. Open it in this
-          browser and you are in. It works once and expires in fifteen minutes.
-        </p>
-        <button type="button" class="link mt-3 text-sm" @click="backToForm">
-          Use a different address
-        </button>
-      </template>
-
-      <template v-else>
-        <template v-if="providers.length">
-          <div class="flex flex-col gap-2">
-            <a
-              v-for="p in providers"
-              :key="p.name"
-              :href="signInURL(p.name, next)"
-              class="btn btn-outline w-full"
-            >
-              <ProviderIcon :name="p.name" />
-              Continue with {{ p.label }}
-            </a>
-          </div>
-          <div class="divider my-3 text-xs uppercase tracking-wide opacity-60">or</div>
+      <AuthSuccess v-else-if="sent" title="Check your inbox">
+        <template #body>
+          We sent a sign-in link to <strong class="font-semibold text-base-content">{{ sentTo }}</strong>.
+          It works once and expires in 15 minutes.
         </template>
-
-        <form class="flex flex-col gap-4" @submit.prevent="submit">
-          <label class="form-control w-full">
-            <span class="label-text mb-1 text-sm font-medium">Email</span>
-            <input
-              v-model="email"
-              type="email"
-              class="input input-bordered w-full"
-              autocomplete="username"
-              required
-              autofocus
-            />
-          </label>
-
+        <template #action>
           <button
             type="button"
-            class="link self-start text-sm"
-            @click="withPassword = !withPassword"
+            class="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline"
+            @click="backToForm"
           >
-            {{ withPassword ? 'Email me a sign in link instead' : 'Sign in with a password instead' }}
+            Use a different address
+            <AppIcon name="arrow-right" class="size-3.5" />
           </button>
+        </template>
+      </AuthSuccess>
 
-          <template v-if="withPassword">
+      <template v-else>
+        <p v-if="oauthError" role="alert" class="field-error mb-3">{{ oauthError }}</p>
+
+        <AuthSocial :providers="providers" :next="next" />
+
+        <div v-if="!withPassword">
+          <form class="space-y-3.5" @submit.prevent="submit">
+            <label class="block text-xs font-semibold text-base-content/65" for="login-email">
+              Email
+              <input
+                id="login-email"
+                v-model="email"
+                type="email"
+                class="input mt-1.5 h-10 w-full text-sm"
+                placeholder="you@example.com"
+                required
+                autocomplete="email"
+                autofocus
+              />
+            </label>
+
+            <p v-if="error" role="alert" class="field-error">{{ error }}</p>
+
+            <button type="submit" class="btn btn-primary h-10 w-full" :disabled="busy">
+              <span v-if="busy" class="loading loading-spinner loading-sm" />
+              Send the link
+            </button>
+          </form>
+
+          <div class="mt-4 flex flex-col items-center gap-2 text-xs">
+            <button
+              type="button"
+              class="font-semibold text-primary hover:underline"
+              @click="withPassword = true"
+            >
+              Sign in with a password instead
+            </button>
+            <p class="text-base-content/45">
+              New here?
+              <NuxtLink to="/register" class="font-semibold text-base-content/75 hover:text-primary">
+                Create an account
+              </NuxtLink>
+            </p>
+          </div>
+        </div>
+
+        <div v-else>
+          <form class="space-y-3.5" @submit.prevent="submit">
+            <label
+              class="block text-xs font-semibold text-base-content/65"
+              for="login-password-email"
+            >
+              Email
+              <input
+                id="login-password-email"
+                v-model="email"
+                type="email"
+                class="input mt-1.5 h-10 w-full text-sm"
+                placeholder="you@example.com"
+                required
+                autocomplete="email"
+              />
+            </label>
+
             <PasswordInput
               v-model="password"
               label="Password"
@@ -172,27 +205,51 @@ function backToForm() {
               required
             />
 
-            <label class="flex cursor-pointer items-center gap-2 text-sm">
-              <input v-model="remember" type="checkbox" class="checkbox checkbox-sm" />
-              <span>Remember me on this browser</span>
+            <label class="flex cursor-pointer items-center gap-2 text-xs text-base-content/55">
+              <input
+                v-model="remember"
+                type="checkbox"
+                class="checkbox checkbox-sm checkbox-primary"
+                name="remember-password"
+              />
+              Remember me on this browser
             </label>
-          </template>
 
-          <p v-if="error" role="alert" class="text-sm text-error">{{ error }}</p>
+            <p v-if="error" role="alert" class="field-error">{{ error }}</p>
 
-          <button type="submit" class="btn btn-primary" :disabled="busy">
-            <span v-if="busy" class="loading loading-spinner loading-sm" />
-            {{ withPassword ? 'Sign in' : 'Send the link' }}
-          </button>
-        </form>
+            <button type="submit" class="btn btn-primary h-10 w-full" :disabled="busy">
+              <span v-if="busy" class="loading loading-spinner loading-sm" />
+              Sign in
+            </button>
+          </form>
 
-        <div class="mt-4 flex flex-wrap items-center justify-between gap-2 text-sm opacity-70">
-          <NuxtLink v-if="withPassword" to="/forgot" class="link">
-            Forgot your password?
-          </NuxtLink>
-          <NuxtLink to="/register" class="link">Create an account</NuxtLink>
+          <div class="mt-4 flex flex-col items-center gap-2 text-xs">
+            <button
+              type="button"
+              class="font-semibold text-primary hover:underline"
+              @click="withPassword = false"
+            >
+              Email me a sign in link instead
+            </button>
+            <NuxtLink to="/forgot" class="text-base-content/55 hover:text-primary">
+              Forgot your password?
+            </NuxtLink>
+            <p class="text-base-content/45">
+              New here?
+              <NuxtLink to="/register" class="font-semibold text-base-content/75 hover:text-primary">
+                Create an account
+              </NuxtLink>
+            </p>
+          </div>
         </div>
       </template>
-    </div>
-  </div>
+    </AuthCard>
+
+    <template #footnote>
+      By continuing you agree to the
+      <NuxtLink to="/terms" class="underline hover:text-primary">terms</NuxtLink>
+      and
+      <NuxtLink to="/privacy" class="underline hover:text-primary">privacy</NuxtLink>.
+    </template>
+  </AuthShell>
 </template>

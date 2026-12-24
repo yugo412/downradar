@@ -4,7 +4,7 @@ definePageMeta({ ssr: false })
 useSeoMeta({ title: 'Create an account', robots: 'noindex, nofollow' })
 
 const { register } = useAuth()
-const { providers, load: loadProviders, signInURL } = useAuthProviders()
+const { providers, load: loadProviders } = useAuthProviders()
 
 onMounted(loadProviders)
 
@@ -30,52 +30,41 @@ async function submit() {
 </script>
 
 <template>
-  <div class="mx-auto max-w-md px-4 py-8">
-    <h1 class="text-2xl font-bold tracking-tight">Create an account</h1>
-    <p class="mt-1 text-sm opacity-70">
-      An account lets you get alerts when the services you care about go down. It is free, and
-      there is no newsletter.
-    </p>
+  <AuthShell
+    title="Create an account"
+    lead="An account lets you get alerts when a service changes. It is free, and there is no newsletter."
+    footnote-relaxed
+  >
+    <AuthCard>
+      <AuthSocial :providers="providers" />
 
-    <div class="mt-6 rounded-box border border-base-300 bg-base-100 p-5 shadow-sm">
-      <template v-if="providers.length">
-        <div class="flex flex-col gap-2">
-          <a
-            v-for="p in providers"
-            :key="p.name"
-            :href="signInURL(p.name)"
-            class="btn btn-outline w-full"
-          >
-            <ProviderIcon :name="p.name" />
-            Continue with {{ p.label }}
-          </a>
-        </div>
-        <div class="divider my-3 text-xs uppercase tracking-wide opacity-60">or</div>
-      </template>
-
-      <form class="flex flex-col gap-4" @submit.prevent="submit">
-        <label class="form-control w-full">
-          <span class="label-text mb-1 text-sm font-medium">Name</span>
+      <form class="space-y-3.5" @submit.prevent="submit">
+        <label class="block text-xs font-semibold text-base-content/65" for="register-name">
+          Name
           <input
+            id="register-name"
             v-model="name"
             type="text"
-            class="input input-bordered w-full"
-            autocomplete="name"
+            class="input mt-1.5 h-10 w-full text-sm"
+            placeholder="Your name"
             required
+            autocomplete="name"
             autofocus
           />
         </label>
 
-        <label class="form-control w-full">
-          <span class="label-text mb-1 text-sm font-medium">Email</span>
+        <label class="block text-xs font-semibold text-base-content/65" for="register-email">
+          Email
           <input
+            id="register-email"
             v-model="email"
             type="email"
-            class="input input-bordered w-full"
-            autocomplete="username"
+            class="input mt-1.5 h-10 w-full text-sm"
+            placeholder="you@example.com"
             required
+            autocomplete="email"
           />
-          <span class="label-text-alt mt-1 opacity-70">
+          <span class="mt-1 block text-[11px] font-normal text-base-content/40">
             We send a link to it to confirm the address is yours.
           </span>
         </label>
@@ -84,23 +73,33 @@ async function submit() {
           v-model="password"
           label="Password"
           autocomplete="new-password"
+          minlength="8"
           required
         >
-          <span class="label-text-alt mt-1 opacity-70">At least 8 characters.</span>
+          <span class="mt-1 block text-[11px] font-normal text-base-content/40">
+            At least 8 characters.
+          </span>
         </PasswordInput>
 
-        <p v-if="error" role="alert" class="text-sm text-error">{{ error }}</p>
+        <p v-if="error" role="alert" class="field-error">{{ error }}</p>
 
-        <button type="submit" class="btn btn-primary" :disabled="busy">
+        <button type="submit" class="btn btn-primary h-10 w-full" :disabled="busy">
           <span v-if="busy" class="loading loading-spinner loading-sm" />
           Create account
         </button>
       </form>
 
-      <p class="mt-4 text-sm opacity-70">
+      <p class="mt-4 text-center text-xs text-base-content/45">
         Already have an account?
-        <NuxtLink to="/login" class="link">Sign in</NuxtLink>
+        <NuxtLink to="/login" class="font-semibold text-base-content/75 hover:text-primary">
+          Sign in
+        </NuxtLink>
       </p>
-    </div>
-  </div>
+    </AuthCard>
+
+    <template #footnote>
+      Already use a social login?
+      <NuxtLink to="/login" class="underline hover:text-primary">Sign in instead</NuxtLink>.
+    </template>
+  </AuthShell>
 </template>
