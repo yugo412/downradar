@@ -448,14 +448,12 @@ watch(
             <span class="grid size-10 place-items-center rounded-xl bg-primary/10 text-primary">
               <AppIcon name="bell" class="size-5" />
             </span>
-            <div>
-              <h1 class="text-[1.75rem] leading-tight font-bold tracking-[-0.03em] sm:text-3xl">Alerts</h1>
-              <p class="mt-1 max-w-2xl text-sm leading-relaxed text-base-content/50">
-                You get a message each time one of these changes status. Emails, chats and posts
-                carry a link that stops them as well.
-              </p>
-            </div>
+            <h1 class="text-[1.75rem] leading-tight font-bold tracking-[-0.03em] sm:text-3xl">Alerts</h1>
           </div>
+          <p class="mt-1 max-w-2xl text-sm leading-relaxed text-base-content/50">
+            You get a message each time one of these changes status. Emails, chats and posts
+            carry a link that stops them as well.
+          </p>
         </div>
 
         <AlertBox v-if="error" tone="error" title="Could not load your alerts" class="mt-5">
