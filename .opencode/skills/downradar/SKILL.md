@@ -94,10 +94,11 @@ app itself, not from fixtures.
   503 is honoured through `Retry-After` when it carries one, otherwise the wait
   doubles with each refusal in a row; a 403 goes on a slow schedule. No vendor is
   polled more often than once a minute, and vendors do not share a due second.
-- Both themes are custom daisyUI theme blocks in `frontend/app/assets/css/main.css`
+- Both themes are custom FlyonUI themes in `frontend/app/assets/css/main.css`
   with the built-ins switched off. They share one palette, and the state colours
-  carry white text. `.badge-picked` is a hand written rule because daisyUI's badge
-  rule sits in a nested layer that outranks a plain Tailwind utility.
+  carry white text. Shared rules that need to outrank FlyonUI's nested layer, and
+  the daisyUI class names still kept for pages awaiting their redesign, live
+  outside any layer in that file.
 - When a change alters what the site does or what it collects, check `/about`,
   `/terms` and `/privacy` and update whichever page now describes the old
   behaviour. Those pages are part of the change, not a later cleanup.

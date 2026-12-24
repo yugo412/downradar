@@ -128,7 +128,7 @@ export function isHealthy(status: string): boolean {
 
 // The words and the colours a health status is shown with. They live here so the
 // status badge, the filter rows built out of it and the colour a name is written
-// in cannot drift apart. `cls` fills a badge, and is daisyUI's class except for
+// in cannot drift apart. `cls` fills a badge, and is FlyonUI's class except for
 // unknown, which has a rule of its own in main.css; `ink` is the same state as a
 // text colour, for places that have no badge to fill.
 const STATUS_META: Record<string, { label: string; cls: string; ink: string }> = {

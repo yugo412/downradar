@@ -1437,7 +1437,7 @@ const shownGroups = computed<ComponentGroup[]>(() => {
 </template>
 
 <style scoped>
-/* daisyUI gives every timeline row its own column widths, so a long relative
+/* FlyonUI gives every timeline row its own column widths, so a long relative
    date either clips or pushes that row's rail out of line. Sharing the columns
    through subgrid lets the date column size to the longest label while every
    dot stays on the same rail. */
