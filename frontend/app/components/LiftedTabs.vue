@@ -34,7 +34,7 @@ onUpdated(revealActive)
 <template>
   <div ref="root" class="lifted-tabs">
     <div class="lifted-tabs-bar overflow-x-auto">
-      <div class="tabs tabs-lift w-max min-w-full flex-nowrap" role="tablist" :aria-label="label">
+      <div class="tabs tabs-lifted w-max min-w-full flex-nowrap" role="tablist" :aria-label="label">
         <slot name="tabs" />
       </div>
     </div>
