@@ -37,6 +37,19 @@ const pollMinutes = computed(() =>
   Math.max(1, Math.round((vendor.value?.pollIntervalSeconds ?? 900) / 60)),
 )
 
+// The source is shown the way a person says it: the protocol is what the link
+// carries, not what the label has to repeat.
+const sourceLabel = computed(() => {
+  const raw = vendor.value?.url ?? ''
+  if (!raw) return ''
+  try {
+    const parsed = new URL(raw)
+    return parsed.host + (parsed.pathname === '/' ? '' : parsed.pathname)
+  } catch {
+    return raw.replace(/^https?:\/\//i, '').replace(/\/+$/, '')
+  }
+})
+
 // Other services in the same group, for the sidebar. A service without a group
 // has no siblings to offer and the card is left out.
 const siblings = ref<Vendor[]>([])
@@ -1342,52 +1355,70 @@ async function refreshCalls() {
         </AlertBox>
 
         <!-- Service context header -->
-        <div class="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
-          <div class="min-w-0">
-            <NuxtLink
-              :to="`/${vendor.slug}`"
-              class="inline-flex items-center gap-1.5 text-xs font-semibold text-base-content/50 transition-colors hover:text-primary"
-            >
-              Back to {{ vendor.name }}
-            </NuxtLink>
-            <div class="mt-4 flex flex-col gap-3.5 sm:flex-row sm:items-start sm:gap-4">
-              <VendorLogo :src="vendor.logoUrl" :name="vendor.name" :size="56" />
-              <div class="min-w-0 flex-1">
-                <div
-                  v-if="vendor.group"
-                  class="flex flex-wrap items-center gap-2 text-xs text-base-content/45"
-                >
-                  <span class="inline-flex items-center gap-1">
-                    <AppIcon name="cloud" class="size-3.5" />
+        <div class="min-w-0">
+          <NuxtLink
+            :to="`/${vendor.slug}`"
+            class="inline-flex items-center gap-1.5 text-xs font-semibold text-base-content/50 transition-colors hover:text-primary"
+          >
+            Back to {{ vendor.name }}
+          </NuxtLink>
+          <div class="mt-4 flex flex-col gap-3.5 sm:flex-row sm:items-start sm:gap-4">
+            <VendorLogo :src="vendor.logoUrl" :name="vendor.name" :size="56" />
+            <div class="min-w-0 flex-1">
+              <h1
+                class="text-[1.85rem] leading-[1.12] font-bold tracking-[-0.03em] sm:text-4xl"
+              >
+                Alerts for {{ displayName }}
+                <span v-if="region" class="whitespace-nowrap font-semibold text-base-content/35">
+                  ({{ region }})
+                </span>
+              </h1>
+              <p class="mt-2 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm text-base-content/50">
+                <template v-if="vendor.group">
+                  <span>
+                    by
                     <NuxtLink
                       :to="`/groups/${vendor.group.slug}`"
-                      class="hover:text-primary"
+                      class="font-medium text-base-content/75 hover:text-primary"
                     >
                       {{ vendor.group.name }}
                     </NuxtLink>
                   </span>
-                </div>
-                <h1
-                  class="text-[1.85rem] leading-[1.1] font-bold tracking-[-0.03em] sm:text-4xl"
-                  :class="vendor.group ? 'mt-2' : 'mt-0'"
-                >
-                  Alerts for {{ displayName }}
-                  <span v-if="region" class="whitespace-nowrap font-semibold text-base-content/35">
-                    ({{ region }})
+                  <span class="size-1 rounded-full bg-base-content/20" />
+                </template>
+                <template v-else-if="isMonitor">
+                  <span>User monitor</span>
+                  <span class="size-1 rounded-full bg-base-content/20" />
+                </template>
+                <template v-else-if="vendor.category">
+                  <span class="capitalize">{{ vendor.category }}</span>
+                  <span class="size-1 rounded-full bg-base-content/20" />
+                </template>
+                <span>{{ componentTotal }} components</span>
+                <template v-if="sourceLabel && !isMonitor">
+                  <span class="size-1 rounded-full bg-base-content/20" />
+                  <span>
+                    Source:
+                    <a
+                      :href="vendor.url"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      class="inline-flex items-center gap-1 font-medium text-base-content/70 hover:text-primary"
+                    >
+                      {{ sourceLabel }}
+                    </a>
                   </span>
-                </h1>
-                <p class="mt-2 max-w-2xl text-sm leading-relaxed text-base-content/55">
-                  One alert per service, delivered by email, webhook, Telegram, Slack, Discord,
-                  Teams, Lark, ntfy or a mix of them. Email, Telegram, Slack, Discord, Teams, Lark
-                  and ntfy report on what you pick; a webhook always carries the whole service.
-                </p>
-              </div>
+                </template>
+              </p>
             </div>
           </div>
-
-          <div class="flex flex-wrap items-center gap-2.5 lg:justify-end lg:pt-10">
-            <StatusBadge :status="vendor.status" class="badge-lg" />
-          </div>
+          <p
+            class="mt-3 max-w-4xl text-sm leading-relaxed text-base-content/55 sm:pl-[4.5rem]"
+          >
+            One alert per service, delivered by email, webhook, Telegram, Slack, Discord, Teams,
+            Lark, ntfy or a mix of them. Email, Telegram, Slack, Discord, Teams, Lark and ntfy report
+            on what you pick; a webhook always carries the whole service.
+          </p>
         </div>
 
         <div
