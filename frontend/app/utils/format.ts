@@ -126,6 +126,20 @@ export function isHealthy(status: string): boolean {
   return status === 'ok' || status === 'maintenance'
 }
 
+// A cloud region is carried at the end of a service name in parentheses, such
+// as "AWS N. Virginia (us-east-1)". The code is shown on its own in small mono
+// type beside the name; a name without one is just a service.
+export function regionCode(name: string): string {
+  const match = name.match(/\(([^()]+)\)\s*$/)
+  return match?.[1]?.trim() ?? ''
+}
+
+// The same name with the region code taken off, for the places that show the
+// code in its own column or chip.
+export function nameWithoutRegion(name: string): string {
+  return name.replace(/\s*\([^()]+\)\s*$/, '').trim()
+}
+
 // The words and the colours a health status is shown with. They live here so the
 // status badge, the filter rows built out of it and the colour a name is written
 // in cannot drift apart. `cls` fills a badge, and is FlyonUI's class except for
