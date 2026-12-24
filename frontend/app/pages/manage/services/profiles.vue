@@ -34,6 +34,23 @@ const sorted = computed(() => {
   })
 })
 
+const search = ref('')
+const matched = computed(() => {
+  const query = search.value.trim().toLowerCase()
+  if (!query) return sorted.value
+  return sorted.value.filter((profile) =>
+    [profile.name, profile.kind, profile.description ?? '', profile.endpoint ?? '']
+      .join(' ')
+      .toLowerCase()
+      .includes(query),
+  )
+})
+
+function sortArrow(key: SortKey): string {
+  if (sortKey.value !== key) return '↕'
+  return sortDir.value === 'asc' ? '↑' : '↓'
+}
+
 // The intervals are in seconds; a whole number of minutes is how they are set.
 function interval(seconds: number): string {
   if (!seconds) return '—'
@@ -53,94 +70,138 @@ onMounted(async () => {
 </script>
 
 <template>
-  <div class="mx-auto max-w-6xl px-4 py-8">
-    <header class="mb-6">
-      <h1 class="text-2xl font-bold tracking-tight">Profiles</h1>
-      <p class="mt-1 text-sm opacity-70">
-        Every adapter profile in <code>services.yaml</code>, and how many services run on each
-        one. Read-only: the file is where a profile is declared or changed.
+  <div>
+    <div class="border-b border-base-300/70 bg-base-100/65">
+      <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+        <nav class="breadcrumbs overflow-x-auto py-2.5 text-xs text-base-content/45" aria-label="Breadcrumb">
+          <ul class="flex items-center gap-1 whitespace-nowrap">
+            <li>
+              <NuxtLink to="/" class="inline-flex items-center gap-1.5 transition-colors hover:text-primary">
+                <AppIcon name="activity" class="size-3.5" />Overview
+              </NuxtLink>
+            </li>
+            <li class="text-base-content/20"><AppIcon name="chevron-right" class="size-3.5" /></li>
+            <li><NuxtLink to="/manage/services" class="transition-colors hover:text-primary">Admin</NuxtLink></li>
+            <li class="text-base-content/20"><AppIcon name="chevron-right" class="size-3.5" /></li>
+            <li aria-current="page" class="font-medium text-base-content/70">Profiles</li>
+          </ul>
+        </nav>
+      </div>
+    </div>
+
+    <div class="mx-auto max-w-7xl px-4 pt-7 pb-16 sm:px-6 lg:px-8">
+      <div class="min-w-0">
+        <div class="flex items-center gap-2.5">
+          <span class="grid size-10 place-items-center rounded-xl bg-primary/10 text-primary">
+            <AppIcon name="code" class="size-5" />
+          </span>
+          <div>
+            <div class="flex flex-wrap items-center gap-2">
+              <h1 class="text-[1.75rem] leading-tight font-bold tracking-[-0.03em] sm:text-3xl">Profiles</h1>
+              <span class="badge badge-soft badge-primary badge-sm">Admin</span>
+            </div>
+            <p class="mt-1 max-w-2xl text-sm leading-relaxed text-base-content/50">
+              Every adapter profile in <code class="font-mono">services.yaml</code>, and how many
+              services run on each one. Read-only: the file is where a profile is declared or changed.
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <p v-if="error" role="alert" class="alert alert-error mt-6">{{ error }}</p>
+      <p v-else-if="loading" class="flex justify-center py-16">
+        <span class="loading loading-spinner" />
       </p>
-    </header>
 
-    <p v-if="error" role="alert" class="alert alert-error">{{ error }}</p>
-    <p v-else-if="loading" class="text-sm opacity-60">Loading…</p>
+      <template v-else>
+        <section class="mt-6 rounded-2xl border border-base-300 bg-base-100 p-3.5 shadow-sm sm:p-4" aria-label="Profile filters">
+          <label class="relative block sm:max-w-sm">
+            <span class="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-base-content/35">
+              <AppIcon name="search" class="size-4" />
+            </span>
+            <input
+              v-model="search"
+              type="search"
+              class="input h-10 w-full pl-9 text-sm"
+              placeholder="Search by profile, kind, or endpoint"
+              aria-label="Search profiles"
+              autocomplete="off"
+            />
+          </label>
+        </section>
 
-    <div
-      v-else
-      class="overflow-x-auto rounded-box border border-base-300 bg-base-100 shadow-sm"
-    >
-      <table class="table table-sm">
-        <thead>
-          <tr>
-            <th :aria-sort="sortKey === 'name' ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none'">
-              <button
-                type="button"
-                class="inline-flex items-center gap-1 font-semibold"
-                @click="sortBy('name')"
-              >
-                Profile
-                <span class="text-xs" aria-hidden="true">{{
-                  sortKey === 'name' ? (sortDir === 'asc' ? '▲' : '▼') : ''
-                }}</span>
-              </button>
-            </th>
-            <th>Kind</th>
-            <th
-              class="text-right"
-              :aria-sort="sortKey === 'services' ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none'"
-            >
-              <button
-                type="button"
-                class="inline-flex items-center gap-1 font-semibold"
-                @click="sortBy('services')"
-              >
-                Services
-                <span class="text-xs" aria-hidden="true">{{
-                  sortKey === 'services' ? (sortDir === 'asc' ? '▲' : '▼') : ''
-                }}</span>
-              </button>
-            </th>
-            <th>Detection</th>
-            <th>Picker</th>
-            <th>Endpoint</th>
-            <th>Poll / active</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-for="p in sorted" :key="p.name">
-            <td class="min-w-56 align-top">
-              <p class="font-medium">{{ p.name }}</p>
-              <p v-if="p.description" class="mt-0.5 text-xs opacity-60">{{ p.description }}</p>
-            </td>
-            <td class="align-top">
-              <code class="text-xs">{{ p.kind }}</code>
-            </td>
-            <td class="text-right align-top tabular-nums">{{ p.services }}</td>
-            <td class="align-top">
-              <span
-                class="badge badge-sm whitespace-nowrap"
-                :class="p.detect ? 'badge-success' : 'badge-ghost'"
-              >
-                {{ p.detect ? 'In queue' : '—' }}
-              </span>
-            </td>
-            <td class="align-top">
-              <span
-                class="badge badge-sm whitespace-nowrap"
-                :class="p.visible ? 'badge-ghost' : 'badge-warning'"
-              >
-                {{ p.visible ? 'Shown' : 'Hidden' }}
-              </span>
-            </td>
-            <td class="align-top text-xs opacity-70">
-              {{ p.endpoint || '—' }}
-            </td>
-            <td class="align-top text-xs opacity-70">
-              {{ interval(p.pollIntervalSeconds) }} / {{ interval(p.activeIntervalSeconds) }}
-            </td>
-          </tr>
-        </tbody>
-      </table>
+        <section class="mt-4 overflow-hidden rounded-2xl border border-base-300 bg-base-100 shadow-sm" aria-labelledby="profiles-table-title">
+          <div class="flex flex-wrap items-center justify-between gap-3 border-b border-base-300/70 px-4 py-3.5 sm:px-5">
+            <div class="min-w-0">
+              <h2 id="profiles-table-title" class="text-sm font-bold tracking-tight">Adapter profiles</h2>
+              <p class="mt-0.5 text-[11px] text-base-content/45">Read-only, declared in services.yaml.</p>
+            </div>
+            <p class="text-xs font-medium text-base-content/45" aria-live="polite">
+              Showing {{ matched.length }} of {{ profiles.length }} profiles
+            </p>
+          </div>
+
+          <div v-if="!matched.length" class="px-6 py-16 text-center">
+            <span class="mx-auto grid size-12 place-items-center rounded-2xl bg-base-100 text-base-content/35 shadow-sm">
+              <AppIcon name="search" class="size-6" />
+            </span>
+            <h3 class="mt-4 text-base font-bold tracking-tight">No profiles match</h3>
+            <p class="mx-auto mt-1 max-w-sm text-sm leading-relaxed text-base-content/50">
+              Try a different name, kind, or endpoint.
+            </p>
+          </div>
+
+          <div v-else class="overflow-x-auto">
+            <table class="admin-table w-full text-left">
+              <thead>
+                <tr>
+                  <th scope="col" class="min-w-[15rem]" :aria-sort="sortKey === 'name' ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none'">
+                    <button type="button" class="inline-flex items-center gap-1.5 font-bold tracking-[0.04em] text-base-content/50 uppercase hover:text-primary" @click="sortBy('name')">
+                      Profile <span class="sort-indicator" aria-hidden="true">{{ sortArrow('name') }}</span>
+                    </button>
+                  </th>
+                  <th scope="col" class="hidden min-w-[7rem] sm:table-cell">Kind</th>
+                  <th scope="col" class="min-w-[6rem]" :aria-sort="sortKey === 'services' ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none'">
+                    <button type="button" class="inline-flex items-center gap-1.5 font-bold tracking-[0.04em] text-base-content/50 uppercase hover:text-primary" @click="sortBy('services')">
+                      Services <span class="sort-indicator" aria-hidden="true">{{ sortArrow('services') }}</span>
+                    </button>
+                  </th>
+                  <th scope="col" class="hidden min-w-[6rem] md:table-cell">Detection</th>
+                  <th scope="col" class="hidden min-w-[6rem] md:table-cell">Picker</th>
+                  <th scope="col" class="hidden min-w-[12rem] xl:table-cell">Endpoint</th>
+                  <th scope="col" class="hidden min-w-[8rem] lg:table-cell">Poll / active</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-base-300/55">
+                <tr v-for="p in matched" :key="p.name">
+                  <td>
+                    <p class="font-semibold text-base-content">{{ p.name }}</p>
+                    <p v-if="p.description" class="mt-0.5 max-w-md text-[11px] text-base-content/40">{{ p.description }}</p>
+                  </td>
+                  <td class="hidden sm:table-cell"><code class="font-mono text-[11px] text-base-content/55">{{ p.kind }}</code></td>
+                  <td class="tabular-nums"><span class="badge badge-ghost badge-sm">{{ p.services }}</span></td>
+                  <td class="hidden md:table-cell">
+                    <span class="badge badge-soft badge-xs" :class="p.detect ? 'badge-success' : 'badge-ghost'">
+                      {{ p.detect ? 'In queue' : '—' }}
+                    </span>
+                  </td>
+                  <td class="hidden md:table-cell">
+                    <span class="badge badge-soft badge-xs" :class="p.visible ? 'badge-success' : 'badge-warning'">
+                      {{ p.visible ? 'Shown' : 'Hidden' }}
+                    </span>
+                  </td>
+                  <td class="hidden max-w-[18rem] xl:table-cell">
+                    <span class="block truncate font-mono text-[11px] text-base-content/50">{{ p.endpoint || '—' }}</span>
+                  </td>
+                  <td class="hidden whitespace-nowrap text-xs text-base-content/55 lg:table-cell">
+                    {{ interval(p.pollIntervalSeconds) }} / {{ interval(p.activeIntervalSeconds) }}
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </template>
     </div>
   </div>
 </template>

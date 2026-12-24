@@ -119,6 +119,50 @@ func (h *handlers) componentHistory(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, history)
 }
 
+// componentHistories serves the daily bars for every component the page shows,
+// in one answer, so the detail page can draw a bar beside each row without a
+// request per row. offset and end work as on the single component route.
+func (h *handlers) componentHistories(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
+
+	offset := 0
+	if raw := strings.TrimSpace(r.URL.Query().Get("offset")); raw != "" {
+		value, err := strconv.Atoi(raw)
+		if err != nil {
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "The offset must be a whole number of minutes"})
+			return
+		}
+		offset = value
+	}
+
+	end := strings.TrimSpace(r.URL.Query().Get("end"))
+	if end != "" {
+		if _, err := time.Parse("2006-01-02", end); err != nil {
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "the end date must be in YYYY-MM-DD format"})
+			return
+		}
+	}
+
+	// A signed in owner or staff member can read the history of a private
+	// service from the same route the public page uses.
+	viewer := store.Public()
+	if user, err := h.authenticate(r); err == nil {
+		viewer = store.Viewer{UserID: user.ID, IsStaff: auth.CanManageServices(user.Role)}
+	}
+
+	histories, err := h.store.ComponentHistories(
+		r.Context(), r.PathValue("slug"), viewer, componentHistoryDays, offset, end)
+	if errors.Is(err, store.ErrNotFound) {
+		writeJSON(w, http.StatusNotFound, map[string]string{"error": "Service not found"})
+		return
+	}
+	if err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"histories": histories})
+}
+
 // componentStatuses serves the component list with statuses as they were on a
 // past date: the worst state each component held that day in the reader's zone,
 // reconstructed from status_events. Visibility matches the vendor page, hidden

@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import type {
   ComponentHistory,
-  ComponentHistoryDay,
   ComponentStatus,
   ComponentStatusDay,
   GroupDetail,
@@ -143,11 +142,6 @@ function requestedTab(): Tab {
 }
 
 const tab = ref<Tab>(requestedTab())
-
-// Group headers toggle their rows. Every group starts open; the state is kept
-// by group key and only applied when the group has matching rows, so a filter
-// that yields rows for a previously collapsed group still shows them.
-const collapsedGroups = ref<Record<string, boolean>>({})
 
 
 function selectTab(next: Tab) {
@@ -296,16 +290,13 @@ async function loadPastComponents() {
   }
 }
 
-// A component's 60-day bar is read only when its row is opened, so a vendor
-// with hundreds of components does not carry every bar in its page payload.
-const openHistory = ref<string | null>(null)
+// The 60-day bar sits inline on every row, so the page asks once for all
+// visible components' histories instead of once per row.
 const historyByComponent = ref<Record<string, ComponentHistory>>({})
-const historyBusy = ref('')
+const historyLoadingBars = ref(false)
 const historyError = ref('')
-
-function loadedHistory(sourceId: string): ComponentHistory | null {
-  return historyByComponent.value[sourceId] ?? null
-}
+let historyRequest = 0
+let historyMounted = false
 
 // Same colours as the state badges, with the unknown state kept grey as its
 // badge is, and a day with no recorded state faded out.
@@ -345,10 +336,6 @@ function dayLabel(day: string): string {
   return parsed.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' })
 }
 
-function dayTooltip(day: ComponentHistoryDay): string {
-  return `${dayLabel(day.date)} · ${day.status ? statusMeta(day.status).label : 'No data'}`
-}
-
 function historyAria(name: string, history: ComponentHistory | null): string {
   if (!history) return `Status history of ${name}`
   const days = history.days
@@ -358,39 +345,94 @@ function historyAria(name: string, history: ComponentHistory | null): string {
   return `Status history of ${name} from ${dayLabel(first)} to ${dayLabel(last)}`
 }
 
-// The open history bar is part of the view, so its window follows the chosen
-// date: a past date ends the sixty-day bar on that day.
-let historyReload = 0
+type HistoryBucket = { key: string; status: string; label: string }
 
-async function reloadOpenHistory() {
-  const sourceId = openHistory.value
-  if (!sourceId) return
-  const request = ++historyReload
-  delete historyByComponent.value[sourceId]
+// The preview draws twenty blocks in the mini bar, so sixty recorded days are
+// folded into twenty three-day blocks; a block shows the worst state in it.
+const HISTORY_BUCKET_COUNT = 20
+
+function bucketsOf(history: ComponentHistory): HistoryBucket[] {
+  const days = history.days
+  if (!days.length) return []
+  const size = Math.max(1, Math.ceil(days.length / HISTORY_BUCKET_COUNT))
+  const buckets: HistoryBucket[] = []
+  for (let start = 0; start < days.length; start += size) {
+    const chunk = days.slice(start, start + size)
+    let status = ''
+    for (const day of chunk) {
+      if (day.status && (!status || severity(day.status) > severity(status))) {
+        status = day.status
+      }
+    }
+    const first = chunk[0]!.date
+    const last = chunk[chunk.length - 1]!.date
+    const range = first === last ? dayLabel(first) : `${dayLabel(first)} – ${dayLabel(last)}`
+    const label = status ? statusMeta(status).label : 'No data'
+    buckets.push({ key: first, status, label: `${range} · ${label}` })
+  }
+  return buckets
+}
+
+const historyBuckets = computed<Record<string, HistoryBucket[]>>(() => {
+  const out: Record<string, HistoryBucket[]> = {}
+  for (const [sourceId, history] of Object.entries(historyByComponent.value)) {
+    out[sourceId] = bucketsOf(history)
+  }
+  return out
+})
+
+const emptyBar = computed<HistoryBucket[]>(() =>
+  Array.from({ length: HISTORY_BUCKET_COUNT }, (_, index) => ({
+    key: `empty-${index}`,
+    status: '',
+    label: 'No history recorded yet',
+  })),
+)
+
+function barFor(sourceId: string): HistoryBucket[] {
+  return historyBuckets.value[sourceId] ?? emptyBar.value
+}
+
+async function loadComponentHistories() {
+  const request = ++historyRequest
+  if (!components.value.length) {
+    historyByComponent.value = {}
+    historyError.value = ''
+    historyLoadingBars.value = false
+    return
+  }
+  historyLoadingBars.value = true
   historyError.value = ''
-  historyBusy.value = sourceId
   try {
     const query: Record<string, string | number> = {
-      sourceId,
       offset: currentOffset(),
     }
     if (viewingPast.value) query.end = historyDate.value
-    const answer = await $fetch<ComponentHistory>(
-      `/api/v1/vendors/${encodeURIComponent(props.vendor.slug)}/component-history`,
+    const answer = await $fetch<{ histories: ComponentHistory[] }>(
+      `/api/v1/vendors/${encodeURIComponent(props.vendor.slug)}/component-histories`,
       { query },
     )
-    if (request !== historyReload) return
-    historyByComponent.value = {
-      ...historyByComponent.value,
-      [sourceId]: answer,
-    }
+    if (request !== historyRequest) return
+    const map: Record<string, ComponentHistory> = {}
+    for (const history of answer.histories) map[history.sourceId] = history
+    historyByComponent.value = map
   } catch (err) {
-    if (request !== historyReload) return
+    if (request !== historyRequest) return
+    historyByComponent.value = {}
     historyError.value = apiError(err, 'Could not read the component history.')
   } finally {
-    if (request === historyReload) historyBusy.value = ''
+    if (request === historyRequest) historyLoadingBars.value = false
   }
 }
+
+onMounted(() => {
+  historyMounted = true
+  void loadComponentHistories()
+})
+
+watch(components, () => {
+  if (historyMounted) void loadComponentHistories()
+})
 
 function syncDateQuery(date: string) {
   const current = String(route.query.date ?? '').trim()
@@ -411,7 +453,6 @@ async function applyDate(date: string) {
   } else {
     historyLoading.value = false
   }
-  await reloadOpenHistory()
 }
 
 async function selectDate(date: string) {
@@ -450,10 +491,8 @@ watch(
 watch(
   () => props.vendor.slug,
   () => {
-    openHistory.value = null
     historyByComponent.value = {}
     historyError.value = ''
-    historyBusy.value = ''
     // A different service starts live unless its own URL carries a valid date.
     const nextDate = requestedHistoryDate(route.query.date)
     historyDate.value = nextDate
@@ -461,7 +500,6 @@ watch(
     historyDateError.value = ''
     historyLoading.value = Boolean(nextDate)
     datePickerOpen.value = false
-    collapsedGroups.value = {}
     if (isMonitor.value && tab.value === 'incidents') {
       selectTab('components')
     }
@@ -515,41 +553,6 @@ async function setComponentHidden(component: ComponentStatus, hidden: boolean) {
   }
 }
 
-async function toggleHistory(component: ComponentStatus) {
-  if (openHistory.value === component.sourceId) {
-    openHistory.value = null
-    return
-  }
-
-  openHistory.value = component.sourceId
-  historyError.value = ''
-  if (historyByComponent.value[component.sourceId]) return
-
-  historyBusy.value = component.sourceId
-  try {
-    // The day boundary is the reader's, not the server's: the offset is the
-    // browser's distance from UTC in minutes east of it. A past view ends the
-    // sixty-day bar on the selected date.
-    const query: Record<string, string | number> = {
-      sourceId: component.sourceId,
-      offset: currentOffset(),
-    }
-    if (viewingPast.value) query.end = historyDate.value
-    const answer = await $fetch<ComponentHistory>(
-      `/api/v1/vendors/${encodeURIComponent(props.vendor.slug)}/component-history`,
-      { query },
-    )
-    historyByComponent.value = {
-      ...historyByComponent.value,
-      [component.sourceId]: answer,
-    }
-  } catch (err) {
-    historyError.value = apiError(err, 'Could not read the component history.')
-  } finally {
-    historyBusy.value = ''
-  }
-}
-
 const showLogs = computed(
   () => canManageServices.value || (props.ownerId != null && props.ownerId === user.value?.id),
 )
@@ -589,23 +592,6 @@ type ComponentGroup = {
 function groupKey(component: ComponentStatus): string {
   const name = (component.group ?? '').trim()
   return name ? `group:${name}` : 'ungrouped'
-}
-
-function groupPanelId(key: string): string {
-  return `component-section-${key.replace(/[^a-z0-9]+/gi, '-')}`
-}
-
-function groupIsOpen(key: string): boolean {
-  if (filteringComponents.value) return true
-  return !collapsedGroups.value[key]
-}
-
-function toggleGroup(key: string) {
-  if (filteringComponents.value) return
-  collapsedGroups.value = {
-    ...collapsedGroups.value,
-    [key]: !collapsedGroups.value[key],
-  }
 }
 
 function groupBreakdown(section: ComponentGroup): string {
@@ -937,6 +923,9 @@ function eventIcon(status: string): string {
           <p v-if="hideError" role="alert" class="px-4 pt-3 text-sm text-error sm:px-5">
             {{ hideError }}
           </p>
+          <p v-if="historyError" class="px-4 pt-3 text-xs text-base-content/45 sm:px-5">
+            {{ historyError }}
+          </p>
 
           <div v-if="historyLoading" class="flex justify-center py-10">
             <span class="loading loading-spinner loading-sm" />
@@ -981,14 +970,7 @@ function eventIcon(status: string): string {
                 v-if="section.name"
                 class="flex items-center justify-between gap-3 px-4 py-3.5 sm:px-5"
               >
-                <button
-                  type="button"
-                  class="flex min-w-0 items-center gap-3 text-left"
-                  :class="{ 'cursor-default': filteringComponents }"
-                  :aria-expanded="groupIsOpen(section.key)"
-                  :aria-controls="groupPanelId(section.key)"
-                  @click="toggleGroup(section.key)"
-                >
+                <div class="flex min-w-0 items-center gap-3">
                   <span
                     class="grid size-8 shrink-0 place-items-center rounded-lg"
                     :class="
@@ -999,23 +981,18 @@ function eventIcon(status: string): string {
                   >
                     <AppIcon :name="groupIcon(section.name)" class="size-4" />
                   </span>
-                  <span class="min-w-0">
-                    <span
+                  <div class="min-w-0">
+                    <h3
                       :id="`group-${section.key}-title`"
-                      class="block text-sm font-bold tracking-tight"
+                      class="text-sm font-bold tracking-tight"
                     >
                       {{ section.name }}
-                    </span>
-                    <span class="mt-0.5 block text-[11px] text-base-content/40">
+                    </h3>
+                    <p class="mt-0.5 text-[11px] text-base-content/40">
                       {{ groupBreakdown(section) }}
-                    </span>
-                  </span>
-                  <AppIcon
-                    name="chevron-down"
-                    class="size-3.5 shrink-0 text-base-content/35 transition-transform"
-                    :class="{ 'rotate-180': !groupIsOpen(section.key) }"
-                  />
-                </button>
+                    </p>
+                  </div>
+                </div>
                 <div class="shrink-0">
                   <StatusBadge
                     v-if="severity(section.worst) > 0"
@@ -1031,11 +1008,7 @@ function eventIcon(status: string): string {
                 </div>
               </div>
 
-              <div
-                v-if="!section.name || groupIsOpen(section.key)"
-                :id="groupPanelId(section.key)"
-                class="overflow-x-auto"
-              >
+              <div class="overflow-x-auto">
                 <table class="components-table">
                   <thead>
                     <tr>
@@ -1046,123 +1019,78 @@ function eventIcon(status: string): string {
                     </tr>
                   </thead>
                   <tbody>
-                    <template v-for="c in section.components" :key="c.sourceId">
-                      <tr class="component-row">
-                        <td>
-                          <div class="flex items-center gap-2.5">
-                            <span
-                              class="size-2 shrink-0 rounded-full"
-                              :class="statusDot(c.status)"
-                            />
-                            <div class="min-w-0">
-                              <button
-                                type="button"
-                                class="text-left font-medium text-base-content hover:text-primary"
-                                :aria-expanded="openHistory === c.sourceId"
-                                :aria-controls="`component-history-${c.sourceId}`"
-                                @click="toggleHistory(c)"
-                              >
-                                {{ c.name }}
-                              </button>
+                    <tr v-for="c in section.components" :key="c.sourceId" class="component-row">
+                      <td>
+                        <div class="flex items-center gap-2.5">
+                          <span
+                            class="shrink-0 rounded-full"
+                            :class="[statusDot(c.status), isIssue(c) ? 'size-2' : 'size-1.5']"
+                          />
+                          <div class="min-w-0">
+                            <p class="font-medium text-base-content">
+                              {{ c.name }}
                               <span v-if="c.hidden" class="badge badge-ghost badge-xs ml-1">
                                 Hidden
                               </span>
-                              <div
-                                v-if="c.url && isOwner"
-                                class="mt-0.5 font-mono text-[11px] break-all text-base-content/45"
+                              <button
+                                v-if="canManageServices"
+                                type="button"
+                                class="ml-1.5 align-middle text-[11px] font-medium text-base-content/35 hover:text-primary"
+                                :disabled="hideBusy === c.sourceId"
+                                :aria-label="
+                                  c.hidden
+                                    ? `Show ${c.name} on the page`
+                                    : `Hide ${c.name} from the page`
+                                "
+                                @click="setComponentHidden(c, !c.hidden)"
                               >
-                                {{ c.url }}
-                                <span class="badge badge-ghost badge-xs">
-                                  Visible only to you
-                                </span>
-                              </div>
+                                <span
+                                  v-if="hideBusy === c.sourceId"
+                                  class="loading loading-spinner loading-xs"
+                                />
+                                {{ c.hidden ? 'Show' : 'Hide' }}
+                              </button>
+                            </p>
+                            <p class="mt-0.5 text-[11px] text-base-content/40">
+                              {{ c.group || vendor.category || 'Service' }}
+                            </p>
+                            <div
+                              v-if="c.url && isOwner"
+                              class="mt-0.5 font-mono text-[11px] break-all text-base-content/45"
+                            >
+                              {{ c.url }}
+                              <span class="badge badge-ghost badge-xs">
+                                Visible only to you
+                              </span>
                             </div>
                           </div>
-                        </td>
-                        <td>
-                          <StatusBadge :status="c.status" size="sm" />
-                        </td>
-                        <td class="hidden text-xs whitespace-nowrap text-base-content/45 sm:table-cell">
-                          <LiveAgo v-if="c.changedAt" :at="c.changedAt" />
-                          <template v-else>—</template>
-                        </td>
-                        <td class="hidden md:table-cell">
-                          <button
-                            type="button"
-                            class="inline-flex items-center gap-1.5 text-xs font-medium text-base-content/55 hover:text-primary"
-                            :aria-expanded="openHistory === c.sourceId"
-                            :aria-controls="`component-history-${c.sourceId}`"
-                            :aria-label="`View 60-day history for ${c.name}`"
-                            @click="toggleHistory(c)"
+                        </div>
+                      </td>
+                      <td>
+                        <StatusBadge :status="c.status" size="sm" />
+                      </td>
+                      <td class="hidden text-xs whitespace-nowrap text-base-content/45 sm:table-cell">
+                        <LiveAgo v-if="c.changedAt" :at="c.changedAt" />
+                        <template v-else>—</template>
+                      </td>
+                      <td class="hidden md:table-cell">
+                        <div class="uptime-cell">
+                          <div
+                            class="uptime-bar uptime-mini"
+                            role="img"
+                            :aria-label="historyAria(c.name, historyByComponent[c.sourceId] ?? null)"
+                            :aria-busy="historyLoadingBars ? 'true' : undefined"
                           >
                             <span
-                              v-if="historyBusy === c.sourceId"
-                              class="loading loading-spinner loading-xs"
+                              v-for="bucket in barFor(c.sourceId)"
+                              :key="bucket.key"
+                              :class="historyBarClass(bucket.status)"
+                              :title="bucket.label"
                             />
-                            <span
-                              v-else-if="loadedHistory(c.sourceId)"
-                              class="uptime-bar uptime-mini"
-                              role="img"
-                              :aria-label="historyAria(c.name, loadedHistory(c.sourceId))"
-                            >
-                              <span
-                                v-for="day in loadedHistory(c.sourceId)?.days ?? []"
-                                :key="day.date"
-                                :class="historyBarClass(day.status)"
-                                :title="dayTooltip(day)"
-                              />
-                            </span>
-                            <template v-else>
-                              <AppIcon name="bar-chart" class="size-3.5" />
-                              <span>60 days</span>
-                            </template>
-                            <AppIcon
-                              name="chevron-down"
-                              class="size-3 transition-transform"
-                              :class="{ 'rotate-180': openHistory === c.sourceId }"
-                            />
-                          </button>
-                        </td>
-                      </tr>
-                      <tr v-if="openHistory === c.sourceId" :id="`component-history-${c.sourceId}`">
-                        <td colspan="2" class="bg-base-200/30 sm:hidden">
-                          <ComponentHistoryPanel
-                            :component="c"
-                            :history="loadedHistory(c.sourceId)"
-                            :busy="historyBusy === c.sourceId"
-                            :error="historyError"
-                            :end-label="viewingPast ? dayLabel(historyDate) : 'Today'"
-                            :can-manage="canManageServices"
-                            :hide-busy="hideBusy === c.sourceId"
-                            @toggle-hidden="setComponentHidden(c, $event)"
-                          />
-                        </td>
-                        <td colspan="3" class="hidden bg-base-200/30 sm:table-cell md:hidden">
-                          <ComponentHistoryPanel
-                            :component="c"
-                            :history="loadedHistory(c.sourceId)"
-                            :busy="historyBusy === c.sourceId"
-                            :error="historyError"
-                            :end-label="viewingPast ? dayLabel(historyDate) : 'Today'"
-                            :can-manage="canManageServices"
-                            :hide-busy="hideBusy === c.sourceId"
-                            @toggle-hidden="setComponentHidden(c, $event)"
-                          />
-                        </td>
-                        <td colspan="4" class="hidden bg-base-200/30 md:table-cell">
-                          <ComponentHistoryPanel
-                            :component="c"
-                            :history="loadedHistory(c.sourceId)"
-                            :busy="historyBusy === c.sourceId"
-                            :error="historyError"
-                            :end-label="viewingPast ? dayLabel(historyDate) : 'Today'"
-                            :can-manage="canManageServices"
-                            :hide-busy="hideBusy === c.sourceId"
-                            @toggle-hidden="setComponentHidden(c, $event)"
-                          />
-                        </td>
-                      </tr>
-                    </template>
+                          </div>
+                        </div>
+                      </td>
+                    </tr>
                   </tbody>
                 </table>
               </div>

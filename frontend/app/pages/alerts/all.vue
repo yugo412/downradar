@@ -318,14 +318,44 @@ watch(
 </script>
 
 <template>
-  <div class="mx-auto max-w-6xl px-4 py-8">
-    <header class="mb-6">
-      <h1 class="text-2xl font-bold tracking-tight">All alerts</h1>
-      <p class="mt-1 text-sm opacity-70">
-        Every alert, including the ones guests left without an account. This view
-        is read only: pausing, editing and deleting stay with the subscriber.
-      </p>
-    </header>
+  <ClientOnly>
+    <div>
+      <div class="border-b border-base-300/70 bg-base-100/65">
+        <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <nav class="breadcrumbs overflow-x-auto py-2.5 text-xs text-base-content/45" aria-label="Breadcrumb">
+            <ul class="flex items-center gap-1 whitespace-nowrap">
+              <li>
+                <NuxtLink to="/" class="inline-flex items-center gap-1.5 transition-colors hover:text-primary">
+                  <AppIcon name="activity" class="size-3.5" />Overview
+                </NuxtLink>
+              </li>
+              <li class="text-base-content/20"><AppIcon name="chevron-right" class="size-3.5" /></li>
+              <li><NuxtLink to="/manage/services" class="transition-colors hover:text-primary">Admin</NuxtLink></li>
+              <li class="text-base-content/20"><AppIcon name="chevron-right" class="size-3.5" /></li>
+              <li aria-current="page" class="font-medium text-base-content/70">All alerts</li>
+            </ul>
+          </nav>
+        </div>
+      </div>
+
+      <div class="mx-auto max-w-7xl px-4 pt-7 pb-16 sm:px-6 lg:px-8">
+        <div class="min-w-0">
+          <div class="flex items-center gap-2.5">
+            <span class="grid size-10 place-items-center rounded-xl bg-primary/10 text-primary">
+              <AppIcon name="bell" class="size-5" />
+            </span>
+            <div>
+              <div class="flex flex-wrap items-center gap-2">
+                <h1 class="text-[1.75rem] leading-tight font-bold tracking-[-0.03em] sm:text-3xl">All alerts</h1>
+                <span class="badge badge-soft badge-primary badge-sm">Admin</span>
+              </div>
+              <p class="mt-1 max-w-2xl text-sm leading-relaxed text-base-content/50">
+                Every alert, including the ones guests left without an account. This view is read
+                only: pausing, editing and deleting stay with the subscriber.
+              </p>
+            </div>
+          </div>
+        </div>
 
     <p v-if="error" role="alert" class="alert alert-error mb-6">
       <span>{{ error }}</span>
@@ -343,19 +373,26 @@ watch(
     </p>
 
     <template v-else>
-      <div class="mb-4 flex flex-wrap items-center gap-3">
-        <input
-          v-model="searchInput"
-          type="search"
-          class="input input-bordered w-full sm:max-w-sm"
-          placeholder="Search by subscriber or service"
-          aria-label="Search alerts"
-        />
+      <section class="mt-6 rounded-2xl border border-base-300 bg-base-100 shadow-sm" aria-label="Alert filters">
+        <div class="flex flex-col gap-3 p-3.5 sm:flex-row sm:items-center sm:justify-between sm:p-4">
+        <label class="relative block min-w-0 flex-1 sm:max-w-sm">
+          <span class="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-base-content/35">
+            <AppIcon name="search" class="size-4" />
+          </span>
+          <input
+            v-model="searchInput"
+            type="search"
+            class="input h-10 w-full pl-9 text-sm"
+            placeholder="Search by subscriber or service"
+            aria-label="Search alerts"
+            autocomplete="off"
+          />
+        </label>
 
         <button
           ref="filterTrigger"
           type="button"
-          class="btn h-10 min-h-10 border-base-300 bg-base-100"
+          class="btn btn-outline btn-sm h-10 gap-2 border-base-300 bg-base-100 px-3 text-xs font-medium"
           aria-haspopup="dialog"
           aria-controls="staff-alert-filter"
           :aria-expanded="filtersOpen"
@@ -383,15 +420,26 @@ watch(
         <span v-if="search || clearable" class="text-xs opacity-60">
           {{ filtered.length }} match{{ filtered.length === 1 ? '' : 'es' }}
         </span>
-        <button v-if="clearable" type="button" class="link text-xs" @click="clearList">
-          Clear
+        <button v-if="clearable" type="button" class="btn btn-text btn-sm h-10 gap-1.5 px-2.5 text-xs font-semibold text-primary" @click="clearList">
+          <AppIcon name="x" class="size-3.5" />Clear
         </button>
-      </div>
+        </div>
+      </section>
 
       <!-- A phone cannot hold five columns without scrolling sideways, so the
            table is for wide screens and the same rows are cards below. -->
-      <div v-if="paged.length" class="hidden overflow-x-auto rounded-box border border-base-300 bg-base-100 shadow-sm md:block">
-        <table class="table">
+      <section class="mt-4 overflow-hidden rounded-2xl border border-base-300 bg-base-100 shadow-sm" aria-labelledby="all-alerts-table-title">
+        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-base-300/70 px-4 py-3.5 sm:px-5">
+          <div class="min-w-0">
+            <h2 id="all-alerts-table-title" class="text-sm font-bold tracking-tight">Alert catalogue</h2>
+            <p class="mt-0.5 text-[11px] text-base-content/45">Read-only support view across every account.</p>
+          </div>
+          <p class="text-xs font-medium text-base-content/45" aria-live="polite">
+            Showing {{ sorted.length }} of {{ alerts.length }} alerts
+          </p>
+        </div>
+      <div v-if="paged.length" class="hidden overflow-x-auto md:block">
+        <table class="admin-table w-full text-left">
           <thead>
             <tr>
               <th v-for="column in sortColumns" :key="column.key" :aria-sort="sortState(column.key)">
@@ -427,7 +475,7 @@ watch(
               <td class="text-sm whitespace-nowrap opacity-70">{{ arrives(alert) }}</td>
               <td class="text-sm whitespace-nowrap opacity-70">{{ formatDate(alert.createdAt) }}</td>
               <td>
-                <span class="badge badge-sm whitespace-nowrap" :class="stateOf(alert).cls">
+                <span class="badge badge-soft badge-xs whitespace-nowrap" :class="stateOf(alert).cls">
                   {{ stateOf(alert).label }}
                 </span>
               </td>
@@ -436,7 +484,20 @@ watch(
         </table>
       </div>
 
-      <ul v-if="paged.length" class="flex flex-col gap-3 md:hidden">
+      <div v-if="!paged.length" class="px-6 py-16 text-center">
+        <span class="mx-auto grid size-12 place-items-center rounded-2xl bg-base-100 text-base-content/35 shadow-sm">
+          <AppIcon name="search" class="size-6" />
+        </span>
+        <h3 class="mt-4 text-base font-bold tracking-tight">
+          <template v-if="search">No alerts match “{{ search }}”</template>
+          <template v-else>Nothing here for those filters</template>
+        </h3>
+        <button type="button" class="btn btn-outline btn-sm mt-5 gap-1.5 border-base-300 bg-base-100" @click="clearList">
+          <AppIcon name="x" class="size-3.5" />Clear filters
+        </button>
+      </div>
+
+      <ul v-if="paged.length" class="flex flex-col gap-3 p-3 md:hidden">
         <li
           v-for="alert in paged"
           :data-alert-id="alert.id"
@@ -448,7 +509,7 @@ watch(
               <div class="font-medium">{{ alert.guest ? 'Guest' : alert.subscriberName }}</div>
               <div class="text-xs break-all opacity-60">{{ alert.subscriberEmail }}</div>
             </div>
-            <span class="badge badge-sm shrink-0 whitespace-nowrap" :class="stateOf(alert).cls">
+            <span class="badge badge-soft badge-xs shrink-0 whitespace-nowrap" :class="stateOf(alert).cls">
               {{ stateOf(alert).label }}
             </span>
           </div>
@@ -468,40 +529,15 @@ watch(
         </li>
       </ul>
 
-      <div v-if="sorted.length" class="mt-4 flex flex-wrap items-center justify-between gap-3">
-        <p class="text-xs opacity-60">
-          Showing {{ firstRow }}&ndash;{{ lastRow }} of {{ sorted.length }}
-        </p>
-        <div v-if="pageCount > 1" class="join">
-          <button
-            type="button"
-            class="btn btn-sm join-item"
-            :disabled="currentPage === 1"
-            @click="page = currentPage - 1"
-          >
-            Previous
-          </button>
-          <button type="button" class="btn btn-sm join-item" disabled>
-            Page {{ currentPage }} of {{ pageCount }}
-          </button>
-          <button
-            type="button"
-            class="btn btn-sm join-item"
-            :disabled="currentPage === pageCount"
-            @click="page = currentPage + 1"
-          >
-            Next
-          </button>
+      <div v-if="sorted.length" class="flex flex-col gap-3 border-t border-base-300/70 px-4 py-3.5 text-xs text-base-content/45 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+        <p>Showing {{ firstRow }}–{{ lastRow }} of {{ sorted.length }}</p>
+        <div v-if="pageCount > 1" class="flex items-center gap-1.5">
+          <button type="button" class="btn btn-outline btn-xs h-7 border-base-300 bg-base-100" :disabled="currentPage === 1" @click="page = currentPage - 1">Previous</button>
+          <span class="inline-flex h-7 min-w-7 items-center justify-center rounded-lg bg-primary px-2 text-[11px] font-bold text-primary-content">{{ currentPage }} / {{ pageCount }}</span>
+          <button type="button" class="btn btn-outline btn-xs h-7 border-base-300 bg-base-100" :disabled="currentPage === pageCount" @click="page = currentPage + 1">Next</button>
         </div>
       </div>
-
-      <p
-        v-if="!filtered.length"
-        class="rounded-box border border-base-300 bg-base-100 p-6 text-center text-sm opacity-70 shadow-sm"
-      >
-        <template v-if="search">Nothing matches &ldquo;{{ search }}&rdquo;.</template>
-        <template v-else>Nothing here for those filters.</template>
-      </p>
+      </section>
     </template>
 
     <!-- Filters apply as they are picked, so the footer count is the list
@@ -579,5 +615,7 @@ watch(
         </div>
       </div>
     </Teleport>
-  </div>
+      </div>
+    </div>
+  </ClientOnly>
 </template>

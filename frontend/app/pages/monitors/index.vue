@@ -257,52 +257,85 @@ async function onChanged() {
 </script>
 
 <template>
-  <div class="mx-auto max-w-6xl px-4 py-8">
-    <header class="mb-6 flex flex-wrap items-start justify-between gap-4">
-      <div>
-        <h1 class="text-2xl font-bold tracking-tight">Monitors</h1>
-        <p class="mt-1 text-sm opacity-70">
-          <template v-if="!user">
-            Not every site publishes a status page. Sign in to check your own URLs on a schedule.
-          </template>
-          <template v-else-if="canManageServices">
-            Self-monitored websites from every account, with the URLs they check and their
-            schedule.
-          </template>
-          <template v-else>
-            Websites you check yourself. Each URL is checked on its schedule and keeps its history.
-          </template>
-        </p>
+  <ClientOnly>
+    <div>
+      <div class="border-b border-base-300/70 bg-base-100/65">
+        <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <nav class="breadcrumbs overflow-x-auto py-2.5 text-xs text-base-content/45" aria-label="Breadcrumb">
+            <ul class="flex items-center gap-1 whitespace-nowrap">
+              <li>
+                <NuxtLink to="/" class="inline-flex items-center gap-1.5 transition-colors hover:text-primary">
+                  <AppIcon name="activity" class="size-3.5" />Overview
+                </NuxtLink>
+              </li>
+              <li class="text-base-content/20"><AppIcon name="chevron-right" class="size-3.5" /></li>
+              <li aria-current="page" class="font-medium text-base-content/70">Monitors</li>
+            </ul>
+          </nav>
+        </div>
       </div>
-      <NuxtLink
-        v-if="user && allMonitors.length"
-        to="/monitors/new"
-        class="btn btn-primary btn-sm"
-      >
-        Monitor a website
-      </NuxtLink>
-    </header>
 
-    <div v-if="user && allMonitors.length" class="mb-4 flex flex-wrap items-center gap-3">
-      <input
-        v-model="search"
-        type="search"
-        class="input input-bordered w-full sm:max-w-sm"
-        placeholder="Search by name, slug, or url"
-        aria-label="Search monitors"
-      />
-      <label
-        v-if="user && canManageServices"
-        class="label cursor-pointer gap-2 text-sm"
-      >
-        <input v-model="showRemoved" type="checkbox" class="switch switch-sm" />
-        Show removed
-      </label>
-      <span v-if="pending" class="loading loading-spinner loading-sm opacity-60" />
-      <span v-else-if="search" class="text-xs opacity-60">
-        {{ filtered.length }} match{{ filtered.length === 1 ? '' : 'es' }}
-      </span>
-    </div>
+      <div class="mx-auto max-w-7xl px-4 pt-7 pb-16 sm:px-6 lg:px-8">
+        <div class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+          <div class="min-w-0">
+            <div class="flex items-center gap-2.5">
+              <span class="grid size-10 place-items-center rounded-xl bg-primary/10 text-primary">
+                <AppIcon name="radio" class="size-5" />
+              </span>
+              <div>
+                <div class="flex flex-wrap items-center gap-2">
+                  <h1 class="text-[1.75rem] leading-tight font-bold tracking-[-0.03em] sm:text-3xl">Monitors</h1>
+                  <span class="badge badge-soft badge-info badge-sm">User monitors</span>
+                </div>
+                <p class="mt-1 max-w-2xl text-sm leading-relaxed text-base-content/50">
+                  <template v-if="!user">
+                    Not every site publishes a status page. Sign in to check your own URLs on a schedule.
+                  </template>
+                  <template v-else-if="canManageServices">
+                    Self-monitored websites from every account, with the URLs they check and their schedule.
+                  </template>
+                  <template v-else>
+                    Websites you check yourself. Each URL is checked on its schedule and keeps its history.
+                  </template>
+                </p>
+              </div>
+            </div>
+          </div>
+          <div class="flex shrink-0 flex-wrap items-center gap-2">
+            <NuxtLink v-if="user && allMonitors.length" to="/monitors/new" class="btn btn-primary btn-sm h-10 gap-1.5 px-4">
+              <AppIcon name="plus" class="size-4" />
+              Monitor a website
+            </NuxtLink>
+          </div>
+        </div>
+
+        <section v-if="user && allMonitors.length" class="mt-6 rounded-2xl border border-base-300 bg-base-100 shadow-sm" aria-label="Monitor filters">
+          <div class="flex flex-col gap-3 p-3.5 sm:flex-row sm:items-center sm:justify-between sm:p-4">
+            <label class="relative block min-w-0 flex-1 sm:max-w-sm">
+              <span class="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-base-content/35">
+                <AppIcon name="search" class="size-4" />
+              </span>
+              <input
+                v-model="search"
+                type="search"
+                class="input h-10 w-full pl-9 text-sm"
+                placeholder="Search by name, slug, or url"
+                aria-label="Search monitors"
+                autocomplete="off"
+              />
+            </label>
+            <div class="flex flex-wrap items-center gap-3">
+              <label v-if="user && canManageServices" class="flex cursor-pointer items-center gap-2 text-xs font-medium text-base-content/60">
+                <input v-model="showRemoved" type="checkbox" class="checkbox checkbox-sm checkbox-primary" />
+                Show removed
+              </label>
+              <span v-if="pending" class="loading loading-spinner loading-sm opacity-60" />
+              <span v-else class="text-xs font-medium text-base-content/45" aria-live="polite">
+                {{ filtered.length }} {{ filtered.length === 1 ? 'monitor' : 'monitors' }}
+              </span>
+            </div>
+          </div>
+        </section>
 
     <p v-if="user && actionNotice" role="status" class="alert alert-success mb-4">
       {{ actionNotice }}
@@ -322,8 +355,18 @@ async function onChanged() {
     <MonitorIntro v-else-if="!user" />
     <MonitorIntro v-else-if="!allMonitors.length" signed-in />
     <template v-else>
-      <div v-if="filtered.length" class="hidden overflow-x-auto rounded-box border border-base-300 bg-base-100 shadow-sm md:block">
-        <table class="table">
+      <section class="mt-4 overflow-hidden rounded-2xl border border-base-300 bg-base-100 shadow-sm" aria-labelledby="monitors-table-title">
+        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-base-300/70 px-4 py-3.5 sm:px-5">
+          <div class="min-w-0">
+            <h2 id="monitors-table-title" class="text-sm font-bold tracking-tight">Monitor list</h2>
+            <p class="mt-0.5 text-[11px] text-base-content/45">Each URL is checked on its own schedule.</p>
+          </div>
+          <p class="text-xs font-medium text-base-content/45" aria-live="polite">
+            Showing {{ filtered.length }} of {{ allMonitors.length }} monitors
+          </p>
+        </div>
+      <div v-if="filtered.length" class="hidden overflow-x-auto md:block">
+        <table class="admin-table w-full text-left">
           <thead>
             <tr>
               <th>Monitor</th>
@@ -395,7 +438,7 @@ async function onChanged() {
                 <LiveAgo :at="m.updatedAt" />
               </td>
               <td>
-                <div class="flex justify-end">
+                <div class="flex items-center justify-end whitespace-nowrap">
                   <ServiceActions
                     :service="m"
                     :can-edit="canManageServices || ownsMonitor(m)"
@@ -478,11 +521,11 @@ async function onChanged() {
         </table>
       </div>
 
-      <ul v-if="filtered.length" class="flex flex-col gap-3 md:hidden">
+      <ul v-if="filtered.length" class="flex flex-col gap-3 p-3 md:hidden">
         <li
           v-for="m in filtered"
           :key="m.slug"
-          class="rounded-box border border-base-300 bg-base-100 p-4 shadow-sm"
+          class="rounded-xl border border-base-300 bg-base-100 p-4 shadow-sm"
         >
           <div class="flex items-start justify-between gap-3">
             <div class="min-w-0">
@@ -613,16 +656,20 @@ async function onChanged() {
         </li>
       </ul>
 
-      <p
-        v-if="!filtered.length"
-        class="rounded-box border border-base-300 bg-base-100 p-6 text-center text-sm opacity-70 shadow-sm"
-      >
-        <template v-if="search">Nothing matches &ldquo;{{ search }}&rdquo;.</template>
-        <template v-else-if="showRemoved && canManageServices">No monitors here.</template>
-        <template v-else>
-          No monitors yet. Use <strong>Monitor a website</strong> to check your first URL.
-        </template>
-      </p>
+      <div v-if="!filtered.length" class="px-6 py-16 text-center">
+        <span class="mx-auto grid size-12 place-items-center rounded-2xl bg-base-100 text-base-content/35 shadow-sm">
+          <AppIcon name="search" class="size-6" />
+        </span>
+        <h3 class="mt-4 text-base font-bold tracking-tight">
+          <template v-if="search">No monitors match “{{ search }}”</template>
+          <template v-else-if="showRemoved && canManageServices">No monitors here</template>
+          <template v-else>No monitors yet</template>
+        </h3>
+        <p class="mx-auto mt-1 max-w-sm text-sm leading-relaxed text-base-content/50">
+          Use <strong>Monitor a website</strong> to check your first URL.
+        </p>
+      </div>
+      </section>
     </template>
 
     <ServiceEditor
@@ -664,5 +711,7 @@ async function onChanged() {
       @cancel="purging = null"
       @confirm="confirmPurge"
     />
-  </div>
+      </div>
+    </div>
+  </ClientOnly>
 </template>
