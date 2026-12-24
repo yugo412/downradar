@@ -227,7 +227,7 @@ that is up and take every page no other profile could read.
 ## How a vendor is published
 
 The suggest form writes a row with `status = 'proposed'`. A proposed row is not
-polled and has no public page. A moderator opens `/services`, filters to Proposed,
+polled and has no public page. A moderator opens `/manage/services`, filters to Proposed,
 and fills in the url and profile. Leaving the profile empty runs the detect queue
 instead of refusing the row, and the add form has a Detect button that fills the
 picker before anything is saved. A signed in suggester is stored as the row's
@@ -313,7 +313,7 @@ vendor's components, with the same recent changes and alert bell.
 A public monitor appears on `/monitors` and the board labelled `User monitor`,
 with its owner's display name as attribution. A private one is visible only to
 its owner and staff and has no public page, so its detail lives at
-`/services/{slug}`. Staff see monitor rows in the services list with their kind
+`/manage/services/{slug}`. Staff see monitor rows in the services list with their kind
 and owner, and can pause, remove, restore or force delete one, hide a component
 and pin a public monitor. Deleting takes a monitor off the site and keeps its
 history; force delete removes the history too.
@@ -330,15 +330,14 @@ and sitemap; only its owner and staff can see it. It is a separate answer from
 ownership: `owner_id` says who added and looks after a row, so a catalogue service
 can still belong to somebody. `status` says whether it is polled.
 
-`/services` is the service surface: any signed in account can add a service and
-see the ones it owns, while staff see the whole catalogue. A subscriber's row is
+`/services` is the public directory of every published service. `/manage/services`
+is the service surface: any signed in account can add a service and see the ones
+it owns, while staff see the whole catalogue. A subscriber's row is
 saved as `no_match` because they do not pick an adapter; staff keep the address,
 adapter, endpoint, stage and detection queue. The owner edits the other fields,
 and staff can move a service between public and private. A private service has no
-public page, so its detail lives at `/services/{slug}`, excluded from the page
-cache. It also appears on the home page for its owner, marked `private`; that part
-is fetched and merged in the browser so the cached home page stays identical for
-everybody.
+public page, so its detail lives at `/manage/services/{slug}`, excluded from the
+page cache. It appears in the owner's `/manage/services` list, marked `private`.
 
 ## Accounts
 
@@ -444,7 +443,7 @@ before anything is rendered, and the API checks the role again on every call.
 - **Empty responses never become "ok".** Unknown vocabulary maps to `unknown` and
   is recorded in `poll_runs.unknown_statuses` so drift is visible.
 - **The fetch log is staff and owner only.** A vendor's public page and its
-  `/services/{slug}` row list recent `poll_runs`, including detection attempts. A
+  `/manage/services/{slug}` row list recent `poll_runs`, including detection attempts. A
   failed fetch changes no status, so this is the only place a page that stopped
   answering shows up. Staff also see when a refused page will be tried again. On
   the public page the log is rendered in the browser, not into cached HTML.
@@ -477,7 +476,7 @@ backend/                  Go: poller, adapters, store, API
 frontend/                 Nuxt 4 + Vue 3 + TypeScript + DaisyUI
   app/pages/              index, per-vendor, login, account, and the service screens
   app/components/         StatusBadge, the status view, the service form and its dialogs
-  server/middleware/      the api proxy, and the session guard on /services and /account
+  server/middleware/      the api proxy, and the session guard on /manage/services and /account
 
 compose.dev.yml           db, mailpit, api, web
 ```

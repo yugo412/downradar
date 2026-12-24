@@ -124,7 +124,7 @@ async function remove() {
   <div class="mx-auto max-w-6xl px-4 py-8">
     <div class="breadcrumbs text-sm" aria-label="Breadcrumb">
       <ul>
-        <li><NuxtLink to="/">All services</NuxtLink></li>
+        <li><NuxtLink to="/services">All services</NuxtLink></li>
         <li v-if="group">{{ group.name }}</li>
       </ul>
     </div>

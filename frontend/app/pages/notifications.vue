@@ -132,7 +132,7 @@ async function clearAll() {
 function serviceLink(item: FeedNotification) {
   if (!item.serviceSlug) return ''
   return item.serviceVisibility === 'private'
-    ? `/services/${item.serviceSlug}`
+    ? `/manage/services/${item.serviceSlug}`
     : `/${item.serviceSlug}`
 }
 

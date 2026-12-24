@@ -1,361 +1,610 @@
 <script setup lang="ts">
-import type { AccountAlert, Vendor } from '~/types/api'
+import type { Vendor, VendorDetail } from '~/types/api'
 
-const { data, error } = await useFetch<{ vendors: Vendor[]; count: number }>('/api/v1/vendors')
-
-// The catalogue is rendered on the server and then cached for a minute, so a
-// private service must never be part of it: the owner's own services are
-// fetched and merged in the browser instead. A cached page therefore stays
-// public, no matter who loaded it.
-const { user, loaded } = useAuth()
-const myVendors = ref<Vendor[]>([])
-
-watch(
-  [loaded, user],
-  async () => {
-    if (!loaded.value || !user.value) {
-      myVendors.value = []
-      return
-    }
-    try {
-      const res = await $fetch<{ vendors: Vendor[] }>('/api/v1/services/mine')
-      myVendors.value = res.vendors
-    } catch {
-      myVendors.value = []
-    }
-  },
-  { immediate: true },
-)
-
-const catalogueSlugs = computed(() => new Set((data.value?.vendors ?? []).map((v) => v.slug)))
-
-// The services this account added, private or published: a card for one of them
-// opens the owner's own view of it, which is where the fetch log and the edit
-// button are. One of them that is not in the catalogue is the private one, and
-// its card says so.
-const ownedSlugs = computed(() => new Set(myVendors.value.map((v) => v.slug)))
-
-const privateSlugs = computed(
-  () =>
-    new Set(
-      myVendors.value.filter((v) => !catalogueSlugs.value.has(v.slug)).map((v) => v.slug),
-    ),
-)
-
-// A row that is in the catalogue has a public page, so its card goes there even
-// when the reader owns it. Only a private row, which has no public page, opens
-// the signed in view.
-function vendorLink(v: Vendor) {
-  return privateSlugs.value.has(v.slug) ? `/services/${v.slug}` : `/${v.slug}`
+interface Change {
+  id: number
+  vendorSlug: string
+  vendorName: string
+  component?: string
+  from?: string
+  to: string
+  changedAt: string
 }
 
-// How a card says the person reading it already watches that service: the bell
-// the site marks an alert with, in the colour of what the alert is doing. A
-// paused alert is still an alert, so the bell stays and says which it is.
-const marks = ref<Map<string, { label: string; cls: string }>>(new Map())
-
-const MARKS: Record<string, { label: string; cls: string }> = {
-  active: { label: 'You get alerts for this service', cls: 'text-success' },
-  paused: { label: 'Your alerts for this service are paused', cls: 'opacity-40' },
+interface RecentIncident {
+  key: string
+  vendorSlug: string
+  vendorName: string
+  vendorCategory: string
+  vendorStatus: string
+  name: string
+  status: string
+  impact?: string
+  startedAt: string
+  resolvedAt?: string | null
+  url?: string
+  degradedComponents: number
 }
 
-// Read from the account's own alerts once the page is up, because the catalogue
-// itself is cached and served to everyone: nothing about one account can be in
-// that HTML.
-watch(
-  [loaded, user],
+type SuggestionKind = 'service' | 'region' | 'monitor' | 'group' | 'all'
+
+interface Suggestion {
+  key: string
+  kind: SuggestionKind
+  label: string
+  meta: string
+  code?: string
+  status?: string
+  to?: string | { path: string; query?: Record<string, string> }
+}
+
+const INCIDENT_STATES = ['degraded', 'partial', 'major']
+
+const { data, error, refresh } = await useFetch<{ vendors: Vendor[]; count: number }>(
+  '/api/v1/vendors',
+)
+
+// The change feed is not drawn on the page any more. It is read to find the
+// services that changed recently, which is how the newest incidents are found
+// without asking every service in the catalogue for its detail.
+const { data: changes, refresh: refreshChanges } = await useFetch<{ changes: Change[] }>(
+  '/api/v1/changes',
+  { query: { limit: 20 } },
+)
+
+const requestFetch = useRequestFetch()
+
+// Incidents are only exposed on a service detail. Recent changes and current
+// trouble narrow that down to a handful of services, so the page asks those for
+// their incidents instead of fetching the whole catalogue one row at a time.
+const {
+  data: incidents,
+  refresh: refreshIncidents,
+  pending: incidentsPending,
+} = await useAsyncData<RecentIncident[]>(
+  'index-recent-incidents',
   async () => {
-    if (!loaded.value || !user.value) {
-      marks.value = new Map()
-      return
-    }
-    try {
-      const res = await $fetch<{ alerts: AccountAlert[] }>('/api/v1/auth/alerts')
-      const next = new Map<string, { label: string; cls: string }>()
-      for (const alert of res.alerts) {
-        // A row that was ended is not something they are watching any more.
-        const mark = alert.state === 'unsubscribed' ? undefined : MARKS[alert.state]
-        if (mark) next.set(alert.vendorSlug, mark)
+    const publicVendors = data.value?.vendors ?? []
+    const bySlug = new Map(publicVendors.map((vendor) => [vendor.slug, vendor]))
+    const candidates = new Map<string, Vendor>()
+
+    for (const vendor of publicVendors) {
+      if (INCIDENT_STATES.includes(vendor.status) || vendor.pinned) {
+        candidates.set(vendor.slug, vendor)
       }
-      marks.value = next
-    } catch {
-      // Nothing worth saying on the index: the cards go on without a bell.
-      marks.value = new Map()
     }
+    for (const change of (changes.value?.changes ?? []).slice(0, 20)) {
+      const vendor = bySlug.get(change.vendorSlug)
+      if (vendor) candidates.set(vendor.slug, vendor)
+    }
+
+    const list = [...candidates.values()].slice(0, 12)
+    const details = await Promise.allSettled(
+      list.map((vendor) => requestFetch<VendorDetail>(`/api/v1/vendors/${vendor.slug}`)),
+    )
+
+    const rows: RecentIncident[] = []
+    details.forEach((result, index) => {
+      if (result.status !== 'fulfilled') return
+      const vendor = list[index]
+      if (!vendor) return
+
+      for (const incident of result.value.incidents ?? []) {
+        if (!incident.startedAt) continue
+        rows.push({
+          key: `${vendor.slug}-${incident.sourceId}`,
+          vendorSlug: vendor.slug,
+          vendorName: vendor.name,
+          vendorCategory: vendor.category || 'service',
+          vendorStatus: vendor.status,
+          name: incident.name,
+          status: incident.status,
+          impact: incident.impact,
+          startedAt: incident.startedAt,
+          resolvedAt: incident.resolvedAt,
+          url: incident.url,
+          degradedComponents: vendor.degradedComponents,
+        })
+      }
+    })
+
+    // A service with a burst of incidents should not fill the whole card. Keep
+    // up to two open incidents and the newest resolved one per service, then
+    // put the open ones first and let the newest win inside each group.
+    const byVendor = new Map<string, RecentIncident[]>()
+    for (const row of rows) {
+      const list = byVendor.get(row.vendorSlug) ?? []
+      list.push(row)
+      byVendor.set(row.vendorSlug, list)
+    }
+
+    const timeOf = (incident: RecentIncident) =>
+      Date.parse(incident.resolvedAt ?? incident.startedAt)
+
+    const picked: RecentIncident[] = []
+    for (const list of byVendor.values()) {
+      const open = list
+        .filter((incident) => !incident.resolvedAt)
+        .sort((a, b) => timeOf(b) - timeOf(a))
+        .slice(0, 2)
+      const resolved = list
+        .filter((incident) => incident.resolvedAt)
+        .sort((a, b) => timeOf(b) - timeOf(a))
+        .slice(0, 1)
+      picked.push(...open, ...resolved)
+    }
+
+    return picked
+      .sort((a, b) => {
+        const aResolved = a.resolvedAt ? 1 : 0
+        const bResolved = b.resolvedAt ? 1 : 0
+        if (aResolved !== bResolved) return aResolved - bResolved
+        return timeOf(b) - timeOf(a)
+      })
+      .slice(0, 6)
   },
-  { immediate: true },
+  { default: () => [] },
 )
 
-const route = useRoute()
-const router = useRouter()
+const vendors = computed(() => data.value?.vendors ?? [])
 
-// The chips and the order live in the query string, the way the services and the
-// users screens keep theirs, so a view can be shared, bookmarked or come back with
-// the back button. Whatever the URL carries when the page opens is what the list
-// starts with.
-function chosenStates(raw: unknown): string[] {
-  return String(raw ?? '')
-    .split(',')
-    .map((state) => state.trim())
-    .filter((state) => HEALTH_STATES.includes(state))
-}
-
-// ?state=degraded,partial. A state nobody knows is dropped, so a hand-edited URL
-// narrows to what the page can show rather than to an empty list.
-const statusFilter = ref(chosenStates(route.query.state))
-
-// Worst first is what the page opens with; ?sort=name is the alphabetical order
-// the toggle turns on.
-const worstFirst = ref(String(route.query.sort ?? '') !== 'name')
-
-// Narrowing to the services the person already watches. Unlike the chips beside
-// it this one is not in the address: the bells are read from the account's own
-// alerts in the browser, and a link carrying it would narrow to whoever opened
-// it, or to nothing at all for a guest. It is dropped with a reload instead.
-const subscribedOnly = ref(false)
-
-// The same kind of chip for the services this account added, with the same
-// reason for staying out of the address.
-const mineOnly = ref(false)
-
-// Signing out leaves nothing to narrow to, and a filter left on would empty the
-// page with no chip in sight to turn it off.
-watch(user, () => {
-  subscribedOnly.value = false
-  mineOnly.value = false
-})
-
-// The desktop chip row's reset drops the state chips; these two are not states,
-// so they are dropped here. The mobile sheet clears all three itself.
-function clearChips() {
-  subscribedOnly.value = false
-  mineOnly.value = false
-}
-
-// The inputs are bound to a local ref, not to the route query. The address is
-// written asynchronously, so reading the value back from the URL while typing
-// re-renders the field with a stale value and swallows keystrokes. The URL is
-// updated separately and debounced, so a search is still shareable.
-const queryInput = ref(String(route.query.q ?? ''))
-const query = computed(() => queryInput.value)
-
-// The URL follows the page, so the view on screen is the one that can be linked
-// to. The default order is left out, so a plain view keeps a plain address, and
-// nothing is written when the address already says what the page shows.
-function syncUrl() {
-  const params: Record<string, string> = {}
-  const search = queryInput.value.trim()
-  if (search) params.q = search
-  if (statusFilter.value.length) params.state = statusFilter.value.join(',')
-  if (!worstFirst.value) params.sort = 'name'
-
-  const current = route.query
-  const keys = Object.keys(params)
-  const unchanged =
-    keys.length === Object.keys(current).length &&
-    keys.every((key) => String(current[key] ?? '') === params[key])
-  if (!unchanged) router.replace({ query: params })
-}
-
-let urlSyncTimer: ReturnType<typeof setTimeout> | undefined
-watch(queryInput, () => {
-  clearTimeout(urlSyncTimer)
-  urlSyncTimer = setTimeout(syncUrl, 250)
-})
-
-onBeforeUnmount(() => clearTimeout(urlSyncTimer))
-
-watch([statusFilter, worstFirst], syncUrl)
-
-// Follow the URL when it changes from somewhere else, such as the back button or
-// a shared link, without fighting the clicks and the typing above. Each one is
-// compared before it is written, or the page would answer its own replace with
-// another one.
-watch(
-  () => route.query,
-  (value) => {
-    const search = String(value.q ?? '')
-    if (search !== queryInput.value.trim()) queryInput.value = search
-
-    const states = chosenStates(value.state)
-    if (states.join(',') !== statusFilter.value.join(',')) statusFilter.value = states
-
-    const worst = String(value.sort ?? '') !== 'name'
-    if (worst !== worstFirst.value) worstFirst.value = worst
-  },
-)
-
-const vendors = computed<Vendor[]>(() => {
-  const catalogue = data.value?.vendors ?? []
-  // A service the viewer published is in the catalogue and in their own list.
-  // The catalogue copy is the one that keeps it from being drawn twice.
-  return [...catalogue, ...myVendors.value.filter((v) => !catalogueSlugs.value.has(v.slug))]
-})
-
-// The cards count the same list the chips filter. The old /stats call was a
-// second read of the same rows, and it left pinned and private rows out while
-// the chips counted them.
+// The pulse counts the same list the cards do. Maintenance is kept apart from
+// operational because a planned window is not a healthy reading, and unknown is
+// kept apart from an outage because no reading is not the same as a bad one.
 const stats = computed(() => {
-  let healthy = 0
+  let operational = 0
   let degraded = 0
-  let down = 0
+  let major = 0
+  let maintenance = 0
+  let unknown = 0
   for (const vendor of vendors.value) {
     switch (vendor.status) {
       case 'ok':
-      case 'maintenance':
-        healthy++
+        operational++
         break
       case 'degraded':
       case 'partial':
         degraded++
         break
       case 'major':
-        down++
+        major++
         break
+      case 'maintenance':
+        maintenance++
+        break
+      default:
+        unknown++
     }
   }
-  return { total: vendors.value.length, healthy, degraded, down }
+  return { total: vendors.value.length, operational, degraded, major, maintenance, unknown }
 })
 
-// The search and the state chips cover the whole catalogue. Pinned rows are
-// still drawn above the stats, but they are part of the same counts: otherwise
-// the cards would say 300 while the chips under them added up to 298.
-const searched = computed(() => {
-  const q = query.value.trim().toLowerCase()
-  if (!q) return vendors.value
-  return vendors.value.filter(
-    (v) =>
-      v.name.toLowerCase().includes(q) ||
-      v.slug.includes(q) ||
-      (v.category ?? '').toLowerCase().includes(q) ||
-      (v.aliases ?? []).some((alias) => alias.toLowerCase().includes(q)),
-  )
-})
-
-const pinnedVendors = computed(() => searched.value.filter((v) => v.pinned))
-const boardVendors = computed(() => searched.value.filter((v) => !v.pinned))
-
-// The badge counts are counted after the search, so the number next to a state
-// always agrees with the cards underneath it.
-const statusOptions = computed(() =>
-  statusCounts(searched.value, (v) => v.status, statusFilter.value),
-)
-
-// The Subscribed chip carries the same kind of number: the services in this list
-// that the person is watching, which is what picking it leaves on screen.
-const subscribedCount = computed(
-  () => searched.value.filter((v) => marks.value.has(v.slug)).length,
-)
-
-const mineCount = computed(
-  () => searched.value.filter((v) => ownedSlugs.value.has(v.slug)).length,
-)
-
-function visibleVendors(list: Vendor[]) {
-  let base = list
-  if (statusFilter.value.length) {
-    base = base.filter((v) => statusFilter.value.includes(v.status))
-  }
-  if (subscribedOnly.value) {
-    base = base.filter((v) => marks.value.has(v.slug))
-  }
-  if (mineOnly.value) {
-    base = base.filter((v) => ownedSlugs.value.has(v.slug))
-  }
-
-  const sorted = [...base].sort((a, b) =>
-    worstFirst.value
-      ? severity(b.status) - severity(a.status) || a.name.localeCompare(b.name)
-      : a.name.localeCompare(b.name),
-  )
-
-  // The mark is carried on the card itself, so a card asks for it once rather
-  // than looking the same service up again in the template.
-  return sorted.map((vendor) => ({ ...vendor, mark: marks.value.get(vendor.slug) ?? null }))
+function share(count: number) {
+  return stats.value.total ? Math.round((count / stats.value.total) * 1000) / 10 : 0
 }
 
-const visible = computed(() => visibleVendors(boardVendors.value))
-const visiblePinned = computed(() => visibleVendors(pinnedVendors.value))
-const shownCount = computed(() => visible.value.length + visiblePinned.value.length)
-
-// A card saying "no match" under a filter that is out of sight is a puzzle, so
-// the pick that emptied the list is named, along with what to do about it.
-const emptyTitle = computed(() =>
-  subscribedOnly.value || mineOnly.value
-    ? 'No service here matches the filters you picked'
-    : 'No service is in the states you picked',
+const operationalShare = computed(() => share(stats.value.operational))
+const pulseLabel = computed(
+  () =>
+    `${operationalShare.value} percent operational, ${share(stats.value.degraded)} percent degraded, ` +
+    `${share(stats.value.major)} percent in major outage, ${share(stats.value.maintenance)} percent in maintenance` +
+    (stats.value.unknown ? `, ${share(stats.value.unknown)} percent unknown` : ''),
 )
 
-const emptyHint = computed(() => {
-  const picked = [subscribedOnly.value ? 'Subscribed' : '', mineOnly.value ? 'My services' : '']
-    .filter(Boolean)
-    .join(' or ')
-
-  if (picked && statusFilter.value.length) {
-    return `Clear the status filter or ${picked} to see the rest of the catalogue.`
+// The newest check in the catalogue, which is the only honest "latest poll" the
+// page can show: each service keeps its own lastPolledAt.
+const latestPollAt = computed(() => {
+  let latest = ''
+  for (const vendor of vendors.value) {
+    if (!vendor.lastPolledAt) continue
+    if (!latest || Date.parse(vendor.lastPolledAt) > Date.parse(latest)) {
+      latest = vendor.lastPolledAt
+    }
   }
-  if (subscribedOnly.value) {
-    return 'You are not watching any of these yet. Open one and use its bell to follow it.'
-  }
-  if (mineOnly.value) {
-    return 'You have not added a service yet. Add one and it appears here once its page can be read.'
-  }
-  return 'Clear the status filter to see the rest of the catalogue.'
+  return latest
 })
 
-type SuggestState = 'idle' | 'sending' | 'sent' | 'exists' | 'error'
-
-const suggestState = ref<SuggestState>('idle')
-const suggestUrl = ref('')
-const suggestMessage = ref('')
-const suggestLink = ref('')
-
-const suggestName = computed({
-  get: () => queryInput.value,
-  set: (value: string) => {
-    queryInput.value = value
-  },
+// A provider is a status page host: every region of one cloud shares the same
+// address, while two different providers do not. It is a real count from the
+// catalogue rather than a hand-kept number in the page.
+const providerCount = computed(() => {
+  const hosts = new Set<string>()
+  for (const vendor of vendors.value) {
+    if (vendor.kind === 'monitor' || !vendor.url) continue
+    try {
+      hosts.add(new URL(vendor.url).host)
+    } catch {
+      // A malformed address has no host to count.
+    }
+  }
+  return hosts.size
 })
 
-watch(query, () => {
-  if (suggestState.value === 'sending') return
-  suggestState.value = 'idle'
-  suggestMessage.value = ''
-  suggestLink.value = ''
+const monitorCount = computed(() => vendors.value.filter((v) => v.kind === 'monitor').length)
+
+const incidentVendors = computed(() =>
+  vendors.value
+    .filter((v) => INCIDENT_STATES.includes(v.status))
+    .sort((a, b) => severity(b.status) - severity(a.status) || a.name.localeCompare(b.name)),
+)
+
+const pinnedVendors = computed(() =>
+  vendors.value
+    .filter((v) => v.pinned)
+    .sort((a, b) => severity(b.status) - severity(a.status) || a.name.localeCompare(b.name)),
+)
+
+// A card names the provider from the group staff put the service in, then its
+// category, and finally its kind. The region code follows when the service is
+// regional; a global service says so rather than leaving the line empty.
+function vendorProvider(vendor: Vendor) {
+  return vendor.groupName || vendor.category || (vendor.kind === 'monitor' ? 'User monitor' : 'Service')
+}
+
+function vendorRegion(vendor: Vendor) {
+  return serviceRegionCode(vendor)
+}
+
+// The suggestions show the services a reader is most likely looking for: the
+// pinned and incident rows, which are the ones the page is already drawing
+// attention to. They are names from the API, not a hand-kept shortlist.
+const searchHints = computed(() => {
+  const seen = new Set<string>()
+  const hints: Vendor[] = []
+  for (const vendor of [...incidentVendors.value, ...pinnedVendors.value]) {
+    if (seen.has(vendor.slug)) continue
+    seen.add(vendor.slug)
+    hints.push(vendor)
+    if (hints.length === 5) break
+  }
+  return hints
 })
 
-async function submitSuggestion() {
-  suggestState.value = 'sending'
-  suggestMessage.value = ''
-  suggestLink.value = ''
+/* ---------- Hero search and autocomplete ---------- */
 
-  try {
-    await $fetch<{ status: string; slug: string }>('/api/v1/suggest', {
-      method: 'POST',
-      body: { name: suggestName.value, url: suggestUrl.value },
+const searchRoot = ref<HTMLElement | null>(null)
+const searchField = ref<HTMLInputElement | null>(null)
+const queryInput = ref('')
+const suggestionsOpen = ref(false)
+const activeSuggestion = ref(-1)
+
+const suggestions = computed<Suggestion[]>(() => {
+  const raw = queryInput.value.trim()
+  if (!raw) return []
+
+  const tokens = raw.toLowerCase().split(/\s+/).filter(Boolean)
+  const matchText = (value: string) => tokens.every((token) => value.includes(token))
+
+  const vendorMatches = vendors.value
+    .filter((vendor) =>
+      matchText(
+        [vendor.name, vendor.slug, vendor.category ?? '', ...(vendor.aliases ?? [])]
+          .join(' ')
+          .toLowerCase(),
+      ),
+    )
+    .slice(0, 5)
+    .map((vendor): Suggestion => {
+      const code = serviceRegionCode(vendor)
+      const kind: SuggestionKind =
+        vendor.kind === 'monitor' ? 'monitor' : code ? 'region' : 'service'
+      return {
+        key: `vendor-${vendor.slug}`,
+        kind,
+        label: vendor.name,
+        meta: `${kind === 'region' ? 'Region' : kind === 'monitor' ? 'Monitor' : 'Service'} · ${vendorProvider(vendor)}${
+          code ? ` · ${code}` : ''
+        }`,
+        code,
+        status: vendor.status,
+        to: `/${vendor.slug}`,
+      }
     })
-    suggestState.value = 'sent'
-  } catch (err: unknown) {
-    const data = (err as { data?: { error?: string; vendorSlug?: string } })?.data
 
-    if (data?.vendorSlug) {
-      suggestState.value = 'exists'
-      suggestMessage.value = errorMessage(data.error, 'That service has already been suggested.')
-      suggestLink.value = `/${data.vendorSlug}`
-    } else {
-      suggestState.value = 'error'
-      suggestMessage.value = errorMessage(
-        data?.error,
-        'Could not send the suggestion. Please try again.',
-      )
-    }
+  const categories = new Map<string, number>()
+  for (const vendor of vendors.value) {
+    const category = (vendor.category ?? '').trim()
+    if (!category) continue
+    categories.set(category, (categories.get(category) ?? 0) + 1)
+  }
+  const groupMatches = [...categories.entries()]
+    .filter(([category]) => matchText(category.toLowerCase()))
+    .slice(0, 2)
+    .map(
+      ([category, count]): Suggestion => ({
+        key: `group-${category}`,
+        kind: 'group',
+        label: `${category} services`,
+        meta: `Group · ${count} service${count === 1 ? '' : 's'}`,
+        to: { path: '/services', query: { group: category } },
+      }),
+    )
+
+  return [
+    ...vendorMatches,
+    ...groupMatches,
+    {
+      key: 'all',
+      kind: 'all',
+      label: `View all results for “${raw}”`,
+      meta: 'Open the service directory',
+      to: { path: '/services', query: { q: raw } },
+    },
+  ]
+})
+
+function suggestionIcon(suggestion: Suggestion) {
+  switch (suggestion.kind) {
+    case 'region':
+      return 'cloud'
+    case 'group':
+      return 'layers'
+    case 'monitor':
+      return 'radio'
+    case 'all':
+      return 'search'
+    default:
+      return 'globe'
   }
 }
+
+function openSuggestions() {
+  if (!queryInput.value.trim()) {
+    suggestionsOpen.value = false
+    return
+  }
+  suggestionsOpen.value = true
+  activeSuggestion.value = suggestions.value.length ? 0 : -1
+}
+
+function closeSuggestions() {
+  suggestionsOpen.value = false
+  activeSuggestion.value = -1
+}
+
+function onSearchInput() {
+  suggestionsOpen.value = Boolean(queryInput.value.trim())
+  activeSuggestion.value = suggestions.value.length ? 0 : -1
+}
+
+function onSearchKeydown(event: KeyboardEvent) {
+  if (event.key === 'Escape') {
+    if (suggestionsOpen.value) {
+      event.preventDefault()
+      closeSuggestions()
+    }
+    return
+  }
+
+  if (event.key === 'Tab') {
+    closeSuggestions()
+    return
+  }
+
+  if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+    if (!suggestionsOpen.value) openSuggestions()
+    if (!suggestionsOpen.value || !suggestions.value.length) return
+
+    event.preventDefault()
+    const last = suggestions.value.length - 1
+    if (event.key === 'ArrowDown') {
+      activeSuggestion.value = activeSuggestion.value >= last ? 0 : activeSuggestion.value + 1
+    } else {
+      activeSuggestion.value = activeSuggestion.value <= 0 ? last : activeSuggestion.value - 1
+    }
+    return
+  }
+
+  if (event.key === 'Enter' && suggestionsOpen.value) {
+    event.preventDefault()
+    const picked = suggestions.value[activeSuggestion.value] ?? suggestions.value[0]
+    if (picked) void chooseSuggestion(picked)
+  }
+}
+
+watch(suggestions, (list) => {
+  if (!list.length) {
+    closeSuggestions()
+    return
+  }
+  if (activeSuggestion.value >= list.length) activeSuggestion.value = list.length - 1
+})
+
+async function chooseSuggestion(suggestion: Suggestion) {
+  closeSuggestions()
+  if (suggestion.to) await navigateTo(suggestion.to)
+}
+
+async function viewAllResults() {
+  closeSuggestions()
+  const search = queryInput.value.trim()
+  await navigateTo({ path: '/services', query: search ? { q: search } : {} })
+}
+
+function clearSearch() {
+  queryInput.value = ''
+  closeSuggestions()
+  void nextTick(() => searchField.value?.focus())
+}
+
+function onDocumentPointer(event: PointerEvent) {
+  if (!searchRoot.value) return
+  if (!searchRoot.value.contains(event.target as Node)) closeSuggestions()
+}
+
+onMounted(() => document.addEventListener('pointerdown', onDocumentPointer))
+onBeforeUnmount(() => document.removeEventListener('pointerdown', onDocumentPointer))
+
+/* ---------- Refresh ---------- */
+
+const refreshing = ref(false)
+
+async function onRefresh() {
+  if (refreshing.value) return
+  refreshing.value = true
+  try {
+    await Promise.all([refresh(), refreshChanges()])
+    await refreshIncidents()
+  } finally {
+    refreshing.value = false
+  }
+}
+
+/* ---------- Latest incidents ---------- */
+
+type IncidentTone = 'success' | 'warning' | 'error'
+
+function incidentTone(incident: RecentIncident): IncidentTone {
+  if (incident.resolvedAt) return 'success'
+  if (
+    incident.vendorStatus === 'major' ||
+    ['critical', 'major'].includes((incident.impact ?? '').toLowerCase())
+  ) {
+    return 'error'
+  }
+  return 'warning'
+}
+
+function incidentLabel(incident: RecentIncident) {
+  switch (incidentTone(incident)) {
+    case 'success':
+      return 'Resolved'
+    case 'error':
+      return 'Major outage'
+    default:
+      return 'Degraded'
+  }
+}
+
+function incidentBadgeClass(incident: RecentIncident) {
+  switch (incidentTone(incident)) {
+    case 'success':
+      return 'badge-success'
+    case 'error':
+      return 'badge-error'
+    default:
+      return 'badge-warning'
+  }
+}
+
+function incidentTileClass(incident: RecentIncident) {
+  switch (incidentTone(incident)) {
+    case 'success':
+      return 'bg-success/10 text-success'
+    case 'error':
+      return 'bg-error/10 text-error'
+    default:
+      return 'bg-warn-soft text-warn-strong'
+  }
+}
+
+function incidentIcon(incident: RecentIncident) {
+  switch (incidentTone(incident)) {
+    case 'success':
+      return 'circle-check'
+    case 'error':
+      return 'alert-triangle'
+    default:
+      return 'activity'
+  }
+}
+
+function incidentTime(incident: RecentIncident) {
+  return incident.resolvedAt || incident.startedAt
+}
+
+function incidentDuration(incident: RecentIncident) {
+  if (!incident.resolvedAt) return ''
+  const minutes = Math.max(
+    1,
+    Math.round((Date.parse(incident.resolvedAt) - Date.parse(incident.startedAt)) / 60000),
+  )
+  if (minutes < 60) return `${minutes} min`
+  const hours = Math.floor(minutes / 60)
+  const rest = minutes % 60
+  return rest ? `${hours} h ${rest} min` : `${hours} h`
+}
+
+function incidentMeta(incident: RecentIncident) {
+  if (incident.resolvedAt) {
+    return `${incident.vendorName} · Resolved in ${incidentDuration(incident)}`
+  }
+  if (incident.degradedComponents > 0) {
+    return `${incident.vendorName} · ${incident.degradedComponents} component${
+      incident.degradedComponents === 1 ? '' : 's'
+    } affected`
+  }
+  return `${incident.vendorName} · open incident`
+}
+
+function incidentHref(incident: RecentIncident) {
+  return `/${incident.vendorSlug}?tab=incidents`
+}
+
+/* ---------- Developer endpoints ---------- */
+
+const { siteUrl } = useRuntimeConfig().public
+const configuredBase = siteUrl.replace(/\/+$/, '')
+// The docs show the public site address even while the dev stack runs on
+// localhost, because a copied endpoint has to be one a reader can call.
+const docsBase = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(configuredBase)
+  ? 'https://downradar.info'
+  : configuredBase
+const mcpEndpoint = `${docsBase}/api/v1/mcp`
+const apiExample = `curl -s ${docsBase}/api/v1/vendors`
+const apiResponse = `{
+  "count": 2,
+  "vendors": [
+    {
+      "slug": "cloudflare",
+      "name": "Cloudflare",
+      "status": "degraded",
+      "components": 480,
+      "degradedComponents": 53,
+      "lastPolledAt": "2026-12-24T01:55:22Z"
+    },
+    {
+      "slug": "github",
+      "name": "GitHub",
+      "status": "ok",
+      "components": 27,
+      "degradedComponents": 0,
+      "lastPolledAt": "2026-12-24T01:55:20Z"
+    }
+  ]
+}`
+const mcpConfig = `{
+  "mcpServers": {
+    "downradar": {
+      "type": "http",
+      "url": "${mcpEndpoint}"
+    }
+  }
+}`
+
+const copiedKey = ref('')
+let copyTimer: ReturnType<typeof setTimeout> | undefined
+
+async function copyText(text: string, key: string) {
+  if (!import.meta.client) return
+  try {
+    await navigator.clipboard.writeText(text)
+    copiedKey.value = key
+    clearTimeout(copyTimer)
+    copyTimer = setTimeout(() => {
+      if (copiedKey.value === key) copiedKey.value = ''
+    }, 1800)
+  } catch {
+    // A browser that refuses the clipboard leaves the button as it was.
+  }
+}
+
+onBeforeUnmount(() => clearTimeout(copyTimer))
 
 useSeoMeta({
-  title: 'Real-time status of popular services',
+  title: 'Is it down right now? Live status of popular services',
   description:
-    'Aggregated status of popular services, taken from official status pages and user-run HTTP monitors. See what is down right now.',
+    'Live status of popular services from official status pages and user-run HTTP monitors. See what is degraded before your users do.',
   ogTitle: 'DownRadar — is it down right now?',
   ogDescription:
     'Live status of popular services, from official status pages and user-run HTTP monitors.',
@@ -364,300 +613,855 @@ useSeoMeta({
 </script>
 
 <template>
-  <div class="mx-auto max-w-6xl px-4 py-8">
-    <section class="mb-8">
-      <h1 class="text-3xl font-bold tracking-tight">Is it down right now?</h1>
-      <p class="mt-2 opacity-70">
-        Status taken from official status pages and user-run HTTP monitors. No crowdsourced
-        guessing.
-      </p>
-    </section>
-
-    <!-- What staff put in front of the board. It sits above the counts on
-         purpose: a pinned service is the first thing a reader should see. -->
-    <section
-      v-if="visiblePinned.length"
-      class="mb-8 rounded-box border border-primary/40 bg-primary/5 p-4 shadow-sm sm:p-5"
-    >
-      <div class="flex flex-wrap items-center gap-2">
-        <span class="badge badge-primary badge-sm">Pinned</span>
-        <h2 class="text-sm font-semibold">Services under special attention</h2>
-      </div>
-      <div class="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        <NuxtLink
-          v-for="v in visiblePinned"
-          :key="v.slug"
-          :to="vendorLink(v)"
-          class="flex items-center gap-3 rounded-box border border-base-300 bg-base-100 p-3 transition-colors hover:border-primary"
-        >
-          <VendorLogo :src="v.logoUrl" :name="v.name" :size="32" />
-          <div class="min-w-0 flex-1">
-            <p class="truncate font-medium">{{ v.name }}</p>
-            <p v-if="v.kind !== 'monitor'" class="text-xs opacity-60">
-              {{ v.category || 'service' }}
-            </p>
-          </div>
-          <StatusBadge :status="v.status" size="xs" />
-        </NuxtLink>
-      </div>
-    </section>
-
-    <section
-      v-if="vendors.length"
-      class="stats stats-vertical sm:stats-horizontal w-full mb-8 bg-base-100 border border-base-300 rounded-box shadow-sm"
-    >
-      <div class="stat">
-        <div class="stat-title">Monitored</div>
-        <div class="stat-value text-2xl">{{ stats.total }}</div>
-      </div>
-      <div class="stat">
-        <div class="stat-title">Operational</div>
-        <div class="stat-value text-2xl text-success">{{ stats.healthy }}</div>
-      </div>
-      <div class="stat">
-        <div class="stat-title">Degraded</div>
-        <div class="stat-value text-2xl text-warning">{{ stats.degraded }}</div>
-      </div>
-      <div class="stat">
-        <div class="stat-title">Major outage</div>
-        <div class="stat-value text-2xl text-error">{{ stats.down }}</div>
-      </div>
-    </section>
-
-    <section class="mb-6 flex flex-col gap-3 md:flex-row md:items-center">
-      <div class="relative w-full md:flex-1">
-        <svg
-          xmlns="http://www.w3.org/2000/svg"
-          class="pointer-events-none absolute left-3 top-1/2 z-10 h-4 w-4 -translate-y-1/2 opacity-50"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          aria-hidden="true"
-        >
-          <circle cx="11" cy="11" r="7" />
-          <path d="m20 20-3.5-3.5" />
+  <div>
+    <!-- Hero -->
+    <section class="hero-surface">
+      <div class="hero-decor" aria-hidden="true">
+        <div class="hero-grid"></div>
+        <svg class="hero-rings" viewBox="0 0 720 720">
+          <circle cx="360" cy="360" r="128" />
+          <circle cx="360" cy="360" r="208" />
+          <circle cx="360" cy="360" r="292" />
+          <circle cx="360" cy="360" r="356" />
+          <circle class="blip" cx="484" cy="248" r="5" />
+          <circle class="blip" cx="254" cy="414" r="4" opacity=".65" />
         </svg>
-        <input
-          v-model="queryInput"
-          type="search"
-          placeholder="Search a service, e.g. strava"
-          aria-label="Search services"
-          class="input input-bordered w-full pl-9"
-        />
       </div>
 
-      <div role="group" aria-label="Sort services" class="join w-full md:w-auto">
-        <button
-          type="button"
-          class="btn join-item flex-1 md:flex-none"
-          :class="worstFirst ? 'btn-primary' : 'bg-base-100'"
-          :aria-pressed="worstFirst"
-          @click="worstFirst = true"
-        >
-          Problems first
-        </button>
-        <button
-          type="button"
-          class="btn join-item flex-1 md:flex-none"
-          :class="worstFirst ? 'bg-base-100' : 'btn-primary'"
-          :aria-pressed="!worstFirst"
-          @click="worstFirst = false"
-        >
-          Name A–Z
-        </button>
-      </div>
-    </section>
-
-    <!-- A narrow screen gets one trigger and a sheet, because the states and
-         the account's own filters do not fit a row there. From md up the chips
-         stay in view, which is faster when there is room for them. The account's
-         own filters only appear for somebody signed in: a guest typed an
-         address, not an account, so there is nothing of theirs to narrow to.
-         They wait for the account's own rows to be read in the browser, and an
-         option with nothing under it is not shown, the same way a state no card
-         is in is not. -->
-    <div class="mb-6">
-      <CatalogueFilter
-        v-model="statusFilter"
-        v-model:mine="mineOnly"
-        v-model:subscribed="subscribedOnly"
-        :statuses="statusOptions"
-        :mine-count="mineCount"
-        :subscribed-count="subscribedCount"
-        :show-mine="!!user && (!!mineCount || mineOnly)"
-        :show-subscribed="!!user && (!!subscribedCount || subscribedOnly)"
-        :result-count="shownCount"
-        label="Filter services"
-        class="md:hidden"
-      />
-
-      <StatusFilter
-        v-model="statusFilter"
-        :statuses="statusOptions"
-        label="Filter services"
-        class="hidden md:flex"
-        @clear="clearChips"
-      >
-        <FilterChip
-          v-if="user && (mineCount || mineOnly)"
-          v-model="mineOnly"
-          label="My services"
-          :count="mineCount"
-        />
-        <FilterChip
-          v-if="user && (subscribedCount || subscribedOnly)"
-          v-model="subscribedOnly"
-          label="Subscribed"
-          :count="subscribedCount"
-        />
-      </StatusFilter>
-    </div>
-
-    <div v-if="error" role="alert" class="alert alert-error">
-      <span>Could not load the status list. The API may still be warming up.</span>
-    </div>
-
-    <div v-else-if="!vendors.length" class="flex items-center gap-3 py-16 justify-center opacity-70">
-      <span class="loading loading-spinner" />
-      <span>Waiting for the first poll cycle…</span>
-    </div>
-
-    <template v-else>
-      <div v-if="!searched.length" class="card bg-base-100 border border-base-300">
-        <div class="card-body gap-3">
+      <div class="relative z-10 mx-auto max-w-7xl px-4 pb-8 pt-6 sm:px-6 sm:pb-10 sm:pt-8 lg:px-8">
+        <div class="grid items-center gap-10 lg:grid-cols-[1.15fr_0.85fr] lg:gap-14">
           <div>
-            <h2 class="text-lg font-semibold">No match for “{{ query }}”</h2>
-            <p class="mt-1 text-sm opacity-70">
-              We do not monitor that service yet. Suggest it and we will take a look.
-            </p>
-          </div>
-
-          <div v-if="suggestState === 'sent'" role="status" class="alert alert-success">
-            <div>
-              <p class="font-medium">Thanks, your suggestion was recorded.</p>
-              <p class="text-sm opacity-80">
-                A moderator will review it before it starts being monitored.
-              </p>
-            </div>
-          </div>
-
-          <div v-else-if="suggestState === 'exists'" role="status" class="alert alert-warning">
-            <div>
-              <p class="font-medium">{{ suggestMessage }}</p>
-              <NuxtLink :to="suggestLink" class="link text-sm">Open its status page</NuxtLink>
-            </div>
-          </div>
-
-          <form v-else class="flex flex-col gap-3" @submit.prevent="submitSuggestion">
-            <div class="grid gap-3 sm:grid-cols-2">
-              <label class="form-control w-full">
-                <span class="label-text mb-1 text-sm">Service name</span>
-                <input
-                  v-model="suggestName"
-                  type="text"
-                  class="input input-bordered w-full"
-                  placeholder="e.g. Some Service"
-                  maxlength="80"
-                  required
-                />
-              </label>
-              <label class="form-control w-full">
-                <span class="label-text mb-1 text-sm">Status page URL (optional)</span>
-                <input
-                  v-model="suggestUrl"
-                  type="url"
-                  class="input input-bordered w-full"
-                  placeholder="https://status.example.com"
-                  maxlength="300"
-                />
-              </label>
-            </div>
-
-            <div class="flex flex-wrap items-center gap-3">
-              <button
-                type="submit"
-                class="btn btn-primary btn-sm"
-                :disabled="suggestState === 'sending'"
+            <div
+              class="inline-flex flex-wrap items-center gap-2 rounded-full border border-base-300 bg-base-100/85 px-3 py-1.5 text-xs font-medium text-base-content/65 shadow-sm backdrop-blur"
+            >
+              <span class="live-dot" aria-hidden="true"></span>
+              <strong class="font-semibold text-base-content">
+                {{ stats.total }} services
+              </strong>
+              <span
+                v-if="providerCount"
+                class="text-base-content/50"
+                title="Distinct official status page hosts"
               >
-                <span v-if="suggestState === 'sending'" class="loading loading-spinner loading-xs" />
-                {{ suggestState === 'sending' ? 'Sending…' : 'Suggest this service' }}
-              </button>
-              <span class="text-xs opacity-60">
-                Goes to a review queue, nothing is monitored until it is approved.
+                across {{ providerCount }} providers
               </span>
             </div>
 
-            <p v-if="suggestState === 'error'" class="text-sm text-error">{{ suggestMessage }}</p>
-          </form>
-        </div>
-      </div>
+            <h1
+              class="mt-4 text-[2.6rem] font-extrabold leading-[1.04] tracking-[-0.038em] text-base-content sm:text-6xl"
+            >
+              Is it <span class="text-primary">down</span> right now?
+            </h1>
+            <p class="mt-3 max-w-xl text-base leading-relaxed text-base-content/60 sm:text-lg">
+              Real-time status from official status pages and user-run HTTP monitors. See what is
+              degraded before your users do — no crowdsourced guessing.
+            </p>
 
-      <div v-else-if="!shownCount" class="card bg-base-100 border border-base-300">
-        <div class="card-body">
-          <h2 class="text-lg font-semibold">{{ emptyTitle }}</h2>
-          <p class="mt-1 text-sm opacity-70">
-            {{ emptyHint }}
-          </p>
-        </div>
-      </div>
-
-      <section v-else class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        <NuxtLink
-          v-for="v in visible"
-          :key="v.slug"
-          :to="vendorLink(v)"
-          class="card bg-base-100 border border-base-300 hover:border-primary transition-colors"
-        >
-          <div class="card-body p-4">
-            <div class="flex items-start gap-3">
-              <VendorLogo :src="v.logoUrl" :name="v.name" :size="40" />
-              <div class="min-w-0 flex-1">
-                <div class="flex items-center justify-between gap-2">
-                  <h2 class="text-lg font-semibold leading-snug">{{ v.name }}</h2>
-                  <span class="flex shrink-0 items-center gap-1.5">
-                    <span
-                      v-if="v.mark"
-                      role="img"
-                      :aria-label="v.mark.label"
-                      :title="v.mark.label"
-                    >
-                      <BellIcon class="h-4 w-4" :class="v.mark.cls" />
-                    </span>
-                    <StatusBadge :status="v.status" size="sm" />
-                  </span>
-                </div>
-                <p
-                  v-if="v.kind !== 'monitor' || privateSlugs.has(v.slug)"
-                  class="flex flex-wrap items-center gap-1.5 text-xs opacity-60"
+            <div ref="searchRoot" class="relative mt-4">
+              <form
+                class="hero-search flex items-center gap-2 rounded-2xl p-2"
+                role="search"
+                @submit.prevent="viewAllResults"
+              >
+                <span
+                  class="grid size-10 shrink-0 place-items-center text-base-content/35"
+                  aria-hidden="true"
                 >
-                  <span v-if="v.kind !== 'monitor'">{{ v.category || 'service' }}</span>
+                  <AppIcon name="search" class="size-5" />
+                </span>
+                <input
+                  ref="searchField"
+                  v-model="queryInput"
+                  type="search"
+                  role="combobox"
+                  aria-autocomplete="list"
+                  aria-haspopup="listbox"
+                  aria-controls="search-suggestions"
+                  :aria-expanded="suggestionsOpen ? 'true' : 'false'"
+                  :aria-activedescendant="
+                    suggestionsOpen && activeSuggestion >= 0
+                      ? `search-suggestion-${activeSuggestion}`
+                      : undefined
+                  "
+                  class="h-10 min-w-0 flex-1 bg-transparent text-sm font-medium text-base-content outline-none placeholder:text-base-content/40 sm:text-base"
+                  placeholder="Search services or regions"
+                  aria-label="Search services and regions"
+                  autocomplete="off"
+                  spellcheck="false"
+                  @focus="openSuggestions"
+                  @input="onSearchInput"
+                  @keydown="onSearchKeydown"
+                />
+                <button
+                  v-if="queryInput"
+                  type="button"
+                  class="btn btn-text btn-sm btn-circle"
+                  aria-label="Clear search"
+                  @click="clearSearch"
+                >
+                  <AppIcon name="x" class="size-4" />
+                </button>
+                <button type="submit" class="btn btn-primary h-10 gap-1.5 rounded-xl px-4">
+                  <span class="hidden sm:inline">Search</span>
+                  <AppIcon name="arrow-right" class="size-4" />
+                </button>
+              </form>
+
+              <div
+                v-if="suggestionsOpen && suggestions.length"
+                id="search-suggestions"
+                class="search-suggestions"
+                role="listbox"
+                aria-label="Search suggestions"
+              >
+                <div
+                  class="flex items-center justify-between gap-2 px-3.5 pb-1 pt-2.5 text-[10px] font-bold uppercase tracking-[0.12em] text-base-content/35"
+                >
+                  <span>Suggestions</span>
+                  <span>{{ suggestions.length }} {{ suggestions.length === 1 ? 'match' : 'matches' }}</span>
+                </div>
+                <button
+                  v-for="(suggestion, index) in suggestions"
+                  :id="`search-suggestion-${index}`"
+                  :key="suggestion.key"
+                  type="button"
+                  class="suggestion-item"
+                  :class="{ 'is-active': index === activeSuggestion }"
+                  role="option"
+                  :aria-selected="index === activeSuggestion ? 'true' : 'false'"
+                  @mouseenter="activeSuggestion = index"
+                  @mousedown.prevent
+                  @click="chooseSuggestion(suggestion)"
+                >
                   <span
-                    v-if="privateSlugs.has(v.slug)"
-                    class="badge badge-ghost badge-sm"
-                    title="Private: only you can see this one."
+                    class="suggestion-icon"
+                    :class="{
+                      'is-region': suggestion.kind === 'region',
+                      'is-group': suggestion.kind === 'group',
+                    }"
                   >
-                    private
+                    <AppIcon :name="suggestionIcon(suggestion)" class="size-4" />
                   </span>
-                </p>
+                  <span class="min-w-0 flex-1">
+                    <span class="flex flex-wrap items-center gap-1.5">
+                      <span
+                        class="truncate text-sm font-semibold"
+                        :class="suggestion.kind === 'all' ? 'text-primary' : 'text-base-content'"
+                      >
+                        {{ suggestion.label }}
+                      </span>
+                      <span v-if="suggestion.code" class="suggestion-code">
+                        {{ suggestion.code }}
+                      </span>
+                    </span>
+                    <span class="suggestion-meta">{{ suggestion.meta }}</span>
+                  </span>
+                  <StatusBadge
+                    v-if="suggestion.status"
+                    :status="suggestion.status"
+                    size="xs"
+                    class="shrink-0"
+                  />
+                  <AppIcon
+                    :name="suggestion.kind === 'all' ? 'arrow-right' : 'arrow-up-right'"
+                    class="size-3.5 shrink-0 text-base-content/20"
+                  />
+                </button>
+                <div class="suggestion-footer">
+                  <span class="inline-flex flex-wrap items-center gap-1.5">
+                    <kbd class="suggestion-kbd">↑</kbd>
+                    <kbd class="suggestion-kbd">↓</kbd> navigate
+                    <kbd class="suggestion-kbd">Enter</kbd> select
+                    <kbd class="suggestion-kbd">Esc</kbd> close
+                  </span>
+                  <span class="hidden sm:inline">Search the service directory</span>
+                </div>
               </div>
             </div>
 
-            <div class="mt-3 flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-xs opacity-60">
-              <span>{{ v.components }} components</span>
+            <div v-if="searchHints.length" class="mt-3 flex flex-wrap items-center gap-2 text-xs">
+              <span class="mr-0.5 text-base-content/40">Try:</span>
+              <NuxtLink
+                v-for="hint in searchHints"
+                :key="hint.slug"
+                :to="`/${hint.slug}`"
+                class="suggestion-chip"
+              >
+                {{ nameWithoutRegion(hint.name) }}
+              </NuxtLink>
+            </div>
+
+            <div
+              class="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-base-content/45"
+            >
+              <span class="inline-flex items-center gap-1.5">
+                <AppIcon name="circle-check" class="size-3.5 text-success" />
+                Official status pages
+              </span>
+              <NuxtLink
+                v-if="monitorCount"
+                to="/monitors"
+                class="inline-flex items-center gap-1.5 transition-colors hover:text-primary"
+              >
+                <AppIcon name="radio" class="size-3.5" />
+                {{ monitorCount }} user {{ monitorCount === 1 ? 'monitor' : 'monitors' }}
+              </NuxtLink>
+              <NuxtLink
+                to="/api"
+                class="inline-flex items-center gap-1.5 transition-colors hover:text-primary"
+              >
+                <AppIcon name="code" class="size-3.5" />
+                Public JSON API
+              </NuxtLink>
+            </div>
+            <p class="mt-2 max-w-xl text-[11px] leading-relaxed text-base-content/40">
+              Status pages are checked every 15 minutes by default, every 5 minutes while an
+              incident is open, and the interval can be changed per service or profile.
+            </p>
+          </div>
+
+          <div class="relative">
+            <div class="pulse-card rounded-[1.35rem] p-4 sm:p-5">
+              <div class="flex items-start justify-between gap-3">
+                <div>
+                  <h2 class="flex items-center gap-2 text-sm font-bold tracking-tight">
+                    <AppIcon name="radio" class="size-4 text-primary" />
+                    Network pulse
+                  </h2>
+                  <p class="mt-1 text-xs text-base-content/45">
+                    Across {{ stats.total }} monitored {{ stats.total === 1 ? 'service' : 'services' }}
+                  </p>
+                </div>
+              </div>
+
+              <div class="pulse-bar mt-3.5" role="img" :aria-label="pulseLabel">
+                <span
+                  v-if="stats.operational"
+                  :style="{ width: `${share(stats.operational)}%`, background: 'var(--color-success)' }"
+                ></span>
+                <span
+                  v-if="stats.degraded"
+                  :style="{ width: `${share(stats.degraded)}%`, background: 'var(--color-warning)' }"
+                ></span>
+                <span
+                  v-if="stats.major"
+                  :style="{ width: `${share(stats.major)}%`, background: 'var(--color-error)' }"
+                ></span>
+                <span
+                  v-if="stats.maintenance"
+                  :style="{ width: `${share(stats.maintenance)}%`, background: 'var(--color-info)' }"
+                ></span>
+                <span
+                  v-if="stats.unknown"
+                  :style="{
+                    width: `${share(stats.unknown)}%`,
+                    background: 'color-mix(in oklab, var(--color-base-content) 25%, transparent)',
+                  }"
+                ></span>
+              </div>
+              <div
+                class="mt-2 flex items-center justify-between text-[11px] font-medium text-base-content/40"
+              >
+                <span>{{ stats.operational }} fully operational</span>
+                <span>{{ operationalShare }}%</span>
+              </div>
+
+              <div class="mt-3.5 grid grid-cols-2 gap-2">
+                <div class="pulse-stat">
+                  <p
+                    class="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-base-content/45"
+                  >
+                    <span class="size-1.5 rounded-full bg-success"></span>Operational
+                  </p>
+                  <p class="mt-1 text-xl font-bold tracking-tight text-base-content">
+                    {{ stats.operational }}
+                  </p>
+                </div>
+                <div class="pulse-stat">
+                  <p
+                    class="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-base-content/45"
+                  >
+                    <span class="size-1.5 rounded-full bg-warning"></span>Degraded
+                  </p>
+                  <p class="mt-1 text-xl font-bold tracking-tight text-base-content">
+                    {{ stats.degraded }}
+                  </p>
+                </div>
+                <div class="pulse-stat">
+                  <p
+                    class="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-base-content/45"
+                  >
+                    <span class="size-1.5 rounded-full bg-error"></span>Major outage
+                  </p>
+                  <p class="mt-1 text-xl font-bold tracking-tight text-base-content">
+                    {{ stats.major }}
+                  </p>
+                </div>
+                <div class="pulse-stat">
+                  <p
+                    class="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-base-content/45"
+                  >
+                    <span class="size-1.5 rounded-full bg-info"></span>Maintenance
+                  </p>
+                  <p class="mt-1 text-xl font-bold tracking-tight text-base-content">
+                    {{ stats.maintenance }}
+                  </p>
+                </div>
+              </div>
+              <p v-if="stats.unknown" class="mt-2 text-[11px] text-base-content/40">
+                {{ stats.unknown }} {{ stats.unknown === 1 ? 'service has' : 'services have' }} no
+                reading yet.
+              </p>
+
+              <div
+                class="mt-3.5 flex items-center justify-between gap-2 border-t border-base-300/70 pt-3 text-[11px] text-base-content/40"
+              >
+                <span class="inline-flex items-center gap-1.5">
+                  <span class="live-dot live-dot-sm" aria-hidden="true"></span>
+                  Last poll <LiveAgo :at="latestPollAt" />
+                </span>
+                <button
+                  type="button"
+                  class="btn btn-text btn-xs h-7 gap-1 px-2 text-[11px] font-semibold text-primary"
+                  :disabled="refreshing"
+                  @click="onRefresh"
+                >
+                  <AppIcon
+                    name="refresh"
+                    class="size-3.5"
+                    :class="{ 'animate-spin': refreshing }"
+                  />
+                  Refresh
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <div
+      v-if="error"
+      role="alert"
+      class="alert alert-error mx-auto mt-4 max-w-7xl px-4 sm:px-6 lg:px-8"
+    >
+      <span>Could not load the status list. The API may still be warming up.</span>
+    </div>
+
+    <!-- Pinned services highlight (staff-curated; pins clear automatically when operational) -->
+    <div
+      v-if="pinnedVendors.length"
+      id="pinned-services"
+      class="mx-auto max-w-7xl px-4 pt-4 sm:px-6 lg:px-8"
+    >
+      <section
+        class="detail-banner relative z-0 rounded-2xl p-3 shadow-sm sm:px-4 sm:py-3.5"
+        aria-labelledby="pinned-title"
+      >
+        <div class="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between">
+          <div class="flex min-w-0 items-start gap-2.5">
+            <span
+              class="grid size-8 shrink-0 place-items-center rounded-lg bg-warn-soft text-warn-strong"
+            >
+              <AppIcon name="pin" class="size-4" />
+            </span>
+            <div class="min-w-0">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="badge badge-soft badge-warning badge-xs gap-1">
+                  <span class="badge-dot"></span>Pinned
+                </span>
+                <h2 id="pinned-title" class="text-sm font-bold tracking-tight text-base-content">
+                  Pinned services
+                </h2>
+              </div>
+              <p class="mt-0.5 text-[11px] leading-snug text-base-content/55 sm:text-xs">
+                Pinned by the DownRadar team while a service needs attention. Every pin clears
+                automatically once the service is operational again.
+              </p>
+            </div>
+          </div>
+          <div class="flex shrink-0 items-center gap-1.5 pl-10 lg:pl-0">
+            <NuxtLink
+              to="/services"
+              class="btn btn-outline btn-xs h-7 gap-1 border-warning/30 bg-base-100/70 px-2.5 text-[11px] font-semibold text-warn-strong hover:bg-warning/10"
+            >
+              View all services
+              <AppIcon name="arrow-right" class="size-3" />
+            </NuxtLink>
+            <a
+              href="#active-incidents"
+              class="btn btn-text btn-xs h-7 px-2 text-[11px] font-semibold text-base-content/55"
+            >
+              All incidents
+            </a>
+          </div>
+        </div>
+
+        <div class="mt-2.5 grid gap-1.5 sm:grid-cols-2 lg:grid-cols-3">
+          <NuxtLink
+            v-for="vendor in pinnedVendors"
+            :key="vendor.slug"
+            :to="`/${vendor.slug}`"
+            class="pinned-row"
+            :title="`Open ${vendor.name}`"
+          >
+            <VendorLogo :src="vendor.logoUrl" :name="vendor.name" :size="22" />
+            <span class="min-w-0 flex-1 truncate text-xs">
+              <span class="font-semibold text-base-content">{{ nameWithoutRegion(vendor.name) }}</span>
+              <span
+                v-if="vendorRegion(vendor)"
+                class="ml-1 font-mono text-[10px] font-medium text-base-content/45"
+              >
+                ({{ vendorRegion(vendor) }})
+              </span>
+              <span v-else class="ml-1 text-[10px] font-medium text-base-content/40">
+                · <span class="capitalize">{{ vendorProvider(vendor) }}</span>
+              </span>
+            </span>
+            <StatusBadge :status="vendor.status" size="xs" />
+          </NuxtLink>
+        </div>
+      </section>
+    </div>
+
+    <!-- Active incidents (services currently reporting an issue; changes automatically) -->
+    <section
+      id="active-incidents"
+      class="mx-auto max-w-7xl px-4 pb-10 pt-6 sm:px-6 sm:pb-12 sm:pt-7 lg:px-8"
+    >
+      <div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <div
+            class="flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.16em] text-primary"
+          >
+            <span class="h-px w-5 bg-primary/40"></span>Happening now
+          </div>
+          <div class="mt-2 flex flex-wrap items-center gap-2">
+            <h2 class="text-2xl font-bold tracking-[-0.03em] sm:text-3xl">Active incidents</h2>
+            <span class="badge badge-soft badge-warning badge-sm gap-1">
+              <span class="size-1.5 rounded-full bg-warning"></span>Auto-updated
+            </span>
+          </div>
+          <p class="mt-2 max-w-2xl text-sm leading-relaxed text-base-content/55">
+            Services currently reporting an active incident or degraded status. This list changes
+            automatically as incidents open and resolve — nothing here is hand-picked or pinned.
+          </p>
+        </div>
+        <NuxtLink
+          to="/services"
+          class="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline"
+        >
+          Browse all services
+          <AppIcon name="arrow-right" class="size-3.5" />
+        </NuxtLink>
+      </div>
+
+      <div
+        v-if="incidentVendors.length"
+        class="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
+      >
+        <NuxtLink
+          v-for="vendor in incidentVendors"
+          :key="vendor.slug"
+          :to="`/${vendor.slug}`"
+          class="service-card card border border-base-300 bg-base-100 shadow-sm"
+        >
+          <div class="card-body group gap-0 p-4">
+            <div class="flex items-start justify-between gap-3">
+              <div class="flex min-w-0 items-center gap-2.5">
+                <VendorLogo :src="vendor.logoUrl" :name="vendor.name" :size="36" />
+                <h3 class="text-sm font-semibold leading-snug">
+                  {{ nameWithoutRegion(vendor.name) }}
+                </h3>
+              </div>
+              <StatusBadge :status="vendor.status" size="sm" class="shrink-0" />
+            </div>
+            <p class="mt-3 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-base-content/40">
+              <span class="capitalize">{{ vendorProvider(vendor) }}</span>
+              <template v-if="vendorRegion(vendor)">
+                <span aria-hidden="true">·</span>
+                <span class="font-mono text-[10px]">{{ vendorRegion(vendor) }}</span>
+              </template>
+              <template v-else>
+                <span aria-hidden="true">·</span>
+                <span>global</span>
+              </template>
+            </p>
+            <div
+              class="mt-4 flex items-center justify-between gap-2 border-t border-base-300/60 pt-3 text-[11px] text-base-content/45"
+            >
               <span>
-                <LiveAgo :at="v.changedAt" /> in this state &middot; checked <LiveAgo :at="v.lastPolledAt" />
+                <strong class="font-semibold text-base-content/70">{{ vendor.components }}</strong>
+                components
+              </span>
+              <span
+                class="inline-flex items-center gap-1 font-medium text-base-content/55 group-hover:text-primary"
+              >
+                View status
+                <AppIcon name="arrow-up-right" class="size-3" />
               </span>
             </div>
           </div>
         </NuxtLink>
-      </section>
-    </template>
+      </div>
+      <div
+        v-else-if="!vendors.length && !error"
+        class="mt-6 flex items-center justify-center gap-3 py-16 opacity-70"
+      >
+        <span class="loading loading-spinner" />
+        <span>Waiting for the first poll cycle…</span>
+      </div>
+      <AppEmptyState
+        v-else
+        title="No active incidents right now"
+        description="Every monitored service is reporting normally. This list appears automatically when an incident opens."
+        icon="circle-check"
+        class="mt-6"
+      />
+    </section>
 
-    <p v-if="shownCount && shownCount !== vendors.length" class="mt-6 text-sm opacity-60">
-      Showing {{ shownCount }} of {{ vendors.length }} services.
-    </p>
+    <!-- Latest incidents -->
+    <section id="incidents" class="mx-auto max-w-7xl px-4 pb-16 sm:px-6 lg:px-8">
+      <div class="card border border-base-300 bg-base-100 shadow-sm">
+        <div class="card-body p-5 sm:p-6">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 class="flex items-center gap-2 text-lg font-bold tracking-tight">
+                <span class="relative flex size-2.5">
+                  <span
+                    class="absolute inline-flex h-full w-full animate-ping rounded-full bg-error opacity-40"
+                  ></span>
+                  <span class="relative inline-flex size-2.5 rounded-full bg-error"></span>
+                </span>
+                Latest incidents
+              </h2>
+              <p class="mt-1 text-xs text-base-content/45">
+                Across the services DownRadar monitors
+              </p>
+            </div>
+            <div class="flex items-center gap-3">
+              <span
+                class="hidden items-center gap-1.5 text-[11px] font-medium text-base-content/40 sm:inline-flex"
+              >
+                <span class="live-dot" aria-hidden="true"></span>Latest poll
+              </span>
+              <NuxtLink
+                to="/api"
+                class="hidden items-center gap-1 text-xs font-semibold text-primary hover:underline sm:inline-flex"
+              >
+                Status API
+                <AppIcon name="arrow-right" class="size-3.5" />
+              </NuxtLink>
+            </div>
+          </div>
+
+          <div
+            v-if="incidentsPending && !incidents.length"
+            class="mt-4 flex items-center gap-2 text-sm text-base-content/50"
+          >
+            <span class="loading loading-spinner loading-xs" />
+            Loading incidents…
+          </div>
+
+          <div v-else-if="incidents.length" class="mt-4 grid gap-x-8 md:grid-cols-2">
+            <NuxtLink
+              v-for="incident in incidents"
+              :key="incident.key"
+              :to="incidentHref(incident)"
+              class="incident-row group flex items-start gap-3 border-b border-base-300/60 py-3.5 last:border-b-0"
+            >
+              <span
+                class="mt-1 grid size-8 shrink-0 place-items-center rounded-lg"
+                :class="incidentTileClass(incident)"
+              >
+                <AppIcon :name="incidentIcon(incident)" class="size-4" />
+              </span>
+              <div class="min-w-0 flex-1">
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="badge badge-soft badge-xs gap-1" :class="incidentBadgeClass(incident)">
+                    <span class="badge-dot"></span>{{ incidentLabel(incident) }}
+                  </span>
+                  <span class="font-mono text-[10px] text-base-content/35">
+                    <LiveAgo :at="incidentTime(incident)" />
+                  </span>
+                </div>
+                <p class="mt-1.5 text-sm font-semibold leading-snug group-hover:text-primary">
+                  {{ incident.name }}
+                </p>
+                <p class="mt-0.5 text-xs text-base-content/45">{{ incidentMeta(incident) }}</p>
+              </div>
+              <AppIcon
+                name="chevron-right"
+                class="mt-1 size-4 shrink-0 text-base-content/20 group-hover:text-primary"
+              />
+            </NuxtLink>
+          </div>
+
+          <AppEmptyState
+            v-else
+            title="No recent incidents"
+            description="When a monitored service reports an incident, its newest ones appear here."
+            icon="activity"
+            class="mt-4"
+          />
+        </div>
+      </div>
+    </section>
+
+    <!-- Developer API & MCP -->
+    <section id="developers" class="mx-auto max-w-7xl px-4 pb-16 sm:px-6 lg:px-8">
+      <div>
+        <div
+          class="flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.16em] text-primary"
+        >
+          <span class="h-px w-5 bg-primary/40"></span>API documentation
+        </div>
+        <h3 class="mt-2 text-xl font-bold tracking-tight sm:text-2xl">Status API</h3>
+        <p class="mt-1 max-w-2xl text-sm leading-relaxed text-base-content/55">
+          Read-only JSON endpoints for the whole catalogue, one service and the change feed.
+        </p>
+
+        <div class="card mt-4 border border-base-300 bg-base-100 shadow-sm">
+          <div class="card-body gap-0 p-0">
+            <div
+              class="flex flex-col gap-4 border-b border-base-300/70 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6"
+            >
+              <div class="flex items-start gap-3.5">
+                <span
+                  class="grid size-10 shrink-0 place-items-center rounded-xl bg-primary-soft text-primary"
+                >
+                  <AppIcon name="code" class="size-5" />
+                </span>
+                <div>
+                  <p class="text-sm font-bold tracking-tight text-base-content">JSON · REST</p>
+                  <p class="mt-1 text-sm text-base-content/50">
+                    Every answer is public and read-only. No key is required.
+                  </p>
+                </div>
+              </div>
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="badge badge-soft badge-success badge-sm">No key required</span>
+                <NuxtLink to="/api" class="btn btn-outline btn-xs h-7">Full docs</NuxtLink>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)]">
+              <div class="min-w-0 border-b border-base-300/70 p-5 sm:p-6 lg:border-b-0 lg:border-e">
+                <p class="text-xs font-bold uppercase tracking-[0.12em] text-base-content/40">
+                  Endpoints
+                </p>
+                <div class="mt-3 space-y-2">
+                  <div class="endpoint-row">
+                    <span class="badge badge-soft badge-primary badge-sm font-mono">GET</span>
+                    <div>
+                      <code class="text-xs font-semibold">/api/v1/vendors</code>
+                      <p class="mt-1 text-xs leading-relaxed text-base-content/50">
+                        Every monitored service with status and component counts
+                      </p>
+                    </div>
+                  </div>
+                  <div class="endpoint-row">
+                    <span class="badge badge-soft badge-primary badge-sm font-mono">GET</span>
+                    <div>
+                      <code class="text-xs font-semibold">/api/v1/vendors/{slug}</code>
+                      <p class="mt-1 text-xs leading-relaxed text-base-content/50">
+                        One service with summary, components, recent changes and incidents
+                      </p>
+                    </div>
+                  </div>
+                  <div class="endpoint-row">
+                    <span class="badge badge-soft badge-primary badge-sm font-mono">GET</span>
+                    <div>
+                      <code class="text-xs font-semibold">/api/v1/changes?limit=50</code>
+                      <p class="mt-1 text-xs leading-relaxed text-base-content/50">
+                        Newest status changes across every service, newest first
+                      </p>
+                    </div>
+                  </div>
+                </div>
+                <p class="mt-4 text-xs leading-relaxed text-base-content/45">
+                  Rate limit: 120 requests per minute per IP, burst of 30. Responses carry
+                  <code class="font-mono">max-age=60</code>.
+                </p>
+              </div>
+
+              <div class="min-w-0 p-5 sm:p-6">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <p class="text-xs font-bold uppercase tracking-[0.12em] text-base-content/40">
+                    Example request
+                  </p>
+                  <span class="text-[10px] text-base-content/35">bash</span>
+                </div>
+                <div class="code-block mt-3">
+                  <div class="code-block-head">
+                    <span>GET /api/v1/vendors</span>
+                    <button
+                      type="button"
+                      class="inline-flex items-center gap-1 text-[10px] font-semibold text-white/60 transition-colors hover:text-white"
+                      @click="copyText(apiExample, 'api-request')"
+                    >
+                      <AppIcon :name="copiedKey === 'api-request' ? 'check' : 'copy'" class="size-3" />
+                      {{ copiedKey === 'api-request' ? 'Copied' : 'Copy' }}
+                    </button>
+                  </div>
+                  <pre><code>{{ apiExample }}</code></pre>
+                </div>
+
+                <div class="mt-3 flex flex-wrap items-center justify-between gap-2">
+                  <p class="text-xs font-bold uppercase tracking-[0.12em] text-base-content/40">
+                    Example response
+                  </p>
+                  <span class="text-[10px] text-base-content/35">200 OK · application/json</span>
+                </div>
+                <div class="code-block mt-3">
+                  <div class="code-block-head">
+                    <span>Response</span>
+                    <button
+                      type="button"
+                      class="inline-flex items-center gap-1 text-[10px] font-semibold text-white/60 transition-colors hover:text-white"
+                      @click="copyText(apiResponse, 'api-response')"
+                    >
+                      <AppIcon :name="copiedKey === 'api-response' ? 'check' : 'copy'" class="size-3" />
+                      {{ copiedKey === 'api-response' ? 'Copied' : 'Copy' }}
+                    </button>
+                  </div>
+                  <pre><code>{{ apiResponse }}</code></pre>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="mt-10">
+        <div
+          class="flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.16em] text-primary"
+        >
+          <span class="h-px w-5 bg-primary/40"></span>MCP documentation
+        </div>
+        <h3 class="mt-2 text-xl font-bold tracking-tight sm:text-2xl">MCP server</h3>
+        <p class="mt-1 max-w-2xl text-sm leading-relaxed text-base-content/55">
+          A read-only Model Context Protocol connector so an AI assistant can read the same public
+          status catalogue. Stateless, no signup.
+        </p>
+
+        <div class="card mt-4 border border-base-300 bg-base-100 shadow-sm">
+          <div class="card-body gap-0 p-0">
+            <div
+              class="flex flex-col gap-4 border-b border-base-300/70 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6"
+            >
+              <div class="flex items-start gap-3.5">
+                <span
+                  class="grid size-10 shrink-0 place-items-center rounded-xl bg-primary-soft text-primary"
+                >
+                  <AppIcon name="radio" class="size-5" />
+                </span>
+                <div>
+                  <p class="text-sm font-bold tracking-tight text-base-content">Streamable HTTP</p>
+                  <p class="mt-1 text-sm text-base-content/50">
+                    The endpoint is stateless and answers with JSON.
+                  </p>
+                </div>
+              </div>
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="badge badge-soft badge-info badge-sm">Read-only</span>
+                <NuxtLink to="/api#mcp" class="btn btn-outline btn-xs h-7">MCP docs</NuxtLink>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)]">
+              <div class="min-w-0 border-b border-base-300/70 p-5 sm:p-6 lg:border-b-0 lg:border-e">
+                <p class="text-xs font-bold uppercase tracking-[0.12em] text-base-content/40">
+                  Endpoint
+                </p>
+                <div class="endpoint-row mt-3">
+                  <span class="badge badge-soft badge-primary badge-sm font-mono">POST</span>
+                  <div>
+                    <code class="break-all text-xs font-semibold">{{ mcpEndpoint }}</code>
+                    <p class="mt-1 text-xs leading-relaxed text-base-content/50">
+                      Stateless Streamable HTTP endpoint; the same read budget as the JSON API
+                    </p>
+                  </div>
+                </div>
+
+                <p class="mt-4 text-xs leading-relaxed text-base-content/45">
+                  The endpoint shares the read budget of the JSON API, counted per caller IP.
+                </p>
+
+                <div class="mt-3 flex flex-wrap items-center justify-between gap-2">
+                  <p class="text-xs font-bold uppercase tracking-[0.12em] text-base-content/40">
+                    Client configuration
+                  </p>
+                  <span class="text-[10px] text-base-content/35">mcp.json</span>
+                </div>
+                <div class="code-block mt-3">
+                  <div class="code-block-head">
+                    <span>mcp.json</span>
+                    <button
+                      type="button"
+                      class="inline-flex items-center gap-1 text-[10px] font-semibold text-white/60 transition-colors hover:text-white"
+                      @click="copyText(mcpConfig, 'mcp-config')"
+                    >
+                      <AppIcon :name="copiedKey === 'mcp-config' ? 'check' : 'copy'" class="size-3" />
+                      {{ copiedKey === 'mcp-config' ? 'Copied' : 'Copy' }}
+                    </button>
+                  </div>
+                  <pre><code>{{ mcpConfig }}</code></pre>
+                </div>
+              </div>
+
+              <div class="min-w-0 p-5 sm:p-6">
+                <p class="text-xs font-bold uppercase tracking-[0.12em] text-base-content/40">
+                  Tools offered
+                </p>
+                <div class="mt-3 grid gap-2 sm:grid-cols-2">
+                  <div class="mcp-tool">
+                    <p class="flex flex-wrap items-center gap-2">
+                      <code class="text-xs font-semibold">list_vendors</code>
+                      <span class="text-[10px] uppercase tracking-wide text-base-content/40">no arguments</span>
+                    </p>
+                    <p class="mt-1 text-xs leading-relaxed text-base-content/50">
+                      Every monitored service with its slug, status, component count and last check.
+                    </p>
+                  </div>
+                  <div class="mcp-tool">
+                    <p class="flex flex-wrap items-center gap-2">
+                      <code class="text-xs font-semibold">search_vendors</code>
+                      <span class="text-[10px] uppercase tracking-wide text-base-content/40">query · status</span>
+                    </p>
+                    <p class="mt-1 text-xs leading-relaxed text-base-content/50">
+                      Finds a service by name or filters the catalogue by current status.
+                    </p>
+                  </div>
+                  <div class="mcp-tool">
+                    <p class="flex flex-wrap items-center gap-2">
+                      <code class="text-xs font-semibold">get_vendor</code>
+                      <span class="text-[10px] uppercase tracking-wide text-base-content/40">slug</span>
+                    </p>
+                    <p class="mt-1 text-xs leading-relaxed text-base-content/50">
+                      One service with its generated summary, components and open or recent incidents.
+                    </p>
+                  </div>
+                  <div class="mcp-tool">
+                    <p class="flex flex-wrap items-center gap-2">
+                      <code class="text-xs font-semibold">recent_changes</code>
+                      <span class="text-[10px] uppercase tracking-wide text-base-content/40">limit</span>
+                    </p>
+                    <p class="mt-1 text-xs leading-relaxed text-base-content/50">
+                      The newest status changes across every service, newest first.
+                    </p>
+                  </div>
+                </div>
+
+                <p class="mt-4 rounded-xl border border-base-300/70 bg-base-200/35 p-3.5 text-xs leading-relaxed text-base-content/50">
+                  Example prompt: “Use downradar search_vendors with status degraded, then get_vendor
+                  for the worst one.”
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
   </div>
 </template>

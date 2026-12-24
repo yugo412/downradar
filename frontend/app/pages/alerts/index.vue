@@ -105,7 +105,7 @@ function stateOf(alert: AccountAlert) {
 // status can be watched alongside them.
 function serviceLink(alert: AccountAlert) {
   return alert.vendorVisibility === 'private'
-    ? `/services/${alert.vendorSlug}`
+    ? `/manage/services/${alert.vendorSlug}`
     : `/${alert.vendorSlug}`
 }
 

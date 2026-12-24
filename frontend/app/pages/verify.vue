@@ -44,7 +44,7 @@ async function confirm() {
         <p class="text-sm">
           That address is confirmed. Thank you.
         </p>
-        <NuxtLink to="/" class="btn btn-primary btn-sm mt-4">All services</NuxtLink>
+        <NuxtLink to="/services" class="btn btn-primary btn-sm mt-4">All services</NuxtLink>
       </template>
 
       <template v-else>

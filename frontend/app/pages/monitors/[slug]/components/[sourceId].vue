@@ -159,7 +159,7 @@ async function remove() {
     await $fetch(`/api/v1/monitors/${slug.value}/components/${sourceId.value}`, {
       method: 'DELETE',
     })
-    await navigateTo(`/services/${slug.value}`)
+    await navigateTo(`/manage/services/${slug.value}`)
   } catch (err) {
     removeError.value = apiError(err, 'Could not delete this component.')
   } finally {
@@ -186,7 +186,7 @@ function authLabel(current: MonitorComponentDetail): string {
       <ul>
         <li><NuxtLink to="/monitors">All monitors</NuxtLink></li>
         <li v-if="component">
-          <NuxtLink :to="`/services/${slug}`">{{ component.monitorName }}</NuxtLink>
+          <NuxtLink :to="`/manage/services/${slug}`">{{ component.monitorName }}</NuxtLink>
         </li>
         <li v-if="component">{{ component.name }}</li>
       </ul>

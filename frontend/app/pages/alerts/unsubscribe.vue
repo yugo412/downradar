@@ -125,7 +125,7 @@ async function unsubscribe() {
   <div class="mx-auto max-w-xl px-4 py-16">
     <div class="breadcrumbs text-sm" aria-label="Breadcrumb">
       <ul>
-        <li><NuxtLink to="/">All services</NuxtLink></li>
+        <li><NuxtLink to="/services">All services</NuxtLink></li>
         <li>Alert messages</li>
       </ul>
     </div>

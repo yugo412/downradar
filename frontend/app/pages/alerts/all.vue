@@ -37,7 +37,7 @@ function stateOf(alert: StaffAlert) {
 // watch the vendor's own status, some of its components, or both.
 function serviceLink(alert: StaffAlert) {
   return alert.vendorVisibility === 'private'
-    ? `/services/${alert.vendorSlug}`
+    ? `/manage/services/${alert.vendorSlug}`
     : `/${alert.vendorSlug}`
 }
 
