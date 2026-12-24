@@ -163,14 +163,13 @@ const hasFilters = computed(() => Boolean(search.value.trim()) || filter.value !
           </ClientOnly>
           <NuxtLink to="/services" class="btn btn-primary btn-sm h-10 gap-1.5 px-4">
             All services
-            <AppIcon name="arrow-right" class="size-4" />
           </NuxtLink>
         </div>
       </div>
 
-      <div v-if="error" role="alert" class="alert alert-error mt-6">
-        <span>These groups could not be loaded right now. The API may be restarting.</span>
-      </div>
+      <AlertBox v-if="error" tone="error" title="Could not load the groups" class="mt-6">
+        The API may be restarting.
+      </AlertBox>
 
       <template v-else>
         <section
@@ -180,7 +179,7 @@ const hasFilters = computed(() => Boolean(search.value.trim()) || filter.value !
           <div class="flex flex-col gap-3 p-3.5 sm:flex-row sm:items-center sm:justify-between sm:p-4">
             <label class="relative block min-w-0 flex-1">
               <span
-                class="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-base-content/35"
+                class="pointer-events-none absolute top-1/2 left-3 z-10 -translate-y-1/2 text-base-content/35"
               >
                 <AppIcon name="search" class="size-4" />
               </span>
@@ -342,7 +341,6 @@ const hasFilters = computed(() => Boolean(search.value.trim()) || filter.value !
                       :title="`View group ${row.summary.name}`"
                     >
                       View
-                      <AppIcon name="arrow-right" class="size-3.5" />
                     </NuxtLink>
                   </td>
                 </tr>

@@ -23,7 +23,6 @@ const emit = defineEmits<{ save: [] }>()
     >
       <span v-if="busy" class="loading loading-spinner loading-xs" />
       Save alert
-      <AppIcon name="arrow-right" class="size-3.5" />
     </button>
   </div>
 </template>

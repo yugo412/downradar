@@ -173,12 +173,12 @@ function alertLink(item: FeedNotification) {
       </div>
     </header>
 
-    <p v-if="error" role="alert" class="alert alert-error mb-6">
-      <span>{{ error }}</span>
-    </p>
-    <p v-if="notice" role="status" class="alert alert-success mb-6">
-      <span>{{ notice }}</span>
-    </p>
+    <AlertBox v-if="error" tone="error" title="Could not load your notifications" class="mb-6">
+      {{ error }}
+    </AlertBox>
+    <AlertBox v-if="notice" tone="success" role="status" title="Notifications updated" class="mb-6">
+      {{ notice }}
+    </AlertBox>
 
     <div v-if="loading" class="flex justify-center py-16">
       <span class="loading loading-spinner" />

@@ -42,14 +42,14 @@ const matched = computed(() => {
 <template>
   <div class="flex min-h-0 flex-col">
     <div class="relative">
-      <span class="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-base-content/35">
+      <span class="pointer-events-none absolute top-1/2 left-3 z-10 -translate-y-1/2 text-base-content/35">
         <AppIcon name="search" class="size-4" />
       </span>
       <input
         v-model="search"
         type="search"
         aria-label="Search components to watch"
-        placeholder="Search components — try “EC2” or “Storage”"
+        placeholder="Search components (try “EC2” or “Storage”)"
         class="input input-bordered h-9 w-full pl-9 text-sm"
       >
     </div>

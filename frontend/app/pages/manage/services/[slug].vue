@@ -214,9 +214,9 @@ async function confirmRemove() {
     </div>
 
     <div class="mx-auto max-w-7xl px-4 pt-6 pb-16 sm:px-6 lg:px-8">
-      <div v-if="metaError" role="alert" class="alert alert-error">
-        <span>This service could not be loaded. It may belong to somebody else.</span>
-      </div>
+      <AlertBox v-if="metaError" tone="error" title="Could not load this service">
+        It may belong to somebody else.
+      </AlertBox>
 
       <template v-else-if="meta">
         <header class="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
@@ -321,26 +321,23 @@ async function confirmRemove() {
           </div>
         </header>
 
-        <p v-if="pendingFirstCheck" role="status" class="alert alert-info mt-5">
-          First check is pending. Results will appear here after the next check.
-        </p>
+        <AlertBox v-if="pendingFirstCheck" tone="info" role="status" title="First check is pending" class="mt-5">
+          Results will appear here after the next check.
+        </AlertBox>
 
-        <p v-if="pauseError || pinError" role="alert" class="alert alert-error mt-5">
+        <AlertBox v-if="pauseError || pinError" tone="error" title="Could not change this service" class="mt-5">
           {{ pauseError || pinError }}
-        </p>
+        </AlertBox>
 
-        <div v-if="meta.service.paused" role="status" class="alert alert-warning mt-5">
-          <span>
-            <template v-if="isMonitor">
-              Checks are paused for this monitor. The status below is the last known state and may be
-              out of date.
-            </template>
-            <template v-else>
-              Polling is paused for this service. The status below is the last known state and may
-              be out of date.
-            </template>
-          </span>
-        </div>
+        <AlertBox
+          v-if="meta.service.paused"
+          tone="warning"
+          role="status"
+          :title="isMonitor ? 'Checks are paused' : 'Polling is paused'"
+          class="mt-5"
+        >
+          The status below is the last known state and may be out of date.
+        </AlertBox>
 
         <VendorStatus
           v-if="detail"

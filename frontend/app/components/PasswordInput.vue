@@ -30,7 +30,7 @@ const shown = ref(false)
       />
       <button
         type="button"
-        class="btn btn-ghost btn-xs absolute inset-y-0 right-1 my-auto"
+        class="btn btn-ghost btn-xs absolute inset-y-0 right-1 z-10 my-auto"
         :aria-label="shown ? `Hide ${secret ?? 'password'}` : `Show ${secret ?? 'password'}`"
         :aria-pressed="shown"
         @click="shown = !shown"

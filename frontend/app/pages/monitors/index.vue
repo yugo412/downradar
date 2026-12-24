@@ -312,7 +312,7 @@ async function onChanged() {
         <section v-if="user && allMonitors.length" class="mt-6 rounded-2xl border border-base-300 bg-base-100 shadow-sm" aria-label="Monitor filters">
           <div class="flex flex-col gap-3 p-3.5 sm:flex-row sm:items-center sm:justify-between sm:p-4">
             <label class="relative block min-w-0 flex-1 sm:max-w-sm">
-              <span class="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-base-content/35">
+              <span class="pointer-events-none absolute top-1/2 left-3 z-10 -translate-y-1/2 text-base-content/35">
                 <AppIcon name="search" class="size-4" />
               </span>
               <input
@@ -337,16 +337,16 @@ async function onChanged() {
           </div>
         </section>
 
-    <p v-if="user && actionNotice" role="status" class="alert alert-success mb-4">
+    <AlertBox v-if="user && actionNotice" tone="success" role="status" title="Monitor updated" class="mb-4">
       {{ actionNotice }}
-    </p>
-    <p v-if="user && actionError" role="alert" class="alert alert-error mb-4">
+    </AlertBox>
+    <AlertBox v-if="user && actionError" tone="error" title="Could not change this monitor" class="mb-4">
       {{ actionError }}
-    </p>
+    </AlertBox>
 
-    <div v-if="error" role="alert" class="alert alert-error">
-      Could not load the monitors. Try again in a moment.
-    </div>
+    <AlertBox v-if="error" tone="error" title="Could not load the monitors">
+      Try again in a moment.
+    </AlertBox>
 
     <div v-else-if="pending" class="flex justify-center py-16">
       <span class="loading loading-spinner" />
@@ -374,7 +374,7 @@ async function onChanged() {
               <th>Status</th>
               <th>Schedule</th>
               <th>Updated</th>
-              <th class="text-right">Actions</th>
+              <th class="w-[7rem] text-right">Actions</th>
             </tr>
           </thead>
           <tbody>
@@ -467,7 +467,7 @@ async function onChanged() {
                       <tr>
                         <th>Component</th>
                         <th>Check URL</th>
-                        <th class="text-right">Actions</th>
+                        <th class="w-[8rem] text-right">Actions</th>
                       </tr>
                     </thead>
                     <tbody>
