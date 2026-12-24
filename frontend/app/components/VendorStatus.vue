@@ -874,17 +874,19 @@ function eventIcon(status: string): string {
                   />
                   <span>Issues only</span>
                 </label>
-                <label
-                  v-if="canManageServices && (hiddenCount || hiddenOnly)"
-                  class="flex cursor-pointer items-center gap-2 text-sm text-base-content/65"
-                >
-                  <input
-                    v-model="hiddenOnly"
-                    type="checkbox"
-                    class="checkbox checkbox-sm checkbox-primary"
-                  />
-                  <span>Hidden only</span>
-                </label>
+                <ClientOnly>
+                  <label
+                    v-if="canManageServices && (hiddenCount || hiddenOnly)"
+                    class="flex cursor-pointer items-center gap-2 text-sm text-base-content/65"
+                  >
+                    <input
+                      v-model="hiddenOnly"
+                      type="checkbox"
+                      class="checkbox checkbox-sm checkbox-primary"
+                    />
+                    <span>Hidden only</span>
+                  </label>
+                </ClientOnly>
                 <span class="hidden h-4 w-px bg-base-300 sm:block" />
                 <span class="text-xs font-medium text-base-content/40" aria-live="polite">
                   {{ filterSummary }}
@@ -1032,37 +1034,41 @@ function eventIcon(status: string): string {
                               <span v-if="c.hidden" class="badge badge-ghost badge-xs ml-1">
                                 Hidden
                               </span>
-                              <button
-                                v-if="canManageServices"
-                                type="button"
-                                class="ml-1.5 align-middle text-[11px] font-medium text-base-content/35 hover:text-primary"
-                                :disabled="hideBusy === c.sourceId"
-                                :aria-label="
-                                  c.hidden
-                                    ? `Show ${c.name} on the page`
-                                    : `Hide ${c.name} from the page`
-                                "
-                                @click="setComponentHidden(c, !c.hidden)"
-                              >
-                                <span
-                                  v-if="hideBusy === c.sourceId"
-                                  class="loading loading-spinner loading-xs"
-                                />
-                                {{ c.hidden ? 'Show' : 'Hide' }}
-                              </button>
+                              <ClientOnly>
+                                <button
+                                  v-if="canManageServices"
+                                  type="button"
+                                  class="ml-1.5 align-middle text-[11px] font-medium text-base-content/35 hover:text-primary"
+                                  :disabled="hideBusy === c.sourceId"
+                                  :aria-label="
+                                    c.hidden
+                                      ? `Show ${c.name} on the page`
+                                      : `Hide ${c.name} from the page`
+                                  "
+                                  @click="setComponentHidden(c, !c.hidden)"
+                                >
+                                  <span
+                                    v-if="hideBusy === c.sourceId"
+                                    class="loading loading-spinner loading-xs"
+                                  />
+                                  {{ c.hidden ? 'Show' : 'Hide' }}
+                                </button>
+                              </ClientOnly>
                             </p>
                             <p class="mt-0.5 text-[11px] text-base-content/40">
                               {{ c.group || vendor.category || 'Service' }}
                             </p>
-                            <div
-                              v-if="c.url && isOwner"
-                              class="mt-0.5 font-mono text-[11px] break-all text-base-content/45"
-                            >
-                              {{ c.url }}
-                              <span class="badge badge-ghost badge-xs">
-                                Visible only to you
-                              </span>
-                            </div>
+                            <ClientOnly>
+                              <div
+                                v-if="c.url && isOwner"
+                                class="mt-0.5 font-mono text-[11px] break-all text-base-content/45"
+                              >
+                                {{ c.url }}
+                                <span class="badge badge-ghost badge-xs">
+                                  Visible only to you
+                                </span>
+                              </div>
+                            </ClientOnly>
                           </div>
                         </div>
                       </td>
@@ -1071,7 +1077,7 @@ function eventIcon(status: string): string {
                       </td>
                       <td class="hidden text-xs whitespace-nowrap text-base-content/45 sm:table-cell">
                         <LiveAgo v-if="c.changedAt" :at="c.changedAt" />
-                        <template v-else>—</template>
+                        <span v-else class="text-base-content/35">none</span>
                       </td>
                       <td class="hidden md:table-cell">
                         <div class="uptime-cell">

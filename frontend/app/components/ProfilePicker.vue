@@ -54,45 +54,62 @@ function onToggle(event: Event) {
   <!-- A native select cannot show what each profile reads, and that one line is
        the whole difference between two of them. The list is a dropdown of its
        own for that reason. -->
-  <details ref="menu" class="dropdown w-full" @toggle="onToggle">
+  <details ref="menu" class="relative w-full" @toggle="onToggle">
     <summary
-      class="flex cursor-pointer flex-col gap-0.5 rounded-box border border-base-300 bg-base-100 px-3 py-2 text-sm"
-      :class="selected ? '' : 'opacity-70'"
+      class="flex h-10 w-full cursor-pointer items-center justify-between gap-2 rounded-lg border border-base-300 bg-base-100 px-3 text-sm"
+      :class="selected ? 'text-base-content' : 'text-base-content/45'"
     >
-      <span class="text-sm">
+      <span class="min-w-0 truncate">
         {{ selected ? `${selected.name} (${selected.kind})` : 'Not chosen yet' }}
       </span>
-      <span v-if="selected?.description" class="text-xs opacity-70">
-        {{ selected.description }}
-      </span>
+      <AppIcon name="chevron-down" class="size-3.5 shrink-0 text-base-content/35" />
     </summary>
     <div
-      class="dropdown-content z-20 mt-1 w-full rounded-box border border-base-300 bg-base-100 p-2 shadow"
+      class="absolute top-full right-0 left-0 z-30 mt-2 rounded-xl border border-base-300 bg-base-100 p-1.5 shadow-xl"
     >
       <input
         ref="searchInput"
         v-model="search"
         type="search"
-        class="input input-bordered mb-2 w-full"
+        class="input mb-1.5 h-9 w-full text-xs"
         :placeholder="searchLabel"
         :aria-label="searchLabel"
         @keydown.enter.prevent
         @keydown.esc.prevent="menu?.removeAttribute('open')"
       />
-      <ul class="menu max-h-72 w-full flex-nowrap overflow-y-auto p-0">
-        <li v-if="!search.trim()">
-          <button type="button" class="text-sm" @click="choose('')">Not chosen yet</button>
-        </li>
-        <li v-for="p in filtered" :key="p.name">
-          <button type="button" class="flex flex-col items-start gap-0.5" @click="choose(p.name)">
-            <span class="font-mono text-xs">{{ p.name }} ({{ p.kind }})</span>
-            <span class="text-xs opacity-70">{{ p.description }}</span>
-          </button>
-        </li>
-      </ul>
-      <p v-if="search.trim() && !filtered.length" class="px-2 py-3 text-xs opacity-70">
-        No profile matches that search.
-      </p>
+      <div class="max-h-72 overflow-y-auto">
+        <p v-if="selected?.description" class="px-2.5 py-1.5 text-[11px] leading-relaxed text-base-content/45">
+          {{ selected.description }}
+        </p>
+        <button
+          v-if="!search.trim()"
+          type="button"
+          class="flex w-full items-center rounded-lg px-2.5 py-2 text-left text-xs font-medium hover:bg-base-200"
+          @click="choose('')"
+        >
+          Not chosen yet
+        </button>
+        <button
+          v-for="p in filtered"
+          :key="p.name"
+          type="button"
+          class="flex w-full flex-col items-start rounded-lg px-2.5 py-2 text-left hover:bg-base-200"
+          :class="p.name === modelValue ? 'bg-primary/8' : ''"
+          :aria-pressed="p.name === modelValue"
+          @click="choose(p.name)"
+        >
+          <span class="font-mono text-xs font-semibold">{{ p.name }} ({{ p.kind }})</span>
+          <span v-if="p.description" class="mt-0.5 text-[11px] leading-relaxed text-base-content/45">
+            {{ p.description }}
+          </span>
+        </button>
+        <p
+          v-if="search.trim() && !filtered.length"
+          class="px-2.5 py-3 text-xs text-base-content/45"
+        >
+          No profile matches that search.
+        </p>
+      </div>
     </div>
   </details>
 </template>
