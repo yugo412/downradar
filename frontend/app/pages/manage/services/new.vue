@@ -37,7 +37,7 @@ async function save(payload: ServicePayload) {
       method: 'POST',
       body: payload,
     })
-    await navigateTo(`/services?created=${res.slug}`)
+    await navigateTo(`/manage/services?created=${res.slug}`)
   } catch (err) {
     error.value = apiError(err)
   } finally {
@@ -50,7 +50,7 @@ async function save(payload: ServicePayload) {
   <div class="mx-auto max-w-2xl px-4 py-8">
     <div class="breadcrumbs text-sm" aria-label="Breadcrumb">
       <ul>
-        <li><NuxtLink to="/services">All services</NuxtLink></li>
+        <li><NuxtLink to="/manage/services">Manage services</NuxtLink></li>
         <li>Add service</li>
       </ul>
     </div>
@@ -82,7 +82,7 @@ async function save(payload: ServicePayload) {
         :busy="busy"
         :error="error"
         @submit="save"
-        @cancel="navigateTo('/services')"
+        @cancel="navigateTo('/manage/services')"
       />
     </div>
   </div>

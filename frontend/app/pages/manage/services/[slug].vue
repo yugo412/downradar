@@ -9,9 +9,15 @@ const now = useNow()
 const route = useRoute()
 const slug = computed(() => String(route.params.slug ?? ''))
 
-const { data: meta, error: metaError, refresh: refreshMeta } = useFetch<{ service: AdminService }>(
-  () => `/api/v1/services/${slug.value}`,
-)
+const { data: meta, error: metaError, refresh: refreshMeta } = await useFetch<{
+  service: AdminService
+}>(() => `/api/v1/services/${slug.value}`)
+
+// A slug nobody owns and the staff cannot see is a real 404, not an empty
+// management page with an error strip on it.
+if (metaError.value?.statusCode === 404) {
+  throw createError({ statusCode: 404, statusMessage: 'Service not found', fatal: true })
+}
 
 // The row is the page. What the vendor reports is only there once it is polled,
 // so this call is allowed to answer 404: a suggestion, or a vendor that no
@@ -142,7 +148,7 @@ async function onSaved(service: AdminService) {
   editing.value = false
   // A corrected address is where the row answers from now on.
   if (service.slug !== slug.value) {
-    await navigateTo(`/services/${service.slug}`)
+    await navigateTo(`/manage/services/${service.slug}`)
     return
   }
   await Promise.all([refreshMeta(), refreshDetail()])
@@ -156,7 +162,7 @@ async function confirmRemove() {
   try {
     await $fetch(`/api/v1/services/${slug.value}`, { method: 'DELETE' })
     removing.value = false
-    await navigateTo(isMonitor.value ? '/monitors' : '/services')
+    await navigateTo(isMonitor.value ? '/monitors' : '/manage/services')
   } catch (err) {
     removeError.value = apiError(err, 'Could not remove the service.')
   } finally {
@@ -170,8 +176,8 @@ async function confirmRemove() {
     <div class="breadcrumbs text-sm" aria-label="Breadcrumb">
       <ul>
         <li>
-          <NuxtLink :to="isMonitor ? '/monitors' : '/services'">
-            {{ isMonitor ? 'All monitors' : 'All services' }}
+          <NuxtLink :to="isMonitor ? '/monitors' : '/manage/services'">
+            {{ isMonitor ? 'All monitors' : 'Manage services' }}
           </NuxtLink>
         </li>
         <li v-if="meta?.service.groupName && meta.service.groupSlug">

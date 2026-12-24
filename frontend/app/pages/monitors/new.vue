@@ -22,7 +22,7 @@ async function save(payload: MonitorFormPayload) {
         components: payload.components,
       },
     })
-    await navigateTo(`/services/${res.service.slug}?created=monitor`)
+    await navigateTo(`/manage/services/${res.service.slug}?created=monitor`)
   } catch (err) {
     error.value = apiError(err)
   } finally {

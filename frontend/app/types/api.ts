@@ -16,6 +16,10 @@ export interface Vendor {
   // Staff put this row above the rest of the board while it is drawing
   // attention. The poll that finds it operational again clears it.
   pinned?: boolean
+  // The group the service belongs to, when staff have put it in one. The list
+  // carries it so a card can name the provider without a detail request.
+  groupSlug?: string
+  groupName?: string
 }
 
 export interface ComponentStatus {

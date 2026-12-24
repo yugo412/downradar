@@ -234,6 +234,17 @@ const pinnedVendors = computed(() =>
     .sort((a, b) => severity(b.status) - severity(a.status) || a.name.localeCompare(b.name)),
 )
 
+// A card names the provider from the group staff put the service in, then its
+// category, and finally its kind. The region code follows when the service is
+// regional; a global service says so rather than leaving the line empty.
+function vendorProvider(vendor: Vendor) {
+  return vendor.groupName || vendor.category || (vendor.kind === 'monitor' ? 'User monitor' : 'Service')
+}
+
+function vendorRegion(vendor: Vendor) {
+  return serviceRegionCode(vendor)
+}
+
 // The suggestions show the services a reader is most likely looking for: the
 // pinned and incident rows, which are the ones the page is already drawing
 // attention to. They are names from the API, not a hand-kept shortlist.
@@ -274,15 +285,14 @@ const suggestions = computed<Suggestion[]>(() => {
     )
     .slice(0, 5)
     .map((vendor): Suggestion => {
-      const code = regionCode(vendor.name)
+      const code = serviceRegionCode(vendor)
       const kind: SuggestionKind =
         vendor.kind === 'monitor' ? 'monitor' : code ? 'region' : 'service'
-      const category = vendor.kind === 'monitor' ? 'User monitor' : vendor.category || 'Service'
       return {
         key: `vendor-${vendor.slug}`,
         kind,
         label: vendor.name,
-        meta: `${kind === 'region' ? 'Region' : kind === 'monitor' ? 'Monitor' : 'Service'} · ${category}${
+        meta: `${kind === 'region' ? 'Region' : kind === 'monitor' ? 'Monitor' : 'Service'} · ${vendorProvider(vendor)}${
           code ? ` · ${code}` : ''
         }`,
         code,
@@ -306,7 +316,7 @@ const suggestions = computed<Suggestion[]>(() => {
         kind: 'group',
         label: `${category} services`,
         meta: `Group · ${count} service${count === 1 ? '' : 's'}`,
-        to: { path: '/all-services', query: { group: category } },
+        to: { path: '/services', query: { group: category } },
       }),
     )
 
@@ -317,8 +327,8 @@ const suggestions = computed<Suggestion[]>(() => {
       key: 'all',
       kind: 'all',
       label: `View all results for “${raw}”`,
-      meta: 'Open the all-services directory',
-      to: { path: '/all-services', query: { q: raw } },
+      meta: 'Open the service directory',
+      to: { path: '/services', query: { q: raw } },
     },
   ]
 })
@@ -408,13 +418,7 @@ async function chooseSuggestion(suggestion: Suggestion) {
 async function viewAllResults() {
   closeSuggestions()
   const search = queryInput.value.trim()
-  await navigateTo({ path: '/all-services', query: search ? { q: search } : {} })
-}
-
-async function setSearch(value: string) {
-  queryInput.value = value
-  closeSuggestions()
-  await navigateTo({ path: '/all-services', query: { q: value } })
+  await navigateTo({ path: '/services', query: search ? { q: search } : {} })
 }
 
 function clearSearch() {
@@ -770,22 +774,21 @@ useSeoMeta({
                     <kbd class="suggestion-kbd">Enter</kbd> select
                     <kbd class="suggestion-kbd">Esc</kbd> close
                   </span>
-                  <span class="hidden sm:inline">Search the all-services directory</span>
+                  <span class="hidden sm:inline">Search the service directory</span>
                 </div>
               </div>
             </div>
 
             <div v-if="searchHints.length" class="mt-3 flex flex-wrap items-center gap-2 text-xs">
               <span class="mr-0.5 text-base-content/40">Try:</span>
-              <button
+              <NuxtLink
                 v-for="hint in searchHints"
                 :key="hint.slug"
-                type="button"
+                :to="`/${hint.slug}`"
                 class="suggestion-chip"
-                @click="setSearch(hint.name)"
               >
                 {{ nameWithoutRegion(hint.name) }}
-              </button>
+              </NuxtLink>
             </div>
 
             <div
@@ -979,7 +982,7 @@ useSeoMeta({
           </div>
           <div class="flex shrink-0 items-center gap-1.5 pl-10 lg:pl-0">
             <NuxtLink
-              to="/all-services"
+              to="/services"
               class="btn btn-outline btn-xs h-7 gap-1 border-warning/30 bg-base-100/70 px-2.5 text-[11px] font-semibold text-warn-strong hover:bg-warning/10"
             >
               View all services
@@ -1006,10 +1009,13 @@ useSeoMeta({
             <span class="min-w-0 flex-1 truncate text-xs">
               <span class="font-semibold text-base-content">{{ nameWithoutRegion(vendor.name) }}</span>
               <span
-                v-if="regionCode(vendor.name)"
+                v-if="vendorRegion(vendor)"
                 class="ml-1 font-mono text-[10px] font-medium text-base-content/45"
               >
-                ({{ regionCode(vendor.name) }})
+                ({{ vendorRegion(vendor) }})
+              </span>
+              <span v-else class="ml-1 text-[10px] font-medium text-base-content/40">
+                · <span class="capitalize">{{ vendorProvider(vendor) }}</span>
               </span>
             </span>
             <StatusBadge :status="vendor.status" size="xs" />
@@ -1042,7 +1048,7 @@ useSeoMeta({
           </p>
         </div>
         <NuxtLink
-          to="/all-services"
+          to="/services"
           class="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline"
         >
           Browse all services
@@ -1070,10 +1076,15 @@ useSeoMeta({
               </div>
               <StatusBadge :status="vendor.status" size="sm" class="shrink-0" />
             </div>
-            <p class="mt-3 text-xs text-base-content/40">
-              {{ vendor.kind === 'monitor' ? 'User monitor' : vendor.category || 'service' }}
-              <template v-if="regionCode(vendor.name)">
-                · <span class="font-mono text-[10px]">{{ regionCode(vendor.name) }}</span>
+            <p class="mt-3 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-base-content/40">
+              <span class="capitalize">{{ vendorProvider(vendor) }}</span>
+              <template v-if="vendorRegion(vendor)">
+                <span aria-hidden="true">·</span>
+                <span class="font-mono text-[10px]">{{ vendorRegion(vendor) }}</span>
+              </template>
+              <template v-else>
+                <span aria-hidden="true">·</span>
+                <span>global</span>
               </template>
             </p>
             <div
