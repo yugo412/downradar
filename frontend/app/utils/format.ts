@@ -140,6 +140,21 @@ export function nameWithoutRegion(name: string): string {
   return name.replace(/\s*\([^()]+\)\s*$/, '').trim()
 }
 
+// Some services carry their region in the name, while others carry it only in
+// the checked status page address, such as Alibaba's ?region=eu-west-3. The
+// card shows the code from either place, and nothing when the service is not
+// regional.
+export function serviceRegionCode(service: { name: string; url?: string | null }): string {
+  const named = regionCode(service.name)
+  if (named) return named
+  if (!service.url) return ''
+  try {
+    return new URL(service.url).searchParams.get('region') ?? ''
+  } catch {
+    return ''
+  }
+}
+
 // The words and the colours a health status is shown with. They live here so the
 // status badge, the filter rows built out of it and the colour a name is written
 // in cannot drift apart. `cls` fills a badge, and is FlyonUI's class except for

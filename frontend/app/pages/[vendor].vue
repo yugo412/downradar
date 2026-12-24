@@ -221,7 +221,7 @@ if (vendor.value) {
   <div class="mx-auto max-w-6xl px-4 py-8">
     <div class="breadcrumbs text-sm" aria-label="Breadcrumb">
       <ul>
-        <li><NuxtLink to="/all-services">All services</NuxtLink></li>
+        <li><NuxtLink to="/services">All services</NuxtLink></li>
         <li v-if="vendor.group">
           <NuxtLink :to="`/groups/${vendor.group.slug}`">{{ vendor.group.name }}</NuxtLink>
         </li>

@@ -338,7 +338,7 @@ async function onChanged() {
             <template v-for="m in filtered" :key="m.slug">
             <tr class="align-top">
               <td>
-                <NuxtLink :to="`/services/${m.slug}`" class="link link-hover font-medium">
+                <NuxtLink :to="`/manage/services/${m.slug}`" class="link link-hover font-medium">
                   {{ m.name }}
                 </NuxtLink>
                 <div class="font-mono text-xs opacity-50">/{{ m.slug }}</div>
@@ -486,7 +486,7 @@ async function onChanged() {
         >
           <div class="flex items-start justify-between gap-3">
             <div class="min-w-0">
-              <NuxtLink :to="`/services/${m.slug}`" class="link link-hover font-medium">
+              <NuxtLink :to="`/manage/services/${m.slug}`" class="link link-hover font-medium">
                 {{ m.name }}
               </NuxtLink>
               <div class="font-mono text-xs opacity-50">/{{ m.slug }}</div>

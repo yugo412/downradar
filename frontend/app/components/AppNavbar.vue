@@ -33,11 +33,11 @@ function toggle(menu: 'service' | 'tools' | 'account' | 'nav') {
 // One list of destinations, rendered twice: as dropdowns on a wide screen and as
 // a single panel on a narrow one. Written once so the two cannot drift apart.
 const serviceLinks = [
-  { label: 'Add service', to: '/services/new' },
-  { label: 'List services', to: '/services' },
+  { label: 'Add service', to: '/manage/services/new' },
+  { label: 'List services', to: '/manage/services' },
   { label: 'Groups', to: '/groups' },
   { label: 'All alerts', to: '/alerts/all' },
-  { label: 'Profiles', to: '/services/profiles' },
+  { label: 'Profiles', to: '/manage/services/profiles' },
 ]
 
 const toolLinks = [{ label: 'Broadcast notification', to: '/tools' }]
@@ -86,7 +86,7 @@ async function onSignOut() {
                     Alerts
                   </NuxtLink>
 
-                  <NuxtLink to="/all-services" class="nav-link">All services</NuxtLink>
+                  <NuxtLink to="/services" class="nav-link">All services</NuxtLink>
 
                   <!-- Self-monitored sites live apart from the status-page services
                        and are public to read. -->
@@ -96,10 +96,10 @@ async function onSignOut() {
                        list, which is the menu entry the staff reach through Service. -->
                   <NuxtLink
                     v-if="user && !canManageServices"
-                    to="/services"
+                    to="/manage/services"
                     class="nav-link"
                   >
-                    Services
+                    My services
                   </NuxtLink>
 
                   <NuxtLink to="/contact" class="nav-link">Contact</NuxtLink>
@@ -287,7 +287,7 @@ async function onSignOut() {
             </NuxtLink>
 
             <NuxtLink
-              to="/all-services"
+              to="/services"
               class="block rounded-field px-3 py-2 text-sm font-medium text-base-content/75 hover:bg-base-200 hover:text-base-content"
             >
               All services
@@ -302,10 +302,10 @@ async function onSignOut() {
 
             <NuxtLink
               v-if="user && !canManageServices"
-              to="/services"
+              to="/manage/services"
               class="block rounded-field px-3 py-2 text-sm font-medium text-base-content/75 hover:bg-base-200 hover:text-base-content"
             >
-              Services
+              My services
             </NuxtLink>
 
             <NuxtLink

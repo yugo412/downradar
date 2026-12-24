@@ -105,7 +105,9 @@ func (s *Store) GetGroup(ctx context.Context, slug string) (*GroupDetail, error)
 		       s.kind,
 		       case when s.kind = $2 then coalesce(u.name, '') else '' end,
 		       case when s.kind = $2 then s.poll_interval_seconds else 0 end,
-		       s.aliases
+		       s.aliases,
+		       g.slug,
+		       g.name
 		from services s
 		join service_groups g on g.id = s.group_id
 		left join users u on u.id = s.owner_id
