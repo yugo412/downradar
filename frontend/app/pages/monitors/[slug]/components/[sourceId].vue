@@ -173,7 +173,7 @@ function intervalLabel(current: MonitorComponentDetail): string {
 
 function authLabel(current: MonitorComponentDetail): string {
   if (current.authType === 'basic') {
-    return current.authUsername ? `Basic — ${current.authUsername}` : 'Basic'
+    return current.authUsername ? `Basic (${current.authUsername})` : 'Basic'
   }
   if (current.authType === 'bearer') return 'Bearer token'
   return 'None'
@@ -196,7 +196,9 @@ function authLabel(current: MonitorComponentDetail): string {
       <span class="loading loading-spinner" />
     </div>
 
-    <p v-else-if="error" role="alert" class="alert alert-error mt-6">{{ error }}</p>
+    <AlertBox v-else-if="error" tone="error" title="Could not load this component" class="mt-6">
+      {{ error }}
+    </AlertBox>
 
     <template v-else-if="component">
       <header class="mt-4 mb-8 flex flex-wrap items-start justify-between gap-4">
@@ -228,7 +230,9 @@ function authLabel(current: MonitorComponentDetail): string {
         </div>
       </header>
 
-      <p v-if="actionError" role="alert" class="alert alert-error mb-4">{{ actionError }}</p>
+      <AlertBox v-if="actionError" tone="error" title="Could not change this component" class="mb-4">
+        {{ actionError }}
+      </AlertBox>
 
       <div v-if="editing" class="mb-8 rounded-box border border-base-300 bg-base-100 p-5 shadow-sm">
         <h2 class="text-lg font-semibold">Edit component</h2>

@@ -1,16 +1,12 @@
 <script setup lang="ts">
-// The head of every channel panel: what the channel does, whether it is set up,
-// and the switch that pauses only this channel. The preview names the state in a
-// badge; the switch sits beside it because pausing is a real action here and not
-// part of saving the form.
+// The head of every channel panel: what the channel does and whether it is set
+// up. The switch that starts and pauses it lives in the channel list, beside the
+// channel's own name.
 const props = defineProps<{
   title: string
   on: boolean
   paused: boolean
-  busy?: boolean
 }>()
-
-const emit = defineEmits<{ pause: [event: Event] }>()
 
 const state = computed(() => {
   if (!props.on) return { label: 'Not configured', cls: 'badge-secondary' }
@@ -28,24 +24,8 @@ const state = computed(() => {
         <slot />
       </p>
     </div>
-    <div class="flex flex-wrap items-center gap-2.5">
-      <label
-        v-if="on"
-        class="inline-flex cursor-pointer items-center gap-1.5 text-[11px] font-medium text-base-content/45"
-      >
-        <input
-          type="checkbox"
-          class="checkbox checkbox-xs checkbox-primary"
-          :checked="!paused"
-          :disabled="busy"
-          :aria-label="paused ? `Start ${title}` : `Pause ${title}`"
-          @change="emit('pause', $event)"
-        >
-        Pause
-      </label>
-      <span class="badge badge-soft badge-sm gap-1.5" :class="state.cls">
-        <span class="badge-dot" />{{ state.label }}
-      </span>
-    </div>
+    <span class="badge badge-soft badge-sm gap-1.5" :class="state.cls">
+      <span class="badge-dot" />{{ state.label }}
+    </span>
   </div>
 </template>

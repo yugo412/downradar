@@ -124,7 +124,7 @@ const search = ref('')
 const filter = ref<GroupFilter>('all')
 const sort = ref<GroupSort>('status')
 
-const sortLabel = computed(() => (sort.value === 'status' ? 'Issues first' : 'Name A–Z'))
+const sortLabel = computed(() => (sort.value === 'status' ? 'Issues first' : 'Name A-Z'))
 
 function toggleSort() {
   sort.value = sort.value === 'status' ? 'name' : 'status'
@@ -372,9 +372,9 @@ async function remove() {
     </div>
 
     <div class="mx-auto max-w-7xl px-4 pt-6 pb-16 sm:px-6 lg:px-8">
-      <div v-if="error" role="alert" class="alert alert-error">
-        <span>This group could not be loaded right now. The API may be restarting.</span>
-      </div>
+      <AlertBox v-if="error" tone="error" title="Could not load this group">
+        The API may be restarting.
+      </AlertBox>
 
       <template v-else-if="group">
         <!-- Group header and summary -->
@@ -395,7 +395,6 @@ async function remove() {
                       class="inline-flex items-center gap-1 font-medium text-base-content/60 hover:text-primary"
                     >
                       {{ displayURL(group.url) }}
-                      <AppIcon name="external" class="size-3" />
                     </a>
                   </template>
                 </div>
@@ -548,7 +547,7 @@ async function remove() {
           >
             <div class="relative w-full sm:max-w-sm">
               <span
-                class="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-base-content/35"
+                class="pointer-events-none absolute top-1/2 left-3 z-10 -translate-y-1/2 text-base-content/35"
               >
                 <AppIcon name="search" class="size-4" />
               </span>
@@ -556,7 +555,7 @@ async function remove() {
                 v-model="search"
                 type="search"
                 class="input h-10 w-full pl-9 text-sm"
-                placeholder="Search service or code — try “us-east-1”"
+                placeholder="Search service or code (try “us-east-1”)"
                 aria-label="Search services in this group"
                 autocomplete="off"
               />
@@ -644,7 +643,7 @@ async function remove() {
                 >
                   <span>Last checked <LiveAgo :at="service.lastPolledAt" /></span>
                   <span class="inline-flex items-center gap-1 whitespace-nowrap font-semibold text-primary">
-                    View status <AppIcon name="arrow-right" class="size-3" />
+                    View status
                   </span>
                 </div>
               </div>
@@ -669,7 +668,7 @@ async function remove() {
               to="/services"
               class="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline"
             >
-              All services <AppIcon name="arrow-right" class="size-3.5" />
+              All services
             </NuxtLink>
           </div>
           <div class="mt-4 grid gap-4 sm:grid-cols-3">

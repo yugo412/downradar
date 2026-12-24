@@ -321,9 +321,9 @@ if (vendor.value) {
     </div>
 
     <div class="mx-auto max-w-7xl px-4 pt-6 pb-16 sm:px-6 lg:px-8">
-      <div v-if="error" role="alert" class="alert alert-error">
-        <span>This service could not be loaded right now. The API may be restarting.</span>
-      </div>
+      <AlertBox v-if="error" tone="error" title="Service unavailable">
+        This service could not be loaded right now. The API may be restarting.
+      </AlertBox>
 
       <template v-else-if="vendor">
         <!-- The logo sits above the title on a narrow screen and beside it from sm
@@ -379,7 +379,6 @@ if (vendor.value) {
                         class="inline-flex items-center gap-1 font-medium text-base-content/70 hover:text-primary"
                       >
                         {{ sourceLabel }}
-                        <AppIcon name="external" class="size-3" />
                       </a>
                     </span>
                   </template>
@@ -421,22 +420,24 @@ if (vendor.value) {
           </div>
         </header>
 
-        <p v-if="pauseError || pinError" role="alert" class="alert alert-error mt-4">
+        <AlertBox v-if="pauseError || pinError" tone="error" title="Could not change this service" class="mt-4">
           {{ pauseError || pinError }}
-        </p>
+        </AlertBox>
 
-        <div v-if="vendor.paused" role="status" class="alert alert-warning mt-5">
-          <span>
-            <template v-if="isMonitor">
-              Checks are paused for this monitor. The status below is the last known state and may
-              be out of date.
-            </template>
-            <template v-else>
-              Polling is paused for this service. The status below is the last known state and may
-              be out of date.
-            </template>
-          </span>
-        </div>
+        <AlertBox
+          v-if="vendor.paused"
+          tone="warning"
+          role="status"
+          :title="isMonitor ? 'Checks are paused' : 'Polling is paused'"
+          class="mt-5"
+        >
+          <template v-if="isMonitor">
+            The status below is the last known state and may be out of date.
+          </template>
+          <template v-else>
+            The status below is the last known state and may be out of date.
+          </template>
+        </AlertBox>
 
         <div
           v-if="latestOpenIncident"
@@ -474,7 +475,7 @@ if (vendor.value) {
             rel="noopener noreferrer"
             class="btn btn-outline btn-sm h-9 shrink-0 gap-1.5 border-warning/30 bg-base-100/65 text-warn-strong hover:bg-warning/10"
           >
-            View incident <AppIcon name="arrow-right" class="size-3.5" />
+            View incident
           </a>
           <button
             v-else
@@ -482,7 +483,7 @@ if (vendor.value) {
             class="btn btn-outline btn-sm h-9 shrink-0 gap-1.5 border-warning/30 bg-base-100/65 text-warn-strong hover:bg-warning/10"
             @click="showIncidents"
           >
-            View incident <AppIcon name="arrow-right" class="size-3.5" />
+            View incident
           </button>
         </div>
 

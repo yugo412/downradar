@@ -247,15 +247,17 @@ const anyWay = computed(
 )
 
 // The rows of the channel list, with the state the preview's On/Off badge shows.
-const channelRows = computed<{ way: Way; label: string; icon: Way; on: boolean }[]>(() => [
-  { way: 'email', label: 'Email', icon: 'email', on: savedEmail.value !== '' },
-  { way: 'webhook', label: 'Webhook', icon: 'webhook', on: savedWebhook.value !== '' },
-  { way: 'telegram', label: 'Telegram', icon: 'telegram', on: savedTelegram.value !== '' },
-  { way: 'slack', label: 'Slack', icon: 'slack', on: savedSlack.value !== '' },
-  { way: 'discord', label: 'Discord', icon: 'discord', on: savedDiscord.value !== '' },
-  { way: 'teams', label: 'Microsoft Teams', icon: 'teams', on: savedTeams.value !== '' },
-  { way: 'lark', label: 'Lark', icon: 'lark', on: savedLark.value !== '' },
-  { way: 'ntfy', label: 'ntfy', icon: 'ntfy', on: savedNtfy.value !== '' },
+const channelRows = computed<
+  { way: Way; label: string; icon: Way; on: boolean; paused: boolean }[]
+>(() => [
+  { way: 'email', label: 'Email', icon: 'email', on: savedEmail.value !== '', paused: emailPaused.value },
+  { way: 'webhook', label: 'Webhook', icon: 'webhook', on: savedWebhook.value !== '', paused: webhookPaused.value },
+  { way: 'telegram', label: 'Telegram', icon: 'telegram', on: savedTelegram.value !== '', paused: telegramPaused.value },
+  { way: 'slack', label: 'Slack', icon: 'slack', on: savedSlack.value !== '', paused: slackPaused.value },
+  { way: 'discord', label: 'Discord', icon: 'discord', on: savedDiscord.value !== '', paused: discordPaused.value },
+  { way: 'teams', label: 'Microsoft Teams', icon: 'teams', on: savedTeams.value !== '', paused: teamsPaused.value },
+  { way: 'lark', label: 'Lark', icon: 'lark', on: savedLark.value !== '', paused: larkPaused.value },
+  { way: 'ntfy', label: 'ntfy', icon: 'ntfy', on: savedNtfy.value !== '', paused: ntfyPaused.value },
 ])
 
 // What is wrong with the webhook URL as it stands. An empty one is not wrong:
@@ -1325,21 +1327,19 @@ async function refreshCalls() {
     </div>
 
     <div class="mx-auto max-w-7xl px-4 pt-6 pb-16 sm:px-6 lg:px-8">
-      <div v-if="vendorError" role="alert" class="alert alert-error">
-        <span>This service could not be loaded right now. The API may be restarting.</span>
-      </div>
+      <AlertBox v-if="vendorError" tone="error" title="Service unavailable" class="mt-2 mb-5">
+        This service could not be loaded right now. The API may be restarting.
+      </AlertBox>
 
       <template v-else-if="vendor">
-        <div v-if="nothingArriving" role="alert" class="alert alert-warning mt-4 py-2 text-sm">
-          <span>
-            Every way of this alert is paused, so nothing is arriving. Start one with the
-            pause switch in its panel.
-          </span>
-        </div>
+        <AlertBox v-if="nothingArriving" tone="warning" title="No alerts are arriving" class="mt-2 mb-6">
+          Every way of this alert is paused, so nothing is arriving. Use the switch beside a
+          channel to start it again.
+        </AlertBox>
 
-        <div v-if="error" role="alert" class="alert alert-error mt-4 py-2 text-sm">
-          <span>{{ error }}</span>
-        </div>
+        <AlertBox v-if="error" tone="error" title="Something went wrong" class="mt-2 mb-6">
+          {{ error }}
+        </AlertBox>
 
         <!-- Service context header -->
         <div class="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
@@ -1348,16 +1348,16 @@ async function refreshCalls() {
               :to="`/${vendor.slug}`"
               class="inline-flex items-center gap-1.5 text-xs font-semibold text-base-content/50 transition-colors hover:text-primary"
             >
-              <AppIcon name="arrow-left" class="size-3.5" />Back to {{ vendor.name }}
+              Back to {{ vendor.name }}
             </NuxtLink>
             <div class="mt-4 flex flex-col gap-3.5 sm:flex-row sm:items-start sm:gap-4">
               <VendorLogo :src="vendor.logoUrl" :name="vendor.name" :size="56" />
               <div class="min-w-0 flex-1">
-                <div class="flex flex-wrap items-center gap-2 text-xs text-base-content/45">
-                  <span class="badge badge-soft badge-primary badge-sm gap-1">
-                    <AppIcon name="bell-ring" class="size-3.5" />Service alerts
-                  </span>
-                  <span v-if="vendor.group" class="inline-flex items-center gap-1">
+                <div
+                  v-if="vendor.group"
+                  class="flex flex-wrap items-center gap-2 text-xs text-base-content/45"
+                >
+                  <span class="inline-flex items-center gap-1">
                     <AppIcon name="cloud" class="size-3.5" />
                     <NuxtLink
                       :to="`/groups/${vendor.group.slug}`"
@@ -1368,7 +1368,8 @@ async function refreshCalls() {
                   </span>
                 </div>
                 <h1
-                  class="mt-2 text-[1.85rem] leading-[1.1] font-bold tracking-[-0.03em] sm:text-4xl"
+                  class="text-[1.85rem] leading-[1.1] font-bold tracking-[-0.03em] sm:text-4xl"
+                  :class="vendor.group ? 'mt-2' : 'mt-0'"
                 >
                   Alerts for {{ displayName }}
                   <span v-if="region" class="whitespace-nowrap font-semibold text-base-content/35">
@@ -1420,7 +1421,7 @@ async function refreshCalls() {
 
               <div class="grid gap-0 md:grid-cols-[14rem_minmax(0,1fr)]">
                 <!-- Channel list -->
-                <div class="border-b border-base-300/70 p-3 md:border-e md:border-b-0">
+                <div class="border-b border-base-300/70 p-2 md:border-e md:border-b-0">
                   <nav
                     id="alert-ways"
                     class="flex flex-col gap-1"
@@ -1435,7 +1436,10 @@ async function refreshCalls() {
                       :icon="row.icon"
                       :active="way === row.way"
                       :on="row.on"
+                      :paused="row.paused"
+                      :busy="pausing === row.way"
                       @select="selectWay(row.way)"
+                      @pause="setPaused(row.way, $event)"
                     />
 
                     <div class="my-1 h-px bg-base-300/60" />
@@ -1450,10 +1454,10 @@ async function refreshCalls() {
                       aria-controls="way-rss"
                       @click="selectWay('rss')"
                     >
-                      <AppIcon
-                        name="activity"
-                        class="size-4"
-                        :class="way === 'rss' ? 'text-primary' : 'text-base-content/45'"
+                      <span
+                        class="alert-way-logo"
+                        :style="{ '--channel-logo': 'url(/channels/rss.svg)' }"
+                        aria-hidden="true"
                       />
                       <span class="min-w-0 flex-1 text-left">RSS / JSON feed</span>
                       <span class="text-[10px] font-medium text-base-content/35">No setup</span>
@@ -1484,8 +1488,6 @@ async function refreshCalls() {
                       title="Email"
                       :on="savedEmail !== ''"
                       :paused="emailPaused"
-                      :busy="pausing === 'email'"
-                      @pause="setPaused('email', $event)"
                     >
                       An email each time one of the things you pick below changes, in either
                       direction. Every email carries a link that stops them.
@@ -1549,27 +1551,22 @@ async function refreshCalls() {
                       />
                     </form>
 
-                    <div v-if="saved" class="mt-4">
-                      <div class="alert alert-soft alert-success items-start rounded-xl" role="status">
-                        <AppIcon name="circle-check" class="mt-0.5 size-4 shrink-0" />
-                        <div>
-                          <p class="text-sm font-semibold text-base-content">
-                            Alert saved for {{ vendor.name }}
-                          </p>
-                          <p
-                            v-if="emailsOn"
-                            class="mt-0.5 text-xs leading-relaxed text-base-content/55"
-                          >
-                            Email alerts will go to
-                            <span class="font-semibold text-base-content">{{ email }}</span>. Every
-                            email carries a link that stops them.
-                          </p>
-                          <p v-else class="mt-0.5 text-xs leading-relaxed text-base-content/55">
-                            The changes to this alert have been saved.
-                          </p>
-                        </div>
-                      </div>
-                    </div>
+                    <AlertBox
+                      v-if="saved"
+                      tone="success"
+                      role="status"
+                      :title="`Alert saved for ${vendor.name}`"
+                      class="mt-4"
+                    >
+                      <template v-if="emailsOn">
+                        Email alerts will go to
+                        <span class="font-semibold">{{ email }}</span>. Every email carries a
+                        link that stops them.
+                      </template>
+                      <template v-else>
+                        The changes to this alert have been saved.
+                      </template>
+                    </AlertBox>
                   </div>
 
                   <!-- WEBHOOK -->
@@ -1584,8 +1581,6 @@ async function refreshCalls() {
                       title="Webhook"
                       :on="savedWebhook !== ''"
                       :paused="webhookPaused"
-                      :busy="pausing === 'webhook'"
-                      @pause="setPaused('webhook', $event)"
                     >
                       A call is made each time this service changes, in either direction: its own
                       status and every component it reports.
@@ -1987,8 +1982,6 @@ webhook-signature: v1,g0hM9SsE+OTPJTGt/tmIKtSyZlE3uFJELVlNIOLJ1OE=</pre>
                       title="Telegram"
                       :on="savedTelegram !== ''"
                       :paused="telegramPaused"
-                      :busy="pausing === 'telegram'"
-                      @pause="setPaused('telegram', $event)"
                     >
                       A message in a chat each time one of the things you pick changes, in either
                       direction.
@@ -2114,21 +2107,20 @@ webhook-signature: v1,g0hM9SsE+OTPJTGt/tmIKtSyZlE3uFJELVlNIOLJ1OE=</pre>
                       title="Slack"
                       :on="savedSlack !== ''"
                       :paused="slackPaused"
-                      :busy="pausing === 'slack'"
-                      @pause="setPaused('slack', $event)"
                     >
                       A message in a Slack channel each time one of the things you pick changes, in
                       either direction.
                     </AlertWayHead>
 
-                    <div
+                    <AlertBox
                       v-if="slackNotice"
+                      :tone="slackNotice.ok ? 'success' : 'error'"
                       :role="slackNotice.ok ? 'status' : 'alert'"
-                      class="alert mt-4 py-2 text-sm"
-                      :class="slackNotice.ok ? 'alert-soft alert-success' : 'alert-soft alert-error'"
+                      :title="slackNotice.ok ? 'Slack is connected' : 'Slack could not be updated'"
+                      class="mt-4"
                     >
-                      <span>{{ slackNotice.text }}</span>
-                    </div>
+                      {{ slackNotice.text }}
+                    </AlertBox>
 
                     <div
                       class="mt-4 flex flex-wrap items-center gap-3 rounded-xl border border-base-300/80 p-4"
@@ -2146,7 +2138,7 @@ webhook-signature: v1,g0hM9SsE+OTPJTGt/tmIKtSyZlE3uFJELVlNIOLJ1OE=</pre>
                       <div class="flex flex-wrap items-center gap-2">
                         <button
                           type="button"
-                          class="btn btn-sm h-9 gap-1.5 border-base-300 bg-base-100"
+                          class="btn btn-outline btn-sm h-9 gap-1.5 border-base-300 bg-base-100"
                           :disabled="!slackEnabled || slackNothingToPost || busy"
                           @click="connectSlack"
                         >
@@ -2274,21 +2266,20 @@ webhook-signature: v1,g0hM9SsE+OTPJTGt/tmIKtSyZlE3uFJELVlNIOLJ1OE=</pre>
                       title="Discord"
                       :on="savedDiscord !== ''"
                       :paused="discordPaused"
-                      :busy="pausing === 'discord'"
-                      @pause="setPaused('discord', $event)"
                     >
                       A post in a Discord channel whenever one of the things you pick changes, in
                       either direction.
                     </AlertWayHead>
 
-                    <div
+                    <AlertBox
                       v-if="discordNotice"
+                      :tone="discordNotice.ok ? 'success' : 'error'"
                       :role="discordNotice.ok ? 'status' : 'alert'"
-                      class="alert mt-4 py-2 text-sm"
-                      :class="discordNotice.ok ? 'alert-soft alert-success' : 'alert-soft alert-error'"
+                      :title="discordNotice.ok ? 'Discord is connected' : 'Discord could not be updated'"
+                      class="mt-4"
                     >
-                      <span>{{ discordNotice.text }}</span>
-                    </div>
+                      {{ discordNotice.text }}
+                    </AlertBox>
 
                     <div
                       class="mt-4 flex flex-wrap items-center gap-3 rounded-xl border border-base-300/80 p-4"
@@ -2305,7 +2296,7 @@ webhook-signature: v1,g0hM9SsE+OTPJTGt/tmIKtSyZlE3uFJELVlNIOLJ1OE=</pre>
                       <div class="flex flex-wrap items-center gap-2">
                         <button
                           type="button"
-                          class="btn btn-sm h-9 gap-1.5 border-base-300 bg-base-100"
+                          class="btn btn-outline btn-sm h-9 gap-1.5 border-base-300 bg-base-100"
                           :disabled="!discordEnabled || discordNothingToPost || busy"
                           @click="connectDiscord"
                         >
@@ -2432,8 +2423,6 @@ webhook-signature: v1,g0hM9SsE+OTPJTGt/tmIKtSyZlE3uFJELVlNIOLJ1OE=</pre>
                       title="Microsoft Teams"
                       :on="savedTeams !== ''"
                       :paused="teamsPaused"
-                      :busy="pausing === 'teams'"
-                      @pause="setPaused('teams', $event)"
                     >
                       A card in a Teams channel or chat whenever one of the things you pick changes,
                       in either direction. Teams delivers it through a Workflows webhook; the old
@@ -2528,8 +2517,6 @@ webhook-signature: v1,g0hM9SsE+OTPJTGt/tmIKtSyZlE3uFJELVlNIOLJ1OE=</pre>
                       title="Lark"
                       :on="savedLark !== ''"
                       :paused="larkPaused"
-                      :busy="pausing === 'lark'"
-                      @pause="setPaused('lark', $event)"
                     >
                       A card in a Lark group whenever one of the things you pick changes, in either
                       direction.
@@ -2656,8 +2643,6 @@ webhook-signature: v1,g0hM9SsE+OTPJTGt/tmIKtSyZlE3uFJELVlNIOLJ1OE=</pre>
                       title="ntfy"
                       :on="savedNtfy !== ''"
                       :paused="ntfyPaused"
-                      :busy="pausing === 'ntfy'"
-                      @pause="setPaused('ntfy', $event)"
                     >
                       A push notification on your phone whenever one of the things you pick changes,
                       in either direction. No chat account is needed.

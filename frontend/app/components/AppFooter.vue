@@ -80,7 +80,7 @@ const companyLinks = [
         class="mt-10 flex flex-col gap-3 border-t border-base-300 pt-6 text-[11px] leading-relaxed text-base-content/40 sm:flex-row sm:items-center sm:justify-between"
       >
         <p>
-          &copy; {{ year }} {{ siteName }}. Independent status aggregator &mdash; not affiliated
+          &copy; {{ year }} {{ siteName }}. Independent status aggregator, not affiliated
           with any service listed.
         </p>
         <p class="inline-flex items-center gap-1.5">
