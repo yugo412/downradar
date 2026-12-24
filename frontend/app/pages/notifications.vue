@@ -19,6 +19,29 @@ const confirmingClear = ref(false)
 const clearing = ref(false)
 const clearError = ref('')
 
+// All, unread and read are the three questions this page answers; the counts on
+// the tabs are what picking one would show.
+type Filter = 'all' | 'unread' | 'read'
+const filter = ref<Filter>('all')
+
+const filters: { value: Filter; label: string }[] = [
+  { value: 'all', label: 'All' },
+  { value: 'unread', label: 'Unread' },
+  { value: 'read', label: 'Read' },
+]
+
+const counts = computed(() => {
+  const total = notifications.value.length
+  const unreadCount = notifications.value.filter((item) => !item.readAt).length
+  return { all: total, unread: unreadCount, read: total - unreadCount }
+})
+
+const visible = computed(() => {
+  if (filter.value === 'unread') return notifications.value.filter((item) => !item.readAt)
+  if (filter.value === 'read') return notifications.value.filter((item) => item.readAt)
+  return notifications.value
+})
+
 onMounted(load)
 
 async function load() {
@@ -143,109 +166,190 @@ function alertLink(item: FeedNotification) {
 </script>
 
 <template>
-  <div class="mx-auto max-w-6xl px-4 py-8">
-    <header class="mb-6 flex flex-wrap items-end justify-between gap-3">
-      <div>
-        <h1 class="text-2xl font-bold tracking-tight">Notifications</h1>
-        <p class="mt-1 text-sm opacity-70">
-          Alert changes, site announcements, and operational notices, in one place.
-        </p>
-      </div>
-      <div class="flex items-center gap-4">
-        <button
-          v-if="unread > 0"
-          type="button"
-          class="link text-sm disabled:opacity-50"
-          :disabled="markingAll"
-          @click="markAllRead"
+  <div>
+    <div class="border-b border-base-300/70 bg-base-100/65">
+      <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+        <nav
+          class="breadcrumbs overflow-x-auto py-2.5 text-xs text-base-content/45"
+          aria-label="Breadcrumb"
         >
-          <span v-if="markingAll" class="loading loading-spinner loading-xs" />
-          Mark all as read
-        </button>
-        <button
-          v-if="notifications.length"
-          type="button"
-          class="link text-sm text-error"
-          @click="askClearAll"
-        >
-          Clear all
-        </button>
+          <ul class="flex items-center gap-1 whitespace-nowrap">
+            <li>
+              <NuxtLink
+                to="/"
+                class="inline-flex items-center gap-1.5 transition-colors hover:text-primary"
+              >
+                <AppIcon name="activity" class="size-3.5" />Overview
+              </NuxtLink>
+            </li>
+            <li class="text-base-content/20"><AppIcon name="chevron-right" class="size-3.5" /></li>
+            <li aria-current="page" class="font-medium text-base-content/70">Notifications</li>
+          </ul>
+        </nav>
       </div>
-    </header>
-
-    <AlertBox v-if="error" tone="error" title="Could not load your notifications" class="mb-6">
-      {{ error }}
-    </AlertBox>
-    <AlertBox v-if="notice" tone="success" role="status" title="Notifications updated" class="mb-6">
-      {{ notice }}
-    </AlertBox>
-
-    <div v-if="loading" class="flex justify-center py-16">
-      <span class="loading loading-spinner" />
     </div>
 
-    <p
-      v-else-if="!notifications.length"
-      class="rounded-box border border-base-300 bg-base-100 p-6 text-center text-sm opacity-70"
-    >
-      There are no notifications yet.
-    </p>
-
-    <ol v-else class="flex flex-col gap-3">
-      <li
-        v-for="item in notifications"
-        :key="item.id"
-        class="relative rounded-box border bg-base-100 p-4 shadow-sm"
-        :class="item.readAt ? 'border-base-300' : 'border-primary/40'"
-      >
-        <button
-          type="button"
-          class="absolute right-2 top-2 grid h-6 w-6 place-items-center rounded-full border-0 bg-transparent p-0 text-base-content/60 transition-colors hover:bg-base-200 hover:text-base-content disabled:opacity-40"
-          :aria-label="`Delete notification: ${item.title}`"
-          :disabled="deleting === item.id"
-          @click="remove(item)"
-        >
-          <span v-if="deleting === item.id" class="loading loading-spinner loading-xs" />
-          <svg
-            v-else
-            class="h-4 w-4"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-            stroke-linecap="round"
-            aria-hidden="true"
-          >
-            <path d="M6 6l12 12M18 6L6 18" />
-          </svg>
-        </button>
-
-        <div class="flex items-start gap-3 pr-8">
-          <span
-            class="mt-1.5 h-2 w-2 shrink-0 rounded-full"
-            :class="item.readAt ? 'bg-base-300' : 'bg-primary'"
-            aria-hidden="true"
-          />
-          <div class="min-w-0 flex-1">
-            <div class="flex flex-wrap items-start justify-between gap-2">
-              <h2 class="font-semibold">{{ item.title }}</h2>
-              <LocalTime :at="item.createdAt" class="text-xs whitespace-nowrap opacity-60" />
+    <div class="mx-auto max-w-7xl px-4 pt-7 pb-16 sm:px-6 lg:px-8">
+      <div class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+        <div class="min-w-0">
+          <div class="flex items-center gap-2.5">
+            <span class="grid size-10 place-items-center rounded-xl bg-primary/10 text-primary">
+              <AppIcon name="bell-ring" class="size-5" />
+            </span>
+            <div>
+              <h1 class="text-[1.75rem] leading-tight font-bold tracking-[-0.03em] sm:text-3xl">
+                Notifications
+              </h1>
+              <p class="mt-1 max-w-2xl text-sm leading-relaxed text-base-content/50">
+                Alert changes, site announcements, and operational notices, in one place.
+              </p>
             </div>
-            <p class="mt-1 text-sm leading-relaxed opacity-80">{{ item.body }}</p>
+          </div>
+        </div>
+        <div class="flex shrink-0 flex-wrap items-center gap-2">
+          <button
+            type="button"
+            class="btn btn-outline btn-sm h-9 gap-1.5 border-base-300 bg-base-100"
+            :disabled="markingAll || counts.unread === 0"
+            @click="markAllRead"
+          >
+            <span v-if="markingAll" class="loading loading-spinner loading-xs" />
+            <AppIcon v-else name="check" class="size-3.5" />
+            Mark all as read
+          </button>
+          <button
+            type="button"
+            class="btn btn-text btn-sm h-9 gap-1.5 px-3 font-semibold text-error hover:bg-error/8"
+            :disabled="!notifications.length"
+            @click="askClearAll"
+          >
+            <AppIcon name="x" class="size-3.5" />
+            Clear all
+          </button>
+        </div>
+      </div>
 
-            <div class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
+      <AlertBox v-if="error" tone="error" title="Could not load your notifications" class="mt-5">
+        {{ error }}
+      </AlertBox>
+      <AlertBox
+        v-if="notice"
+        tone="success"
+        role="status"
+        title="Notifications updated"
+        class="mt-5"
+      >
+        {{ notice }}
+      </AlertBox>
+
+      <div
+        class="mt-6 flex flex-col gap-3 rounded-2xl border border-base-300 bg-base-100 p-3 shadow-sm sm:flex-row sm:items-center sm:justify-between"
+      >
+        <div
+          class="tabs tabs-bordered detail-tabs w-full sm:w-auto"
+          role="tablist"
+          aria-label="Filter notifications"
+        >
+          <button
+            v-for="option in filters"
+            :key="option.value"
+            type="button"
+            role="tab"
+            class="tab gap-2 whitespace-nowrap"
+            :class="filter === option.value ? 'tab-active' : ''"
+            :aria-selected="filter === option.value"
+            @click="filter = option.value"
+          >
+            {{ option.label }}
+            <span
+              class="tab-count-badge"
+              :class="option.value === 'unread' && counts.unread ? 'is-alert' : ''"
+            >
+              {{ counts[option.value] }}
+            </span>
+          </button>
+        </div>
+        <p class="px-1 text-xs font-medium text-base-content/45" aria-live="polite">
+          <template v-if="loading">Loading notifications…</template>
+          <template v-else-if="!counts.all">No notifications</template>
+          <template v-else>
+            Showing {{ visible.length }} of {{ counts.all }} · {{ counts.unread }} unread
+          </template>
+        </p>
+      </div>
+
+      <div v-if="loading" class="mt-4 flex justify-center py-16">
+        <span class="loading loading-spinner" />
+      </div>
+
+      <section
+        v-else-if="!visible.length"
+        class="empty-state mt-4 rounded-2xl px-6 py-16 text-center"
+        aria-live="polite"
+      >
+        <span
+          class="mx-auto grid size-12 place-items-center rounded-2xl bg-base-100 text-base-content/35 shadow-sm"
+        >
+          <AppIcon name="circle-check" class="size-6" />
+        </span>
+        <h2 class="mt-4 text-base font-bold tracking-tight">
+          <template v-if="filter === 'unread'">Nothing unread</template>
+          <template v-else-if="filter === 'read'">Nothing read yet</template>
+          <template v-else>You're all caught up</template>
+        </h2>
+        <p class="mx-auto mt-1 max-w-sm text-sm leading-relaxed text-base-content/50">
+          <template v-if="filter !== 'all'">
+            Try the All tab to see every notification in your feed.
+          </template>
+          <template v-else>
+            There are no notifications right now. New alerts, announcements and operational notices
+            will appear here.
+          </template>
+        </p>
+        <button
+          v-if="filter !== 'all'"
+          type="button"
+          class="btn btn-outline btn-sm mt-5 gap-1.5 border-base-300 bg-base-100"
+          @click="filter = 'all'"
+        >
+          Show all notifications
+        </button>
+      </section>
+
+      <section v-else class="mt-4 space-y-3" aria-label="Notifications list">
+        <article
+          v-for="item in visible"
+          :key="item.id"
+          class="notif-page-card"
+          :class="item.readAt ? 'is-read' : ''"
+        >
+          <span class="notif-page-dot" aria-hidden="true" />
+          <div class="min-w-0 flex-1">
+            <div class="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
+              <h2 class="notif-page-title">{{ item.title }}</h2>
+              <LocalTime
+                :at="item.createdAt"
+                class="shrink-0 pt-0.5 text-[11px] font-medium text-base-content/40"
+              />
+            </div>
+            <p class="notif-page-body">{{ item.body }}</p>
+            <div class="notif-page-meta">
               <NuxtLink
                 v-if="serviceLink(item)"
                 :to="serviceLink(item)"
-                class="link"
+                class="inline-flex items-center gap-1 font-semibold text-primary hover:underline"
                 @click="markRead(item)"
               >
                 {{ item.serviceName || 'Open service' }}
               </NuxtLink>
+              <span
+                v-if="serviceLink(item) && alertLink(item)"
+                class="size-1 rounded-full bg-base-content/20"
+              />
               <NuxtLink
                 v-if="alertLink(item)"
                 :to="alertLink(item)"
-                class="link"
+                class="inline-flex items-center gap-1 font-semibold text-primary hover:underline"
                 @click="markRead(item)"
               >
                 View alert
@@ -253,27 +357,60 @@ function alertLink(item: FeedNotification) {
               <button
                 v-if="!item.readAt"
                 type="button"
-                class="link"
+                class="inline-flex items-center gap-1 font-semibold text-primary hover:underline disabled:opacity-50"
                 :disabled="marking === item.id"
                 @click="markRead(item)"
               >
+                <span v-if="marking === item.id" class="loading loading-spinner loading-xs" />
+                <AppIcon v-else name="check" class="size-3" />
                 Mark as read
               </button>
+              <span v-if="item.readAt" class="badge badge-soft badge-secondary badge-xs">Read</span>
+              <span v-else class="badge badge-soft badge-primary badge-xs">Unread</span>
             </div>
           </div>
-        </div>
-      </li>
-    </ol>
+          <button
+            type="button"
+            class="btn btn-text btn-xs btn-circle h-7 w-7 shrink-0 text-base-content/35 hover:bg-error/10 hover:text-error"
+            :aria-label="`Dismiss notification: ${item.title}`"
+            title="Dismiss"
+            :disabled="deleting === item.id"
+            @click="remove(item)"
+          >
+            <span v-if="deleting === item.id" class="loading loading-spinner loading-xs" />
+            <AppIcon v-else name="x" class="size-4" />
+          </button>
+        </article>
+      </section>
 
-    <ConfirmDialog
-      v-if="confirmingClear"
-      heading="Clear notifications"
-      message="Every notification is removed from your feed. Your copies are deleted and cannot be brought back; the same notices stay in everyone else's feed."
-      confirm-label="Clear all"
-      :busy="clearing"
-      :error="clearError"
-      @cancel="confirmingClear = false"
-      @confirm="clearAll"
-    />
+      <div
+        class="mt-8 flex flex-col gap-2 rounded-2xl border border-base-300/70 bg-base-100/50 p-4 text-[11px] leading-relaxed text-base-content/45 sm:flex-row sm:items-center sm:justify-between"
+      >
+        <p class="flex items-start gap-2 sm:items-center">
+          <AppIcon name="info" class="mt-0.5 size-3.5 shrink-0 sm:mt-0" />
+          <span>
+            Every notice in this feed belongs to your account. Clearing it here leaves everyone
+            else's copy alone.
+          </span>
+        </p>
+        <NuxtLink
+          to="/services"
+          class="inline-flex shrink-0 items-center gap-1 font-semibold text-primary hover:underline"
+        >
+          Browse all services
+        </NuxtLink>
+      </div>
+
+      <ConfirmDialog
+        v-if="confirmingClear"
+        heading="Clear notifications"
+        message="Every notification is removed from your feed. Your copies are deleted and cannot be brought back; the same notices stay in everyone else's feed."
+        confirm-label="Clear all"
+        :busy="clearing"
+        :error="clearError"
+        @cancel="confirmingClear = false"
+        @confirm="clearAll"
+      />
+    </div>
   </div>
 </template>

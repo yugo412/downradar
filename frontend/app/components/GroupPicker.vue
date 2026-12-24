@@ -305,15 +305,15 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div ref="root" class="form-control w-full">
-    <label :for="inputId" class="label-text mb-1 text-sm font-medium">Group</label>
-    <div class="relative">
+  <div ref="root" class="block w-full text-xs font-semibold text-base-content/65">
+    <label :for="inputId">Group</label>
+    <div class="relative mt-1">
       <input
         :id="inputId"
         :value="query"
         type="text"
         role="combobox"
-        class="input input-bordered w-full"
+        class="input h-10 w-full font-normal text-sm"
         :class="(query || modelValue !== null) && !creating ? 'pr-10' : ''"
         placeholder="Start typing a group name"
         autocomplete="off"
@@ -335,23 +335,12 @@ onBeforeUnmount(() => {
       <button
         v-if="(query || modelValue !== null) && !creating"
         type="button"
-        class="btn btn-ghost btn-xs absolute inset-y-0 right-1 z-10 my-auto"
+        class="btn btn-text btn-xs btn-circle absolute inset-y-0 right-1 z-10 my-auto h-7 w-7 text-base-content/40 hover:text-error"
         aria-label="Remove from group"
         title="Leave ungrouped"
         @click="clearSelection"
       >
-        <svg
-          class="h-4 w-4"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2"
-          stroke-linecap="round"
-          aria-hidden="true"
-        >
-          <line x1="6" y1="6" x2="18" y2="18" />
-          <line x1="18" y1="6" x2="6" y2="18" />
-        </svg>
+        <AppIcon name="x" class="size-3.5" />
       </button>
 
       <div
@@ -359,9 +348,9 @@ onBeforeUnmount(() => {
         :id="listId"
         role="listbox"
         aria-label="Groups"
-        class="absolute left-0 right-0 z-30 mt-1 max-h-72 overflow-y-auto rounded-box border border-base-300 bg-base-100 p-1 shadow-lg"
+        class="absolute top-full right-0 left-0 z-30 mt-2 max-h-72 overflow-y-auto rounded-xl border border-base-300 bg-base-100 p-1.5 shadow-xl"
       >
-        <p v-if="!options.length && !showCreateHint" class="px-3 py-2 text-sm opacity-70">
+        <p v-if="!options.length && !showCreateHint" class="px-2.5 py-2 text-xs font-normal text-base-content/45">
           No groups yet.
         </p>
         <button
@@ -371,10 +360,10 @@ onBeforeUnmount(() => {
           type="button"
           role="option"
           tabindex="-1"
-          class="flex w-full items-center gap-2 rounded-btn px-3 py-2 text-left text-sm"
+          class="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium"
           :class="[
             index === activeIndex ? 'bg-base-200' : '',
-            option.kind === 'group' && option.id === modelValue ? 'font-medium' : '',
+            option.kind === 'group' && option.id === modelValue ? 'text-primary' : '',
           ]"
           :aria-selected="option.kind === 'group' && option.id === modelValue"
           :disabled="creating && option.kind === 'create'"
@@ -384,7 +373,7 @@ onBeforeUnmount(() => {
         >
           <template v-if="option.kind === 'group'">
             <span class="min-w-0 flex-1 truncate">{{ option.name }}</span>
-            <span v-if="option.id === modelValue" class="text-primary" aria-hidden="true">✓</span>
+            <AppIcon v-if="option.id === modelValue" name="check" class="size-3.5 shrink-0" />
           </template>
           <template v-else-if="option.kind === 'create'">
             <span
@@ -399,35 +388,41 @@ onBeforeUnmount(() => {
             </span>
           </template>
           <template v-else>
-            <span class="min-w-0 flex-1 truncate opacity-70">Leave ungrouped</span>
+            <span class="min-w-0 flex-1 truncate font-normal text-base-content/60">
+              Leave ungrouped
+            </span>
           </template>
         </button>
-        <p v-if="showCreateHint" class="px-3 py-2 text-xs opacity-70">
+        <p v-if="showCreateHint" class="px-2.5 py-2 text-[11px] leading-relaxed font-normal text-base-content/45">
           Only staff can create groups. Saving will leave this service ungrouped.
         </p>
       </div>
     </div>
 
-    <span v-if="loading" class="mt-1 inline-flex items-center gap-2 text-xs opacity-60">
+    <span v-if="loading" class="mt-1 inline-flex items-center gap-2 text-[11px] font-normal text-base-content/45">
       <span class="loading loading-spinner loading-xs" aria-hidden="true" />
       Loading groups…
     </span>
-    <span v-else-if="loadError" role="alert" class="mt-1 text-xs text-error">
+    <span v-else-if="loadError" role="alert" class="mt-1 block text-[11px] font-normal text-error">
       {{ loadError }}
-      <button type="button" class="link link-hover ml-1" @click="loadGroups">Try again</button>
+      <button type="button" class="font-semibold underline hover:no-underline" @click="loadGroups">
+        Try again
+      </button>
     </span>
-    <span v-else-if="createError" role="alert" class="mt-1 text-xs text-error">
+    <span v-else-if="createError" role="alert" class="mt-1 block text-[11px] font-normal text-error">
       {{ createError }}
     </span>
-    <span v-else-if="notice" role="status" class="mt-1 text-xs text-success">{{ notice }}</span>
-    <span v-else-if="showCreateHint" class="mt-1 text-xs text-warning">
+    <span v-else-if="notice" role="status" class="mt-1 block text-[11px] font-normal text-success">
+      {{ notice }}
+    </span>
+    <span v-else-if="showCreateHint" class="mt-1 block text-[11px] leading-relaxed font-normal text-warning">
       Only staff can create groups. Saving will leave this service ungrouped.
     </span>
-    <span v-else-if="unmatched" class="mt-1 text-xs opacity-60">
+    <span v-else-if="unmatched" class="mt-1 block text-[11px] leading-relaxed font-normal text-base-content/45">
       No group matches “{{ needle }}”. Saving without choosing or creating one leaves this service
       ungrouped.
     </span>
-    <span v-else class="mt-1 text-xs opacity-60">
+    <span v-else class="mt-1 block text-[11px] leading-relaxed font-normal text-base-content/45">
       Staff only. Clear the field or pick “Leave ungrouped” to take the service out of its group.
     </span>
   </div>

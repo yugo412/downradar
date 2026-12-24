@@ -413,9 +413,6 @@ useSeoMeta({
               <option value="checked">Recently checked</option>
             </select>
           </label>
-          <p class="text-xs font-medium text-base-content/45" aria-live="polite">
-            Showing {{ visible.length }} of {{ sorted.length }}
-          </p>
         </div>
       </div>
     </section>
@@ -548,23 +545,23 @@ useSeoMeta({
 
           <form v-else class="mt-3 flex flex-col gap-3" @submit.prevent="submitSuggestion">
             <div class="grid gap-3 sm:grid-cols-2">
-              <label class="form-control w-full">
-                <span class="label-text mb-1 text-sm">Service name</span>
+              <label class="block text-xs font-semibold text-base-content/65">
+                Service name
                 <input
                   v-model="suggestName"
                   type="text"
-                  class="input w-full"
+                  class="input mt-1.5 h-10 w-full text-sm"
                   placeholder="e.g. Some Service"
                   maxlength="80"
                   required
                 />
               </label>
-              <label class="form-control w-full">
-                <span class="label-text mb-1 text-sm">Status page URL (optional)</span>
+              <label class="block text-xs font-semibold text-base-content/65">
+                Status page URL (optional)
                 <input
                   v-model="suggestUrl"
                   type="url"
-                  class="input w-full"
+                  class="input mt-1.5 h-10 w-full text-sm"
                   placeholder="https://status.example.com"
                   maxlength="300"
                 />
