@@ -37,81 +37,74 @@ const matched = computed(() => {
       (c.group ?? '').toLowerCase().includes(needle.value),
   )
 })
-
-// The statuses the list can be narrowed to, counted after the search so that the
-// number on a chip always agrees with the rows under it.
-const statusFilter = ref<string[]>([])
-const statusOptions = computed(() =>
-  statusCounts(matched.value, (c) => c.status, statusFilter.value),
-)
-const shownComponents = computed(() => {
-  if (!statusFilter.value.length) return matched.value
-  return matched.value.filter((c) => statusFilter.value.includes(c.status))
-})
 </script>
 
 <template>
   <div class="flex min-h-0 flex-col">
-    <div class="px-5 pt-4">
+    <div class="relative">
+      <span class="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-base-content/35">
+        <AppIcon name="search" class="size-4" />
+      </span>
       <input
         v-model="search"
         type="search"
-        aria-label="Search components"
-        placeholder="Search components"
-        class="input input-bordered w-full"
+        aria-label="Search components to watch"
+        placeholder="Search components — try “EC2” or “Storage”"
+        class="input input-bordered h-9 w-full pl-9 text-sm"
       >
-
-      <div class="mt-3">
-        <StatusFilter
-          v-model="statusFilter"
-          :statuses="statusOptions"
-          label="Filter components by status"
-        />
-      </div>
     </div>
 
     <div
-      class="mt-1 min-h-0 overflow-auto border-t border-base-300"
-      :class="props.fill ? 'flex-1' : 'max-h-80'"
+      class="mt-3 min-h-0 space-y-0.5 overflow-auto pe-1"
+      :class="props.fill ? 'flex-1' : 'max-h-72'"
     >
-      <label class="flex cursor-pointer items-center gap-3 px-5 py-2 hover:bg-base-200">
-        <input v-model="whole" type="checkbox" class="checkbox checkbox-sm">
-        <span class="flex-1 text-sm font-medium">The whole service</span>
-        <StatusBadge :status="status" size="xs" />
+      <label class="target-row" :class="props.guest ? 'cursor-default opacity-70' : ''">
+        <input
+          v-model="whole"
+          type="checkbox"
+          class="checkbox checkbox-sm checkbox-primary"
+          :disabled="props.guest"
+        >
+        <span class="min-w-0 flex-1">
+          <span class="block text-sm font-medium">The whole service</span>
+          <span class="block text-[11px] text-base-content/40">
+            Any status change for {{ props.name }}, in either direction
+          </span>
+        </span>
+        <StatusBadge :status="props.status" size="xs" />
       </label>
 
-      <p v-if="guest" class="px-5 py-2 text-sm opacity-80">
+      <p v-if="props.guest" class="px-2 py-2 text-xs leading-relaxed text-base-content/50">
         Components are for
-        <NuxtLink :to="`/login?next=/${slug}`" class="link">subscribers</NuxtLink>.
+        <NuxtLink :to="`/login?next=/${props.slug}`" class="font-semibold text-primary hover:underline">subscribers</NuxtLink>.
         Sign in to follow one, or watch the whole service from here.
       </p>
 
       <label
-        v-for="component in shownComponents"
+        v-for="component in matched"
         :key="component.sourceId"
-        class="flex items-center gap-3 px-5 py-2"
-        :class="guest ? 'opacity-60' : 'cursor-pointer hover:bg-base-200'"
+        class="target-row"
+        :class="props.guest ? 'cursor-default opacity-60' : ''"
       >
         <input
           v-model="picked"
           type="checkbox"
-          class="checkbox checkbox-sm"
+          class="checkbox checkbox-sm checkbox-primary"
           :value="component.sourceId"
-          :disabled="guest"
+          :disabled="props.guest"
         >
-        <span class="min-w-0 flex-1 text-sm">
-          {{ component.name }}
-          <span v-if="component.group" class="opacity-60">· {{ component.group }}</span>
+        <span class="min-w-0 flex-1">
+          <span class="block text-sm">{{ component.name }}</span>
+          <span v-if="component.group" class="block text-[11px] text-base-content/40">
+            {{ component.group }}
+          </span>
         </span>
         <StatusBadge :status="component.status" size="xs" />
       </label>
 
-      <p v-if="!shownComponents.length" class="px-5 py-4 text-sm opacity-70">
+      <p v-if="!matched.length" class="px-2 py-4 text-xs text-base-content/45">
         <template v-if="!components.length">This service reports no components yet.</template>
-        <template v-else-if="!matched.length">
-          No component matches “{{ search.trim() }}”.
-        </template>
-        <template v-else>No component is in the states you picked.</template>
+        <template v-else>No component matches that search.</template>
       </p>
     </div>
   </div>
