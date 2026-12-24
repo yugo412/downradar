@@ -172,175 +172,229 @@ async function confirmRemove() {
 </script>
 
 <template>
-  <div class="mx-auto max-w-6xl px-4 py-8">
-    <div class="breadcrumbs text-sm" aria-label="Breadcrumb">
-      <ul>
-        <li>
-          <NuxtLink :to="isMonitor ? '/monitors' : '/manage/services'">
-            {{ isMonitor ? 'All monitors' : 'Manage services' }}
-          </NuxtLink>
-        </li>
-        <li v-if="meta?.service.groupName && meta.service.groupSlug">
-          <NuxtLink :to="`/groups/${meta.service.groupSlug}`">
-            {{ meta.service.groupName }}
-          </NuxtLink>
-        </li>
-        <li v-if="meta">{{ meta.service.name }}</li>
-      </ul>
-    </div>
-
-    <div v-if="metaError" role="alert" class="alert alert-error mt-6">
-      <span>This service could not be loaded. It may belong to somebody else.</span>
-    </div>
-
-    <template v-else-if="meta">
-      <header class="mt-4 mb-8 flex flex-wrap items-start justify-between gap-4">
-        <div class="flex items-start gap-4 min-w-0">
-          <VendorLogo :src="meta.service.logoUrl" :name="meta.service.name" :size="36" />
-          <div class="min-w-0">
-            <h1 class="text-2xl font-bold tracking-tight sm:text-3xl">{{ meta.service.name }}</h1>
-            <div class="mt-1 flex flex-wrap items-center gap-2 text-sm opacity-70">
-              <span v-if="isMonitor" class="badge badge-info badge-sm">Monitor</span>
-              <span
-                v-if="meta.service.visibility === 'private'"
-                class="badge badge-ghost badge-sm"
-                title="Only you and the staff can see it"
-              >Private</span>
-              <span
-                v-if="meta.service.paused"
-                class="badge badge-warning badge-sm"
-                :title="
-                  isMonitor
-                    ? 'Scheduled checks are paused; the last known state is kept'
-                    : meta.service.status === 'no_match'
-                      ? 'Detection is paused; the page is not checked for a profile'
-                      : 'Scheduled polls are paused; the last known state is kept'
-                "
+  <div>
+    <div class="border-b border-base-300/70 bg-base-100/65">
+      <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+        <nav
+          class="breadcrumbs overflow-x-auto py-2.5 text-xs text-base-content/45"
+          aria-label="Breadcrumb"
+        >
+          <ul class="flex items-center gap-1 whitespace-nowrap">
+            <li>
+              <NuxtLink
+                :to="isMonitor ? '/monitors' : '/manage/services'"
+                class="inline-flex items-center gap-1.5 transition-colors hover:text-primary"
               >
-                {{
-                  isMonitor
-                    ? 'Checks paused'
-                    : meta.service.status === 'no_match'
-                      ? 'Detection paused'
-                      : 'Polling paused'
-                }}
-              </span>
-              <span v-if="meta.service.ownerId && canManageServices" class="badge badge-ghost badge-sm">
-                {{ meta.service.status === 'proposed' ? `suggested by ${meta.service.ownerName}` : `added by ${meta.service.ownerName}` }}
-              </span>
-              <span v-if="isMonitor" class="text-xs">
-                {{ monitorCheckCount(meta.service.components) }}
-                <template v-if="meta.service.paused"> &middot; checks paused</template>
-                <template v-else-if="nextCheck"> &middot; next check {{ nextCheck }}</template>
-              </span>
-            </div>
-          </div>
-        </div>
-        <div class="flex w-full flex-wrap items-center justify-between gap-2 sm:w-auto sm:justify-end">
-          <StatusBadge
-            v-if="detail"
-            :status="detail.status"
-            class="order-first md:order-none"
-          />
-          <span
-            v-else
-            class="badge badge-sm order-first whitespace-nowrap md:order-none"
-            :class="serviceStatusClass(meta.service.status, meta.service.active)"
-          >
-            {{ serviceStatusLabel(meta.service.status, meta.service.active) }}
-          </span>
-          <DetailMenu
-            :name="meta.service.name"
-            :paused="meta.service.paused"
-            :pinned="meta.service.pinned"
-            :can-edit="canEdit"
-            :can-pause="canPause"
-            :can-pin="canPin"
-            :can-remove="canRemove"
-            :pause-label="pauseLabel"
-            :pausing="pauseBusy"
-            :pinning="pinning"
-            @edit="editing = true"
-            @pause="togglePolling"
-            @pin="togglePin"
-            @remove="removing = true"
-          />
-        </div>
-      </header>
+                <AppIcon name="sliders" class="size-3.5" />
+                {{ isMonitor ? 'All monitors' : 'Manage services' }}
+              </NuxtLink>
+            </li>
+            <template v-if="meta?.service.groupName && meta.service.groupSlug">
+              <li class="text-base-content/20">
+                <AppIcon name="chevron-right" class="size-3.5" />
+              </li>
+              <li>
+                <NuxtLink
+                  :to="`/groups/${meta.service.groupSlug}`"
+                  class="transition-colors hover:text-primary"
+                >
+                  {{ meta.service.groupName }}
+                </NuxtLink>
+              </li>
+            </template>
+            <li class="text-base-content/20">
+              <AppIcon name="chevron-right" class="size-3.5" />
+            </li>
+            <li aria-current="page" class="font-medium text-base-content/70">
+              {{ meta?.service.name ?? 'Service' }}
+            </li>
+          </ul>
+        </nav>
+      </div>
+    </div>
 
-      <p v-if="pendingFirstCheck" role="status" class="alert alert-info mb-4">
-        First check is pending. Results will appear here after the next check.
-      </p>
-
-      <p v-if="pauseError || pinError" role="alert" class="alert alert-error mb-4">
-        {{ pauseError || pinError }}
-      </p>
-
-      <div v-if="meta.service.paused" role="status" class="alert alert-warning mb-4">
-        <span>
-          <template v-if="isMonitor">
-            Checks are paused for this monitor. The status below is the last known state and may be
-            out of date.
-          </template>
-          <template v-else>
-            Polling is paused for this service. The status below is the last known state and may
-            be out of date.
-          </template>
-        </span>
+    <div class="mx-auto max-w-7xl px-4 pt-6 pb-16 sm:px-6 lg:px-8">
+      <div v-if="metaError" role="alert" class="alert alert-error">
+        <span>This service could not be loaded. It may belong to somebody else.</span>
       </div>
 
-      <VendorStatus
-        v-if="detail"
-        :vendor="detail"
-        :owner-id="meta.service.ownerId"
-      />
+      <template v-else-if="meta">
+        <header class="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
+          <div class="flex min-w-0 flex-col gap-3.5 sm:flex-row sm:items-start sm:gap-4">
+            <VendorLogo :src="meta.service.logoUrl" :name="meta.service.name" :size="56" />
+            <div class="min-w-0">
+              <h1
+                class="text-[1.85rem] leading-[1.12] font-bold tracking-[-0.03em] sm:text-4xl"
+              >
+                {{ meta.service.name }}
+              </h1>
+              <div
+                class="mt-2 flex flex-wrap items-center gap-x-2.5 gap-y-1.5 text-sm text-base-content/50"
+              >
+                <span v-if="meta.service.groupName && meta.service.groupSlug">
+                  by
+                  <NuxtLink
+                    :to="`/groups/${meta.service.groupSlug}`"
+                    class="font-medium text-base-content/75 hover:text-primary"
+                  >
+                    {{ meta.service.groupName }}
+                  </NuxtLink>
+                </span>
+                <span v-if="isMonitor" class="badge badge-soft badge-info badge-sm">Monitor</span>
+                <span
+                  v-if="meta.service.visibility === 'private'"
+                  class="badge badge-soft badge-sm text-base-content/60"
+                  title="Only you and the staff can see it"
+                >
+                  Private
+                </span>
+                <span
+                  v-if="meta.service.paused"
+                  class="badge badge-soft badge-warning badge-sm"
+                  :title="
+                    isMonitor
+                      ? 'Scheduled checks are paused; the last known state is kept'
+                      : meta.service.status === 'no_match'
+                        ? 'Detection is paused; the page is not checked for a profile'
+                        : 'Scheduled polls are paused; the last known state is kept'
+                  "
+                >
+                  {{
+                    isMonitor
+                      ? 'Checks paused'
+                      : meta.service.status === 'no_match'
+                        ? 'Detection paused'
+                        : 'Polling paused'
+                  }}
+                </span>
+                <span
+                  v-if="meta.service.ownerId && canManageServices"
+                  class="text-xs text-base-content/45"
+                >
+                  {{
+                    meta.service.status === 'proposed'
+                      ? `suggested by ${meta.service.ownerName}`
+                      : `added by ${meta.service.ownerName}`
+                  }}
+                </span>
+                <span v-if="isMonitor" class="text-xs text-base-content/45">
+                  {{ monitorCheckCount(meta.service.components) }}
+                  <template v-if="meta.service.paused"> &middot; checks paused</template>
+                  <template v-else-if="nextCheck"> &middot; next check {{ nextCheck }}</template>
+                </span>
+              </div>
+            </div>
+          </div>
+          <div
+            class="flex w-full flex-wrap items-center justify-between gap-2.5 sm:w-auto sm:justify-start lg:justify-end lg:pt-1"
+          >
+            <StatusBadge
+              v-if="detail"
+              :status="detail.status"
+              class="badge-lg"
+            />
+            <span
+              v-else
+              class="badge badge-soft badge-status whitespace-nowrap"
+              :class="serviceStatusClass(meta.service.status, meta.service.active)"
+            >
+              {{ serviceStatusLabel(meta.service.status, meta.service.active) }}
+            </span>
+            <ClientOnly>
+              <DetailMenu
+                :name="meta.service.name"
+                :paused="meta.service.paused"
+                :pinned="meta.service.pinned"
+                :can-edit="canEdit"
+                :can-pause="canPause"
+                :can-pin="canPin"
+                :can-remove="canRemove"
+                :pause-label="pauseLabel"
+                :pausing="pauseBusy"
+                :pinning="pinning"
+                @edit="editing = true"
+                @pause="togglePolling"
+                @pin="togglePin"
+                @remove="removing = true"
+              />
+            </ClientOnly>
+          </div>
+        </header>
 
-      <p
-        v-else
-        class="mb-8 rounded-box border border-base-300 bg-base-100 p-6 text-center opacity-70 shadow-sm"
-      >
-        Nothing has been read from this vendor yet.
-      </p>
+        <p v-if="pendingFirstCheck" role="status" class="alert alert-info mt-5">
+          First check is pending. Results will appear here after the next check.
+        </p>
 
-      <FetchLog v-if="!detail" :slug="slug" :owner-id="meta.service.ownerId" :monitor="isMonitor" />
+        <p v-if="pauseError || pinError" role="alert" class="alert alert-error mt-5">
+          {{ pauseError || pinError }}
+        </p>
 
-      <p
-        v-if="!detail && !isMonitor && meta.service.url"
-        class="mt-8 text-xs opacity-50"
-      >
-        Source:
-        <a
-          :href="meta.service.url"
-          target="_blank"
-          rel="noopener noreferrer"
-          class="link break-all"
+        <div v-if="meta.service.paused" role="status" class="alert alert-warning mt-5">
+          <span>
+            <template v-if="isMonitor">
+              Checks are paused for this monitor. The status below is the last known state and may be
+              out of date.
+            </template>
+            <template v-else>
+              Polling is paused for this service. The status below is the last known state and may
+              be out of date.
+            </template>
+          </span>
+        </div>
+
+        <VendorStatus
+          v-if="detail"
+          :vendor="detail"
+          :owner-id="meta.service.ownerId"
+        />
+
+        <p
+          v-else
+          class="empty-state mt-6 rounded-xl px-6 py-10 text-center text-sm text-base-content/50"
         >
-          {{ meta.service.url }}
-        </a>
-      </p>
+          Nothing has been read from this vendor yet.
+        </p>
 
-      <ServiceEditor
-        v-if="editing"
-        :slug="slug"
-        @close="editing = false"
-        @saved="onSaved"
-      />
+        <FetchLog v-if="!detail" :slug="slug" :owner-id="meta.service.ownerId" :monitor="isMonitor" />
 
-      <ConfirmDialog
-        v-if="removing"
-        :heading="isMonitor ? 'Delete this monitor?' : 'Delete this service?'"
-        :message="removeMessage"
-        :confirm-label="isMonitor ? 'Delete monitor' : 'Delete'"
-        :busy="removeBusy"
-        :error="removeError"
-        @cancel="removing = false"
-        @confirm="confirmRemove"
-      />
-    </template>
+        <p
+          v-if="!detail && !isMonitor && meta.service.url"
+          class="mt-8 text-xs text-base-content/45"
+        >
+          Source:
+          <a
+            :href="meta.service.url"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="link break-all"
+          >
+            {{ meta.service.url }}
+          </a>
+        </p>
 
-    <div v-else class="flex items-center justify-center gap-3 py-16 opacity-70">
-      <span class="loading loading-spinner" />
-      <span>Loading&hellip;</span>
+        <ServiceEditor
+          v-if="editing"
+          :slug="slug"
+          @close="editing = false"
+          @saved="onSaved"
+        />
+
+        <ConfirmDialog
+          v-if="removing"
+          :heading="isMonitor ? 'Delete this monitor?' : 'Delete this service?'"
+          :message="removeMessage"
+          :confirm-label="isMonitor ? 'Delete monitor' : 'Delete'"
+          :busy="removeBusy"
+          :error="removeError"
+          @cancel="removing = false"
+          @confirm="confirmRemove"
+        />
+      </template>
+
+      <div v-else class="flex items-center justify-center gap-3 py-16 opacity-70">
+        <span class="loading loading-spinner" />
+        <span>Loading&hellip;</span>
+      </div>
     </div>
   </div>
 </template>

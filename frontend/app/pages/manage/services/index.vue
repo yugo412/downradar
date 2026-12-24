@@ -110,9 +110,48 @@ const visibleStages = computed(() =>
 const { data: catalog } = useFetch<{ profiles: AdminProfile[] }>('/api/v1/profiles')
 
 const profileOptions = computed(() => {
-  const names = (catalog.value?.profiles ?? []).map((entry) => entry.name)
-  if (profile.value && !names.includes(profile.value)) names.push(profile.value)
-  return names
+  const counts = new Map<string, number>()
+  for (const service of services.value) {
+    const name = service.profile || 'none'
+    counts.set(name, (counts.get(name) ?? 0) + 1)
+  }
+  for (const entry of catalog.value?.profiles ?? []) {
+    if (!counts.has(entry.name)) counts.set(entry.name, 0)
+  }
+  if (profile.value && !counts.has(profile.value)) counts.set(profile.value, 0)
+  return [...counts.entries()]
+    .sort((a, b) => a[0].localeCompare(b[0]))
+    .map(([name, count]) => ({ name, count }))
+})
+
+const profileLabel = computed(() => profile.value || 'All profiles')
+const profileOpen = ref(false)
+const profileRoot = ref<HTMLElement | null>(null)
+
+function chooseProfile(name: string) {
+  profile.value = name === 'all' ? '' : name
+  profileOpen.value = false
+}
+
+function closeProfileOnOutside(event: MouseEvent) {
+  if (!profileOpen.value) return
+  const root = profileRoot.value
+  if (root && event.target instanceof Node && root.contains(event.target)) return
+  profileOpen.value = false
+}
+
+function closeProfileOnEscape(event: KeyboardEvent) {
+  if (event.key === 'Escape') profileOpen.value = false
+}
+
+onMounted(() => {
+  document.addEventListener('click', closeProfileOnOutside)
+  document.addEventListener('keydown', closeProfileOnEscape)
+})
+
+onBeforeUnmount(() => {
+  document.removeEventListener('click', closeProfileOnOutside)
+  document.removeEventListener('keydown', closeProfileOnEscape)
 })
 
 const byProfile = computed(() =>
@@ -124,9 +163,45 @@ const byProfile = computed(() =>
 // The health chips count what the stage, the search and the profile left, so the
 // number on one is what picking it would show. Worst first, and a chip that is
 // already picked stays on the bar at zero so it can be picked off again.
-const stateOptions = computed(() =>
-  statusCounts(byProfile.value, (service) => service.state, stateFilter.value),
-)
+const stateOptions = computed(() => {
+  const counts = statusCounts(byProfile.value, (service) => service.state, stateFilter.value)
+  const byStatus = new Map(counts.map((entry) => [entry.status, entry.count]))
+  return HEALTH_STATES.map((status) => ({
+    status,
+    count: byStatus.get(status) ?? 0,
+  })).sort((a, b) => severity(b.status) - severity(a.status) || a.status.localeCompare(b.status))
+})
+
+function toggleState(status: string) {
+  stateFilter.value = stateFilter.value.includes(status)
+    ? stateFilter.value.filter((value) => value !== status)
+    : [...stateFilter.value, status]
+}
+
+function stateDotClass(status: string): string {
+  switch (status) {
+    case 'ok':
+      return 'bg-success'
+    case 'maintenance':
+      return 'bg-info'
+    case 'degraded':
+    case 'partial':
+      return 'bg-warning'
+    case 'major':
+      return 'bg-error'
+    default:
+      return 'bg-base-content/30'
+  }
+}
+
+function sortArrow(key: SortKey): string {
+  if (sortKey.value !== key) return '↕'
+  return sortAsc.value ? '↑' : '↓'
+}
+
+function adminHost(value: string): string {
+  return value.replace(/^https?:\/\//i, '').replace(/\/+$/, '')
+}
 
 const filtered = computed(() =>
   stateFilter.value.length
@@ -527,353 +602,472 @@ async function onSaved() {
 </script>
 
 <template>
-  <div class="mx-auto max-w-6xl px-4 py-8">
-    <header class="mb-6 flex flex-wrap items-start justify-between gap-4">
-      <div>
-        <h1 class="text-2xl font-bold tracking-tight">Manage services</h1>
-        <p class="mt-1 text-sm opacity-70">
-          <template v-if="canManageServices">
-            Everything the catalogue holds, monitors included. Suggestions arrive as proposed and wait here.
-          </template>
-          <template v-else>
-            Services you added. A new one is checked against every adapter, and it is published
-            once one can read its page.
-          </template>
-        </p>
-      </div>
-      <NuxtLink to="/manage/services/new" class="btn btn-primary btn-sm">Add service</NuxtLink>
-    </header>
-
-    <div
-      v-if="created"
-      role="status"
-      class="alert mb-4"
-      :class="createdParked ? 'alert-warning' : 'alert-success'"
-    >
-      <div>
-        <p v-if="createdParked && canManageServices">
-          {{ createdName }} was saved, but no adapter profile can read its page yet, so it is not
-          polled. A new profile has to be written for its platform before it can be; until then the
-          poller keeps trying it, and Retry on its row runs that check right away.
-        </p>
-        <p v-else-if="createdParked">
-          {{ createdName }} was saved. It is being checked against every adapter, and it is
-          published once one can read its page. If none can, staff look at it and you can still
-          find it here meanwhile.
-        </p>
-        <p v-else>{{ createdName }} was added and is live.</p>
-        <NuxtLink :to="`/manage/services/${created}`" class="link text-sm">View detail</NuxtLink>
-      </div>
-    </div>
-
-    <div class="mb-4 flex flex-wrap items-center gap-3">
-      <input
-        v-model="searchInput"
-        type="search"
-        class="input input-bordered w-full sm:max-w-sm"
-        placeholder="Search by name, slug, or url"
-        aria-label="Search services"
-      />
-
-      <select
-        v-if="canManageServices"
-        v-model="profile"
-        class="select select-bordered w-full sm:w-56"
-        aria-label="Filter services by profile"
-      >
-        <option value="">All profiles</option>
-        <option v-for="name in profileOptions" :key="name" :value="name">{{ name }}</option>
-      </select>
-
-      <button v-if="clearable" type="button" class="link text-xs" @click="clearList">Clear</button>
-
-      <span v-if="pending" class="loading loading-spinner loading-sm opacity-60" />
-      <span v-else-if="search" class="text-xs opacity-60">
-        {{ filtered.length }} match{{ filtered.length === 1 ? '' : 'es' }}
-      </span>
-    </div>
-
-    <StatusFilter
-      v-model="stateFilter"
-      :statuses="stateOptions"
-      label="Filter services by status"
-      class="mb-4"
-      @clear="clearList"
-    />
-
-    <p v-if="actionNotice" role="status" class="alert alert-success mb-4">{{ actionNotice }}</p>
-    <p v-if="actionError" role="alert" class="alert alert-error mb-4">{{ actionError }}</p>
-
-    <div v-if="error" role="alert" class="alert alert-error">
-      Could not load the services. Try again in a moment.
-    </div>
-
-    <div v-else-if="pending && !allServices.length" class="flex justify-center py-16">
-      <span class="loading loading-spinner" />
-    </div>
-
-    <LiftedTabs v-else label="Service stages">
-      <template #tabs>
-        <label
-          v-for="s in visibleStages"
-          :key="s.value"
-          class="tab flex-none cursor-pointer gap-1.5 whitespace-nowrap"
-          :class="{ 'tab-active': stage === s.value }"
+  <ClientOnly>
+    <div>
+      <div class="border-b border-base-300/70 bg-base-100/65">
+      <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+        <nav
+          class="breadcrumbs overflow-x-auto py-2.5 text-xs text-base-content/45"
+          aria-label="Breadcrumb"
         >
-          <input
-            type="radio"
-            class="sr-only"
-            name="service-stage"
-            :checked="stage === s.value"
-            @change="stage = s.value"
-          />
-          {{ s.label }}
-          <span class="badge badge-sm tab-count">{{ stageCounts[s.value] }}</span>
-        </label>
-      </template>
-
-      <!-- A phone cannot hold five columns without scrolling sideways, so the
-           table is for wide screens and the same rows are cards below. -->
-      <div v-if="paged.length" class="hidden overflow-x-auto rounded-box border border-base-300 bg-base-100 shadow-sm md:block">
-        <table class="table">
-          <thead>
-            <tr>
-              <th v-for="col in sortColumns" :key="col.key" :aria-sort="sortState(col.key)">
-                <button type="button" class="cursor-pointer whitespace-nowrap" @click="sortBy(col.key)">
-                  {{ col.label }}
-                  <span v-if="sortKey === col.key" aria-hidden="true">
-                    {{ sortAsc ? '↑' : '↓' }}
-                  </span>
-                </button>
-              </th>
-              <th>Source</th>
-              <th class="text-right">Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="s in paged" :key="s.slug" class="align-top">
-              <td>
-                <NuxtLink :to="detailLink(s)" class="link link-hover font-medium">
-                  {{ s.name }}
-                </NuxtLink>
-                <div class="font-mono text-xs opacity-50">/{{ s.slug }}</div>
-                <div v-if="s.pinned || s.kind === 'monitor'" class="mt-1 flex flex-wrap gap-1">
-                  <span v-if="s.kind === 'monitor'" class="badge badge-info badge-sm">Monitor</span>
-                  <span v-if="s.pinned" class="badge badge-primary badge-sm">Pinned</span>
-                </div>
-                <div v-if="s.ownerId && canManageServices" class="mt-1">
-                  <span class="badge badge-ghost badge-sm" :title="s.ownerEmail">
-                    {{ s.status === 'proposed' ? `suggested by ${s.ownerName}` : `added by ${s.ownerName}` }}
-                  </span>
-                </div>
-              </td>
-              <td>
-                <div class="flex flex-wrap items-center gap-1">
-                  <span
-                    class="badge badge-sm whitespace-nowrap"
-                    :class="serviceStatusClass(s.status, s.active)"
-                  >{{ serviceStatusLabel(s.status, s.active) }}</span>
-                  <span
-                    v-if="s.visibility === 'private'"
-                    class="badge badge-ghost badge-sm"
-                    title="Only you and the staff can see it"
-                  >Private</span>
-                  <span
-                    v-if="s.paused"
-                    class="badge badge-warning badge-sm"
-                    :title="
-                      s.kind === 'monitor'
-                        ? 'Scheduled checks are paused; the last known state is kept'
-                        : s.status === 'no_match'
-                          ? 'Detection is paused; the page is not checked for a profile'
-                          : 'Scheduled polls are paused; the last known state is kept'
-                    "
-                  >Paused</span>
-                </div>
-              </td>
-              <td>
-                <span v-if="s.kind === 'monitor'" class="text-xs opacity-50">user check</span>
-                <span v-else-if="s.profile" class="font-mono text-xs">{{ s.profile }}</span>
-                <span v-else class="text-xs opacity-50">none</span>
-              </td>
-              <td class="whitespace-nowrap text-sm opacity-60" :title="formatLocal(s.updatedAt)">
-                <LiveAgo :at="s.updatedAt" />
-              </td>
-              <td class="max-w-xs">
-                <a
-                  v-if="s.url"
-                  :href="s.url"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  class="link break-all text-xs"
-                >
-                  {{ s.url }}
-                </a>
-                <span v-else class="text-xs opacity-50">no url</span>
-              </td>
-              <td>
-                <div class="flex justify-end">
-                  <ServiceActions
-                    :service="s"
-                    :can-edit="canManageServices || ownsService(s)"
-                    :can-manage="canManageServices"
-                    :can-remove="canRemove(s)"
-                    :can-purge="canPurge(s)"
-                    :retrying="retrying === s.slug"
-                    :rejecting="rejecting === s.slug"
-                    :pausing="pausing === s.slug"
-                    :can-pin="canPin(s)"
-                    :pinning="pinBusy === s.slug"
-                    @edit="editing = s"
-                    @pin="togglePin(s)"
-                    @pause="togglePolling(s)"
-                    @publish="editing = { ...s, status: 'published' }"
-                    @reject="rejectService(s)"
-                    @retry="retryDetection(s)"
-                    @restore="restore(s)"
-                    @remove="removing = s"
-                    @purge="purging = s"
-                  />
-                </div>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-
-      <ul v-if="paged.length" class="flex flex-col gap-3 md:hidden">
-        <li
-          v-for="s in paged"
-          :key="s.slug"
-          class="rounded-box border border-base-300 bg-base-100 p-4 shadow-sm"
-        >
-          <div class="flex items-start justify-between gap-3">
-            <div class="min-w-0">
-              <NuxtLink :to="detailLink(s)" class="link link-hover font-medium">
-                {{ s.name }}
-              </NuxtLink>
-              <div class="font-mono text-xs opacity-50">/{{ s.slug }}</div>
-            </div>
-            <div class="flex shrink-0 flex-wrap items-center justify-end gap-1">
-              <span
-                class="badge badge-sm whitespace-nowrap"
-                :class="serviceStatusClass(s.status, s.active)"
+          <ul class="flex items-center gap-1 whitespace-nowrap">
+            <li>
+              <NuxtLink
+                to="/"
+                class="inline-flex items-center gap-1.5 transition-colors hover:text-primary"
               >
-                {{ serviceStatusLabel(s.status, s.active) }}
-              </span>
-              <span
-                v-if="s.visibility === 'private'"
-                class="badge badge-ghost badge-sm"
-                title="Only you and the staff can see it"
-              >Private</span>
-              <span
-                v-if="s.paused"
-                class="badge badge-warning badge-sm"
-                :title="
-                  s.kind === 'monitor'
-                    ? 'Scheduled checks are paused; the last known state is kept'
-                    : 'Scheduled polls are paused; the last known state is kept'
-                "
-              >Paused</span>
+                <AppIcon name="activity" class="size-3.5" />Overview
+              </NuxtLink>
+            </li>
+            <li class="text-base-content/20">
+              <AppIcon name="chevron-right" class="size-3.5" />
+            </li>
+            <template v-if="canManageServices">
+              <li>
+                <NuxtLink to="/manage/services" class="transition-colors hover:text-primary">
+                  Admin
+                </NuxtLink>
+              </li>
+              <li class="text-base-content/20">
+                <AppIcon name="chevron-right" class="size-3.5" />
+              </li>
+            </template>
+            <li aria-current="page" class="font-medium text-base-content/70">Services</li>
+          </ul>
+        </nav>
+      </div>
+    </div>
+
+    <div class="mx-auto max-w-7xl px-4 pt-7 pb-16 sm:px-6 lg:px-8">
+      <div class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+        <div class="min-w-0">
+          <div class="flex items-center gap-2.5">
+            <span class="grid size-10 place-items-center rounded-xl bg-primary/10 text-primary">
+              <AppIcon name="layers" class="size-5" />
+            </span>
+            <div>
+              <div class="flex flex-wrap items-center gap-2">
+                <h1 class="text-[1.75rem] leading-tight font-bold tracking-[-0.03em] sm:text-3xl">
+                  Services
+                </h1>
+                <span
+                  class="badge badge-soft badge-sm"
+                  :class="canManageServices ? 'badge-primary' : 'badge-info'"
+                >
+                  {{ canManageServices ? 'Admin' : 'Your services' }}
+                </span>
+              </div>
+              <p class="mt-1 max-w-2xl text-sm leading-relaxed text-base-content/50">
+                <template v-if="canManageServices">
+                  Everything the catalogue holds, monitors included. Suggestions arrive as proposed
+                  and wait here.
+                </template>
+                <template v-else>
+                  Services you added. A new one is checked against every adapter, and it is
+                  published once one can read its page.
+                </template>
+              </p>
             </div>
           </div>
-
-          <div class="mt-2 flex flex-wrap items-center gap-2 text-xs opacity-70">
-            <span v-if="s.kind === 'monitor'" class="badge badge-info badge-sm">Monitor</span>
-            <span v-if="s.kind !== 'monitor'" class="font-mono">{{ s.profile || 'none' }}</span>
-            <span v-if="s.kind !== 'monitor'" aria-hidden="true">&middot;</span>
-            <a
-              v-if="s.url"
-              :href="s.url"
-              target="_blank"
-              rel="noopener noreferrer"
-              class="link break-all"
-            >
-              {{ s.url }}
-            </a>
-            <span v-else>no url</span>
-          </div>
-
-          <!-- Its own line: with the profile and the url above it, the time wraps
-               around the middle of a phone screen and reads as part of the link. -->
-          <div class="mt-1 text-xs opacity-70" :title="formatLocal(s.updatedAt)">
-            updated <LiveAgo :at="s.updatedAt" />
-          </div>
-
-          <div v-if="s.pinned" class="mt-1">
-            <span class="badge badge-primary badge-sm">Pinned</span>
-          </div>
-
-          <div v-if="s.ownerId && canManageServices" class="mt-1">
-            <span class="badge badge-ghost badge-sm" :title="s.ownerEmail">
-              added by {{ s.ownerName }}
-            </span>
-          </div>
-
-          <div class="mt-3">
-            <ServiceActions
-              :service="s"
-              :can-edit="canManageServices || ownsService(s)"
-              :can-manage="canManageServices"
-              :can-remove="canRemove(s)"
-              :can-purge="canPurge(s)"
-              :retrying="retrying === s.slug"
-              :rejecting="rejecting === s.slug"
-              :pausing="pausing === s.slug"
-              :can-pin="canPin(s)"
-              :pinning="pinBusy === s.slug"
-              @edit="editing = s"
-              @pin="togglePin(s)"
-              @pause="togglePolling(s)"
-              @publish="editing = { ...s, status: 'published' }"
-              @reject="rejectService(s)"
-              @retry="retryDetection(s)"
-              @restore="restore(s)"
-              @remove="removing = s"
-              @purge="purging = s"
-            />
-          </div>
-        </li>
-      </ul>
-
-      <div v-if="sorted.length" class="mt-4 flex flex-wrap items-center justify-between gap-3">
-        <p class="text-xs opacity-60">
-          Showing {{ firstRow }}&ndash;{{ lastRow }} of {{ sorted.length }}
-        </p>
-        <div v-if="pageCount > 1" class="join">
-          <button
-            type="button"
-            class="btn btn-sm join-item"
-            :disabled="currentPage === 1"
-            @click="page = currentPage - 1"
+        </div>
+        <div class="flex shrink-0 flex-wrap items-center gap-2">
+          <NuxtLink
+            to="/manage/services/new"
+            class="btn btn-primary btn-sm h-10 gap-1.5 px-4"
           >
-            Previous
-          </button>
-          <button type="button" class="btn btn-sm join-item" disabled>
-            Page {{ currentPage }} of {{ pageCount }}
-          </button>
-          <button
-            type="button"
-            class="btn btn-sm join-item"
-            :disabled="currentPage === pageCount"
-            @click="page = currentPage + 1"
-          >
-            Next
-          </button>
+            <AppIcon name="plus" class="size-4" />
+            Add service
+          </NuxtLink>
         </div>
       </div>
 
-      <p
-        v-if="!filtered.length"
-        class="rounded-box border border-base-300 bg-base-100 p-6 text-center text-sm opacity-70 shadow-sm"
+      <div
+        v-if="created"
+        role="status"
+        class="alert mt-5"
+        :class="createdParked ? 'alert-warning' : 'alert-success'"
       >
-        <template v-if="search">Nothing matches &ldquo;{{ search }}&rdquo;.</template>
-        <template v-else-if="stage !== 'all' || stateFilter.length || profile">
-          Nothing here for that filter.
-        </template>
-        <template v-else>Nothing here.</template>
-      </p>
-    </LiftedTabs>
+        <div>
+          <p v-if="createdParked && canManageServices">
+            {{ createdName }} was saved, but no adapter profile can read its page yet, so it is not
+            polled. A new profile has to be written for its platform before it can be; until then
+            the poller keeps trying it, and Retry on its row runs that check right away.
+          </p>
+          <p v-else-if="createdParked">
+            {{ createdName }} was saved. It is being checked against every adapter, and it is
+            published once one can read its page. If none can, staff look at it and you can still
+            find it here meanwhile.
+          </p>
+          <p v-else>{{ createdName }} was added and is live.</p>
+          <NuxtLink :to="`/manage/services/${created}`" class="link text-sm">View detail</NuxtLink>
+        </div>
+      </div>
+
+      <p v-if="actionNotice" role="status" class="alert alert-success mt-5">{{ actionNotice }}</p>
+      <p v-if="actionError" role="alert" class="alert alert-error mt-5">{{ actionError }}</p>
+
+      <section
+        class="relative mt-6 rounded-2xl border border-base-300 bg-base-100 shadow-sm"
+        aria-label="Service filters"
+      >
+        <div
+          class="flex flex-col gap-3 p-3.5 sm:flex-row sm:items-center sm:justify-between sm:p-4"
+        >
+          <label class="relative block min-w-0 flex-1">
+            <span
+              class="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-base-content/35"
+            >
+              <AppIcon name="search" class="size-4" />
+            </span>
+            <input
+              v-model="searchInput"
+              type="search"
+              class="input h-10 w-full pl-9 text-sm"
+              placeholder="Search by name, slug, or url"
+              aria-label="Search services by name, slug, or url"
+              autocomplete="off"
+            />
+          </label>
+          <div class="flex flex-wrap items-center gap-2">
+            <div v-if="canManageServices" ref="profileRoot" class="relative">
+              <button
+                type="button"
+                class="btn btn-outline btn-sm h-10 min-w-[10.5rem] justify-between gap-2 border-base-300 bg-base-100 px-3 text-xs font-medium"
+                aria-haspopup="listbox"
+                :aria-expanded="profileOpen"
+                aria-controls="admin-profile-menu"
+                @click="profileOpen = !profileOpen"
+              >
+                <span class="inline-flex min-w-0 items-center gap-2">
+                  <AppIcon name="filter" class="size-3.5 text-base-content/40" />
+                  <span class="truncate">{{ profileLabel }}</span>
+                </span>
+                <AppIcon name="chevron-down" class="size-3.5 text-base-content/35" />
+              </button>
+              <ul
+                v-if="profileOpen"
+                id="admin-profile-menu"
+                class="absolute top-full left-0 right-auto z-30 mt-2 w-52 max-w-[calc(100vw-2rem)] rounded-xl border border-base-300 bg-base-100 p-1.5 shadow-xl sm:right-0 sm:left-auto"
+                role="listbox"
+                aria-label="Filter by profile"
+              >
+                <li>
+                  <button
+                    type="button"
+                    class="flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-left text-xs font-medium hover:bg-base-200"
+                    @click="chooseProfile('all')"
+                  >
+                    All profiles <span class="text-base-content/35">{{ services.length }}</span>
+                  </button>
+                </li>
+                <li v-for="option in profileOptions" :key="option.name">
+                  <button
+                    type="button"
+                    class="flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-left text-xs font-medium hover:bg-base-200"
+                    @click="chooseProfile(option.name)"
+                  >
+                    <span class="truncate">{{ option.name }}</span>
+                    <span class="text-base-content/35">{{ option.count }}</span>
+                  </button>
+                </li>
+              </ul>
+            </div>
+            <button
+              v-if="clearable"
+              type="button"
+              class="btn btn-text btn-sm h-10 gap-1.5 px-2.5 text-xs font-semibold text-primary"
+              @click="clearList"
+            >
+              <AppIcon name="x" class="size-3.5" />Clear
+            </button>
+            <span v-if="pending" class="loading loading-spinner loading-sm opacity-60" />
+          </div>
+        </div>
+
+        <div
+          class="flex flex-wrap items-center gap-2 border-t border-base-300/70 px-3.5 py-3 sm:px-4"
+        >
+          <button
+            v-for="option in stateOptions"
+            :key="option.status"
+            type="button"
+            class="admin-status-chip"
+            :aria-pressed="stateFilter.includes(option.status)"
+            @click="toggleState(option.status)"
+          >
+            <span class="size-1.5 shrink-0 rounded-full" :class="stateDotClass(option.status)" />
+            {{ statusMeta(option.status).label }}
+            <span class="tabular-nums text-base-content/40">{{ option.count }}</span>
+          </button>
+        </div>
+
+        <div class="border-t border-base-300/70 px-2 pt-1">
+          <div
+            class="tabs tabs-bordered detail-tabs w-full overflow-x-auto"
+            role="tablist"
+            aria-label="Filter by lifecycle"
+          >
+            <button
+              v-for="s in visibleStages"
+              :key="s.value"
+              type="button"
+              role="tab"
+              class="tab gap-2 whitespace-nowrap"
+              :class="stage === s.value ? 'tab-active' : ''"
+              :aria-selected="stage === s.value"
+              @click="stage = s.value"
+            >
+              {{ s.label }}
+              <span class="tab-count-badge">{{ stageCounts[s.value] }}</span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <div v-if="error" role="alert" class="alert alert-error mt-4">
+        Could not load the services. Try again in a moment.
+      </div>
+
+      <section
+        class="mt-4 overflow-hidden rounded-2xl border border-base-300 bg-base-100 shadow-sm"
+        aria-labelledby="admin-table-title"
+      >
+        <div
+          class="flex flex-wrap items-center justify-between gap-3 border-b border-base-300/70 px-4 py-3.5 sm:px-5"
+        >
+          <div class="min-w-0">
+            <h2 id="admin-table-title" class="text-sm font-bold tracking-tight">
+              Service catalogue
+            </h2>
+            <p class="mt-0.5 text-[11px] text-base-content/45">
+              Edit a row, pause polling, or pin a service that needs attention.
+            </p>
+          </div>
+          <p class="text-xs font-medium text-base-content/45" aria-live="polite">
+            <template v-if="pending && !allServices.length">Loading services…</template>
+            <template v-else>
+              {{ sorted.length }} {{ sorted.length === 1 ? 'service' : 'services' }}
+            </template>
+          </p>
+        </div>
+
+        <div v-if="pending && !allServices.length" class="flex justify-center py-16">
+          <span class="loading loading-spinner" />
+        </div>
+
+        <div v-else-if="!sorted.length" class="px-6 py-16 text-center">
+          <span
+            class="mx-auto grid size-12 place-items-center rounded-2xl bg-base-100 text-base-content/35 shadow-sm"
+          >
+            <AppIcon name="search" class="size-6" />
+          </span>
+          <h3 class="mt-4 text-base font-bold tracking-tight">
+            <template v-if="search">No services match “{{ search }}”</template>
+            <template v-else-if="stage !== 'all' || stateFilter.length || profile">
+              Nothing here for that filter
+            </template>
+            <template v-else>No services here yet</template>
+          </h3>
+          <p class="mx-auto mt-1 max-w-sm text-sm leading-relaxed text-base-content/50">
+            Try a different search, profile, status or lifecycle tab.
+          </p>
+          <button
+            type="button"
+            class="btn btn-outline btn-sm mt-5 gap-1.5 border-base-300 bg-base-100"
+            @click="clearList"
+          >
+            <AppIcon name="x" class="size-3.5" />Clear filters
+          </button>
+        </div>
+
+        <div v-else class="overflow-x-auto">
+          <table class="admin-table w-full text-left">
+            <thead>
+              <tr>
+                <th scope="col" class="min-w-[15rem]" :aria-sort="sortState('name')">
+                  <button
+                    type="button"
+                    class="inline-flex items-center gap-1.5 font-bold tracking-[0.04em] text-base-content/50 uppercase hover:text-primary"
+                    @click="sortBy('name')"
+                  >
+                    Service <span class="sort-indicator" aria-hidden="true">{{ sortArrow('name') }}</span>
+                  </button>
+                </th>
+                <th scope="col" class="min-w-[10rem]" :aria-sort="sortState('status')">
+                  <button
+                    type="button"
+                    class="inline-flex items-center gap-1.5 font-bold tracking-[0.04em] text-base-content/50 uppercase hover:text-primary"
+                    @click="sortBy('status')"
+                  >
+                    Status <span class="sort-indicator" aria-hidden="true">{{ sortArrow('status') }}</span>
+                  </button>
+                </th>
+                <th scope="col" class="hidden min-w-[8rem] lg:table-cell" :aria-sort="sortState('profile')">
+                  <button
+                    type="button"
+                    class="inline-flex items-center gap-1.5 font-bold tracking-[0.04em] text-base-content/50 uppercase hover:text-primary"
+                    @click="sortBy('profile')"
+                  >
+                    Profile <span class="sort-indicator" aria-hidden="true">{{ sortArrow('profile') }}</span>
+                  </button>
+                </th>
+                <th scope="col" class="hidden min-w-[6rem] md:table-cell" :aria-sort="sortState('updated')">
+                  <button
+                    type="button"
+                    class="inline-flex items-center gap-1.5 font-bold tracking-[0.04em] text-base-content/50 uppercase hover:text-primary"
+                    @click="sortBy('updated')"
+                  >
+                    Updated <span class="sort-indicator" aria-hidden="true">{{ sortArrow('updated') }}</span>
+                  </button>
+                </th>
+                <th scope="col" class="hidden min-w-[10rem] xl:table-cell">Source</th>
+                <th scope="col" class="w-[8.5rem] text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-base-300/55">
+              <tr v-for="s in paged" :key="s.slug">
+                <td>
+                  <div class="min-w-0">
+                    <NuxtLink
+                      :to="detailLink(s)"
+                      class="font-semibold leading-snug text-base-content hover:text-primary"
+                    >
+                      {{ s.name }}
+                    </NuxtLink>
+                    <p class="mt-0.5 truncate font-mono text-[11px] text-base-content/40">
+                      /{{ s.slug }}
+                    </p>
+                    <div class="mt-1 flex flex-wrap items-center gap-1">
+                      <span v-if="s.kind === 'monitor'" class="badge badge-soft badge-info badge-xs">
+                        Monitor
+                      </span>
+                      <span v-if="s.pinned" class="badge badge-soft badge-primary badge-xs">
+                        Pinned
+                      </span>
+                      <span
+                        v-if="s.ownerId && canManageServices"
+                        class="badge badge-ghost badge-xs"
+                        :title="s.ownerEmail"
+                      >
+                        {{
+                          s.status === 'proposed'
+                            ? `suggested by ${s.ownerName}`
+                            : `added by ${s.ownerName}`
+                        }}
+                      </span>
+                    </div>
+                  </div>
+                </td>
+                <td>
+                  <div class="flex flex-wrap items-center gap-1.5">
+                    <span
+                      class="badge badge-soft badge-sm capitalize"
+                      :class="serviceStatusClass(s.status, s.active)"
+                    >
+                      {{ serviceStatusLabel(s.status, s.active) }}
+                    </span>
+                    <span
+                      v-if="s.state"
+                      class="badge badge-soft badge-xs gap-1"
+                      :class="statusMeta(s.state).cls"
+                    >
+                      <span class="badge-dot" />{{ statusMeta(s.state).label }}
+                    </span>
+                    <span v-if="s.paused" class="badge badge-ghost badge-xs">Paused</span>
+                    <span
+                      v-if="s.visibility === 'private'"
+                      class="badge badge-ghost badge-xs"
+                      title="Only you and the staff can see it"
+                    >
+                      Private
+                    </span>
+                  </div>
+                </td>
+                <td class="hidden lg:table-cell">
+                  <span v-if="s.kind === 'monitor'" class="text-xs text-base-content/40">
+                    user check
+                  </span>
+                  <span v-else class="font-mono text-[11px] text-base-content/55">
+                    {{ s.profile || 'none' }}
+                  </span>
+                </td>
+                <td class="hidden whitespace-nowrap text-xs text-base-content/55 md:table-cell">
+                  <span :title="formatLocal(s.updatedAt)"><LiveAgo :at="s.updatedAt" /></span>
+                </td>
+                <td class="hidden max-w-[12rem] xl:table-cell">
+                  <a
+                    v-if="s.url"
+                    :href="s.url"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="inline-flex max-w-full items-center gap-1 text-xs font-medium text-primary hover:underline"
+                  >
+                    <span class="truncate">{{ adminHost(s.url) }}</span>
+                    <AppIcon name="external" class="size-3 shrink-0" />
+                  </a>
+                  <span v-else class="text-xs text-base-content/35">no url</span>
+                </td>
+                <td>
+                  <div class="flex items-center justify-end gap-0.5 whitespace-nowrap">
+                    <ServiceActions
+                      :service="s"
+                      :can-edit="canManageServices || ownsService(s)"
+                      :can-manage="canManageServices"
+                      :can-remove="canRemove(s)"
+                      :can-purge="canPurge(s)"
+                      :retrying="retrying === s.slug"
+                      :rejecting="rejecting === s.slug"
+                      :pausing="pausing === s.slug"
+                      :can-pin="canPin(s)"
+                      :pinning="pinBusy === s.slug"
+                      @edit="editing = s"
+                      @pin="togglePin(s)"
+                      @pause="togglePolling(s)"
+                      @publish="editing = { ...s, status: 'published' }"
+                      @reject="rejectService(s)"
+                      @retry="retryDetection(s)"
+                      @restore="restore(s)"
+                      @remove="removing = s"
+                      @purge="purging = s"
+                    />
+                  </div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div
+          v-if="sorted.length"
+          class="flex flex-col gap-3 border-t border-base-300/70 px-4 py-3.5 text-xs text-base-content/45 sm:flex-row sm:items-center sm:justify-between sm:px-5"
+        >
+          <p>Showing {{ firstRow }}–{{ lastRow }} of {{ sorted.length }}</p>
+          <div v-if="pageCount > 1" class="flex items-center gap-1.5">
+            <button
+              type="button"
+              class="btn btn-outline btn-xs h-7 border-base-300 bg-base-100"
+              :disabled="currentPage === 1"
+              @click="page = currentPage - 1"
+            >
+              Previous
+            </button>
+            <span
+              class="inline-flex h-7 min-w-7 items-center justify-center rounded-lg bg-primary px-2 text-[11px] font-bold text-primary-content"
+            >
+              {{ currentPage }} / {{ pageCount }}
+            </span>
+            <button
+              type="button"
+              class="btn btn-outline btn-xs h-7 border-base-300 bg-base-100"
+              :disabled="currentPage === pageCount"
+              @click="page = currentPage + 1"
+            >
+              Next
+            </button>
+          </div>
+        </div>
+      </section>
+    </div>
 
     <ServiceEditor
       v-if="editing"
@@ -904,5 +1098,6 @@ async function onSaved() {
       @cancel="purging = null"
       @confirm="confirmPurge"
     />
-  </div>
+    </div>
+  </ClientOnly>
 </template>

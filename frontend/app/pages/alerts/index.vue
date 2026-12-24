@@ -352,6 +352,22 @@ const clearable = computed(
 // the search box, and the order the API sent.
 let searchTimer: ReturnType<typeof setTimeout> | undefined
 
+function alertDotClass(status: string): string {
+  switch (status) {
+    case 'ok':
+      return 'bg-success'
+    case 'maintenance':
+      return 'bg-info'
+    case 'degraded':
+    case 'partial':
+      return 'bg-warning'
+    case 'major':
+      return 'bg-error'
+    default:
+      return 'bg-base-content/30'
+  }
+}
+
 function clearList() {
   clearTimeout(searchTimer)
   rowState.value = 'all'
@@ -406,235 +422,210 @@ watch(
 </script>
 
 <template>
-  <div class="mx-auto max-w-6xl px-4 py-8">
-    <header class="mb-6">
-      <h1 class="text-2xl font-bold tracking-tight">Alerts</h1>
-      <p class="mt-1 text-sm opacity-70">
-        You get an email, a webhook call, a Telegram message, a Slack message, a
-        Discord post, a Teams card, a Lark card or an ntfy notification each time
-        one of these changes status. An email, a chat, a Slack channel, a Discord
-        channel, a Teams channel, a Lark group and an ntfy topic report on what
-        you picked; a call carries the whole service, its own status and every
-        component under it. Emails, chats, Slack messages, Discord posts, Teams
-        cards, Lark cards and ntfy notifications carry a link that stops them as
-        well.
-      </p>
-    </header>
-
-    <p v-if="error" role="alert" class="alert alert-error mb-6">
-      <span>{{ error }}</span>
-    </p>
-
-    <p v-if="notice" role="alert" class="alert alert-warning mb-6">
-      <span>{{ notice }}</span>
-    </p>
-
-    <p v-if="atLimit" class="alert alert-warning mb-6">
-      <span>
-        Your account has reached its limit of {{ limit }} service{{ limit === 1 ? '' : 's' }}.
-        Remove one before adding another.
-      </span>
-    </p>
-
-    <div v-if="loading" class="flex justify-center py-16">
-      <span class="loading loading-spinner" />
-    </div>
-
-    <p
-      v-else-if="!alerts.length"
-      class="rounded-box border border-base-300 bg-base-100 p-6 text-center text-sm opacity-70 shadow-sm"
-    >
-      You have no alerts yet. Open a service and use the bell on its page to add one.
-    </p>
-
-    <template v-else>
-      <div class="mb-4 flex flex-wrap items-center gap-3">
-        <input
-          v-model="searchInput"
-          type="search"
-          class="input input-bordered w-full sm:max-w-sm"
-          placeholder="Search by service, channel, address, or component"
-          aria-label="Search alerts"
-        />
-        <button
-          v-if="clearable"
-          type="button"
-          class="link text-xs"
-            @click="clearList"
-        >
-          Clear
-        </button>
-        <span v-if="search" class="text-xs opacity-60">
-          {{ filtered.length }} match{{ filtered.length === 1 ? '' : 'es' }}
-        </span>
+  <ClientOnly>
+    <div>
+      <div class="border-b border-base-300/70 bg-base-100/65">
+        <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <nav class="breadcrumbs overflow-x-auto py-2.5 text-xs text-base-content/45" aria-label="Breadcrumb">
+            <ul class="flex items-center gap-1 whitespace-nowrap">
+              <li>
+                <NuxtLink to="/" class="inline-flex items-center gap-1.5 transition-colors hover:text-primary">
+                  <AppIcon name="activity" class="size-3.5" />Overview
+                </NuxtLink>
+              </li>
+              <li class="text-base-content/20"><AppIcon name="chevron-right" class="size-3.5" /></li>
+              <li><NuxtLink to="/alerts/all" class="transition-colors hover:text-primary">Alerts</NuxtLink></li>
+              <li class="text-base-content/20"><AppIcon name="chevron-right" class="size-3.5" /></li>
+              <li aria-current="page" class="font-medium text-base-content/70">My alerts</li>
+            </ul>
+          </nav>
+        </div>
       </div>
 
-      <!-- The health of the services being watched, which is a different question
-           from what the row itself is doing. -->
-      <StatusFilter
-        v-model="statusFilter"
-        :statuses="statusOptions"
-        label="Filter alerts by the status of the service"
-        class="mb-4"
-        @clear="clearList"
-      />
-
-      <!-- What the row is doing: still arriving, held back, or ended. Ended is
-           here beside the other two rather than left out, since a row that
-           ended can be started again from here. -->
-      <LiftedTabs label="Alert states">
-        <template #tabs>
-          <label
-            v-for="s in rowStates"
-            :key="s.value"
-            class="tab flex-none cursor-pointer gap-1.5 whitespace-nowrap"
-            :class="{ 'tab-active': rowState === s.value }"
-          >
-            <input
-              type="radio"
-              class="sr-only"
-              name="alert-state"
-              :checked="rowState === s.value"
-              @change="rowState = s.value"
-            />
-            {{ s.label }}
-            <span class="badge badge-sm tab-count">{{ rowCounts[s.value] }}</span>
-          </label>
-        </template>
-
-        <!-- A phone cannot hold five columns without scrolling sideways, so the
-             table is for wide screens and the same rows are cards below. -->
-        <div v-if="paged.length" class="hidden overflow-x-auto rounded-box border border-base-300 bg-base-100 shadow-sm md:block">
-          <table class="table">
-            <thead>
-              <tr>
-                <th v-for="col in sortColumns" :key="col.key" :aria-sort="sortState(col.key)">
-                  <button type="button" class="cursor-pointer whitespace-nowrap" @click="sortBy(col.key)">
-                    {{ col.label }}
-                    <span v-if="sortKey === col.key" aria-hidden="true">
-                      {{ sortAsc ? '↑' : '↓' }}
-                    </span>
-                  </button>
-                </th>
-                <th class="text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr v-for="alert in paged" :key="alert.id" class="align-top">
-                <td>
-                  <NuxtLink :to="serviceLink(alert)" class="link font-medium">
-                    {{ alert.vendorName }}
-                  </NuxtLink>
-                  <div class="mt-1">
-                    <StatusBadge :status="alert.vendorStatus" size="xs" />
-                  </div>
-                  <p class="mt-1 text-xs opacity-70">{{ watches(alert) }}</p>
-                </td>
-                <td class="text-sm whitespace-nowrap opacity-70">{{ arrives(alert) }}</td>
-                <td class="text-sm whitespace-nowrap opacity-70">
-                  <LocalTime :at="alert.createdAt" />
-                </td>
-                <td>
-                  <span class="badge badge-sm whitespace-nowrap" :class="stateOf(alert).cls">
-                    {{ stateOf(alert).label }}
-                  </span>
-                </td>
-                <td>
-                  <div class="flex justify-end">
-                    <AlertActions
-                      :alert="alert"
-                      :busy="busy === alert.id"
-                      @state="setState(alert, $event)"
-                      @remove="deleting = alert"
-                    />
-                  </div>
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-
-        <ul v-if="paged.length" class="flex flex-col gap-3 md:hidden">
-          <li
-            v-for="alert in paged"
-            :key="alert.id"
-            class="rounded-box border border-base-300 bg-base-100 p-4 shadow-sm"
-          >
-            <div class="flex items-start justify-between gap-3">
-              <div class="min-w-0">
-                <NuxtLink :to="serviceLink(alert)" class="link font-medium">
-                  {{ alert.vendorName }}
-                </NuxtLink>
-                <div class="mt-1">
-                  <StatusBadge :status="alert.vendorStatus" size="xs" />
-                </div>
-                <p class="mt-1 text-xs opacity-70">{{ watches(alert) }}</p>
+      <div class="mx-auto max-w-7xl px-4 pt-7 pb-16 sm:px-6 lg:px-8">
+        <div class="min-w-0">
+          <div class="flex items-center gap-2.5">
+            <span class="grid size-10 place-items-center rounded-xl bg-primary/10 text-primary">
+              <AppIcon name="bell" class="size-5" />
+            </span>
+            <div>
+              <div class="flex flex-wrap items-center gap-2">
+                <h1 class="text-[1.75rem] leading-tight font-bold tracking-[-0.03em] sm:text-3xl">Alerts</h1>
+                <span class="badge badge-soft badge-info badge-sm">Your account</span>
               </div>
-              <span class="badge badge-sm shrink-0 whitespace-nowrap" :class="stateOf(alert).cls">
-                {{ stateOf(alert).label }}
-              </span>
+              <p class="mt-1 max-w-2xl text-sm leading-relaxed text-base-content/50">
+                You get a message each time one of these changes status. Emails, chats and posts
+                carry a link that stops them as well.
+              </p>
             </div>
-
-            <p class="mt-2 text-sm opacity-70">{{ arrives(alert) }}</p>
-            <p class="mt-1 text-xs opacity-60">added <LocalTime :at="alert.createdAt" /></p>
-
-            <div class="mt-3">
-              <AlertActions
-                :alert="alert"
-                :busy="busy === alert.id"
-                @state="setState(alert, $event)"
-                @remove="deleting = alert"
-              />
-            </div>
-          </li>
-        </ul>
-
-        <div v-if="sorted.length" class="mt-4 flex flex-wrap items-center justify-between gap-3">
-          <p class="text-xs opacity-60">
-            Showing {{ firstRow }}&ndash;{{ lastRow }} of {{ sorted.length }}
-          </p>
-          <div v-if="pageCount > 1" class="join">
-            <button
-              type="button"
-              class="btn btn-sm join-item"
-              :disabled="currentPage === 1"
-              @click="page = currentPage - 1"
-            >
-              Previous
-            </button>
-            <button type="button" class="btn btn-sm join-item" disabled>
-              Page {{ currentPage }} of {{ pageCount }}
-            </button>
-            <button
-              type="button"
-              class="btn btn-sm join-item"
-              :disabled="currentPage === pageCount"
-              @click="page = currentPage + 1"
-            >
-              Next
-            </button>
           </div>
         </div>
 
-        <p
-          v-if="!filtered.length"
-          class="rounded-box border border-base-300 bg-base-100 p-6 text-center text-sm opacity-70 shadow-sm"
-        >
-          <template v-if="search">Nothing matches &ldquo;{{ search }}&rdquo;.</template>
-          <template v-else>Nothing here for those filters.</template>
+        <p v-if="error" role="alert" class="alert alert-error mt-5">{{ error }}</p>
+        <p v-if="notice" role="alert" class="alert alert-warning mt-5">{{ notice }}</p>
+        <p v-if="atLimit" class="alert alert-warning mt-5">
+          Your account has reached its limit of {{ limit }} service{{ limit === 1 ? '' : 's' }}.
+          Remove one before adding another.
         </p>
-      </LiftedTabs>
-    </template>
 
-    <ConfirmDialog
-      v-if="deleting"
-      heading="Delete this alert?"
-      :message="deleteMessage(deleting)"
-      confirm-label="Delete"
-      :busy="busy === deleting.id"
-      :error="error"
-      @confirm="remove(deleting)"
-      @cancel="deleting = null"
-    />
-  </div>
+        <div v-if="loading" class="flex justify-center py-16">
+          <span class="loading loading-spinner" />
+        </div>
+
+        <div v-else-if="!alerts.length" class="empty-state mt-6 rounded-2xl px-6 py-12 text-center">
+          <h3 class="text-base font-semibold">You have no alerts yet</h3>
+          <p class="mt-1 text-sm text-base-content/50">
+            Open a service and use Get alerts on its page to add one.
+          </p>
+        </div>
+
+        <template v-else>
+          <section class="mt-6 rounded-2xl border border-base-300 bg-base-100 shadow-sm" aria-label="Alert filters">
+            <div class="flex flex-col gap-3 p-3.5 sm:flex-row sm:items-center sm:justify-between sm:p-4">
+              <label class="relative block min-w-0 flex-1 sm:max-w-sm">
+                <span class="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-base-content/35">
+                  <AppIcon name="search" class="size-4" />
+                </span>
+                <input
+                  v-model="searchInput"
+                  type="search"
+                  class="input h-10 w-full pl-9 text-sm"
+                  placeholder="Search by service, channel, address, or component"
+                  aria-label="Search alerts"
+                  autocomplete="off"
+                />
+              </label>
+              <div class="flex flex-wrap items-center gap-2">
+                <button v-if="clearable" type="button" class="btn btn-text btn-sm h-10 gap-1.5 px-2.5 text-xs font-semibold text-primary" @click="clearList">
+                  <AppIcon name="x" class="size-3.5" />Clear
+                </button>
+                <span class="text-xs font-medium text-base-content/45" aria-live="polite">
+                  {{ filtered.length }} {{ filtered.length === 1 ? 'alert' : 'alerts' }}
+                </span>
+              </div>
+            </div>
+            <div class="flex flex-wrap items-center gap-2 border-t border-base-300/70 px-3.5 py-3 sm:px-4">
+              <button
+                v-for="option in statusOptions"
+                :key="option.status"
+                type="button"
+                class="admin-status-chip"
+                :aria-pressed="statusFilter.includes(option.status)"
+                @click="statusFilter = statusFilter.includes(option.status) ? statusFilter.filter((s) => s !== option.status) : [...statusFilter, option.status]"
+              >
+                <span class="size-1.5 shrink-0 rounded-full" :class="alertDotClass(option.status)" />
+                {{ statusMeta(option.status).label }}
+                <span class="tabular-nums text-base-content/40">{{ option.count }}</span>
+              </button>
+            </div>
+            <div class="border-t border-base-300/70 px-2 pt-1">
+              <div class="tabs tabs-bordered detail-tabs w-full overflow-x-auto" role="tablist" aria-label="Filter by alert state">
+                <button
+                  v-for="s in rowStates"
+                  :key="s.value"
+                  type="button"
+                  role="tab"
+                  class="tab gap-2 whitespace-nowrap"
+                  :class="rowState === s.value ? 'tab-active' : ''"
+                  :aria-selected="rowState === s.value"
+                  @click="rowState = s.value"
+                >
+                  {{ s.label }} <span class="tab-count-badge">{{ rowCounts[s.value] }}</span>
+                </button>
+              </div>
+            </div>
+          </section>
+
+          <section class="mt-4 overflow-hidden rounded-2xl border border-base-300 bg-base-100 shadow-sm" aria-labelledby="alerts-table-title">
+            <div class="flex flex-wrap items-center justify-between gap-3 border-b border-base-300/70 px-4 py-3.5 sm:px-5">
+              <div class="min-w-0">
+                <h2 id="alerts-table-title" class="text-sm font-bold tracking-tight">Your alerts</h2>
+                <p class="mt-0.5 text-[11px] text-base-content/45">What each row watches and how it reaches you.</p>
+              </div>
+              <p class="text-xs font-medium text-base-content/45" aria-live="polite">
+                Showing {{ sorted.length }} of {{ alerts.length }} alerts
+              </p>
+            </div>
+
+            <div v-if="!paged.length" class="px-6 py-16 text-center">
+              <span class="mx-auto grid size-12 place-items-center rounded-2xl bg-base-100 text-base-content/35 shadow-sm">
+                <AppIcon name="search" class="size-6" />
+              </span>
+              <h3 class="mt-4 text-base font-bold tracking-tight">
+                <template v-if="search">No alerts match “{{ search }}”</template>
+                <template v-else>Nothing here for those filters</template>
+              </h3>
+              <button type="button" class="btn btn-outline btn-sm mt-5 gap-1.5 border-base-300 bg-base-100" @click="clearList">
+                <AppIcon name="x" class="size-3.5" />Clear filters
+              </button>
+            </div>
+
+            <div v-else class="overflow-x-auto">
+              <table class="admin-table w-full text-left">
+                <thead>
+                  <tr>
+                    <th scope="col" class="min-w-[14rem]">Service</th>
+                    <th scope="col" class="hidden min-w-[8rem] sm:table-cell">Arrives by</th>
+                    <th scope="col" class="hidden min-w-[8rem] md:table-cell">Added</th>
+                    <th scope="col" class="min-w-[7rem]">State</th>
+                    <th scope="col" class="w-[6rem] text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-base-300/55">
+                  <tr v-for="alert in paged" :key="alert.id">
+                    <td>
+                      <NuxtLink :to="serviceLink(alert)" class="font-semibold leading-snug text-base-content hover:text-primary">
+                        {{ alert.vendorName }}
+                      </NuxtLink>
+                      <p class="mt-0.5 text-[11px] text-base-content/40">{{ watches(alert) }}</p>
+                      <div class="mt-1"><StatusBadge :status="alert.vendorStatus" size="xs" /></div>
+                    </td>
+                    <td class="hidden text-xs text-base-content/55 sm:table-cell">{{ arrives(alert) }}</td>
+                    <td class="hidden whitespace-nowrap text-xs text-base-content/55 md:table-cell">
+                      <LocalTime :at="alert.createdAt" />
+                    </td>
+                    <td>
+                      <span class="badge badge-soft badge-xs whitespace-nowrap" :class="stateOf(alert).cls">
+                        {{ stateOf(alert).label }}
+                      </span>
+                    </td>
+                    <td>
+                      <div class="flex items-center justify-end whitespace-nowrap">
+                        <AlertActions
+                          :alert="alert"
+                          :busy="busy === alert.id"
+                          @state="setState(alert, $event)"
+                          @remove="deleting = alert"
+                        />
+                      </div>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            <div v-if="sorted.length" class="flex flex-col gap-3 border-t border-base-300/70 px-4 py-3.5 text-xs text-base-content/45 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+              <p>Showing {{ firstRow }}–{{ lastRow }} of {{ sorted.length }}</p>
+              <div v-if="pageCount > 1" class="flex items-center gap-1.5">
+                <button type="button" class="btn btn-outline btn-xs h-7 border-base-300 bg-base-100" :disabled="currentPage === 1" @click="page = currentPage - 1">Previous</button>
+                <span class="inline-flex h-7 min-w-7 items-center justify-center rounded-lg bg-primary px-2 text-[11px] font-bold text-primary-content">{{ currentPage }} / {{ pageCount }}</span>
+                <button type="button" class="btn btn-outline btn-xs h-7 border-base-300 bg-base-100" :disabled="currentPage === pageCount" @click="page = currentPage + 1">Next</button>
+              </div>
+            </div>
+          </section>
+        </template>
+
+        <ConfirmDialog
+          v-if="deleting"
+          heading="Delete this alert?"
+          :message="deleteMessage(deleting)"
+          confirm-label="Delete"
+          :busy="busy === deleting.id"
+          :error="error"
+          @confirm="remove(deleting)"
+          @cancel="deleting = null"
+        />
+      </div>
+    </div>
+  </ClientOnly>
 </template>
