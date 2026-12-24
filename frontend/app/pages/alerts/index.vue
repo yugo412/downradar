@@ -480,8 +480,8 @@ watch(
 
         <template v-else>
           <section class="mt-6 rounded-2xl border border-base-300 bg-base-100 shadow-sm" aria-label="Alert filters">
-            <div class="flex flex-col gap-3 p-3.5 sm:flex-row sm:items-center sm:justify-between sm:p-4">
-              <label class="relative block min-w-0 flex-1 sm:max-w-sm">
+            <div class="flex flex-col gap-3 p-3.5 sm:flex-row sm:items-center sm:p-4">
+              <label class="relative block min-w-0 flex-1">
                 <span class="pointer-events-none absolute top-1/2 left-3 z-10 -translate-y-1/2 text-base-content/35">
                   <AppIcon name="search" class="size-4" />
                 </span>
@@ -494,14 +494,9 @@ watch(
                   autocomplete="off"
                 />
               </label>
-              <div class="flex flex-wrap items-center gap-2">
-                <button v-if="clearable" type="button" class="btn btn-text btn-sm h-10 gap-1.5 px-2.5 text-xs font-semibold text-primary" @click="clearList">
-                  <AppIcon name="x" class="size-3.5" />Clear
-                </button>
-                <span class="text-xs font-medium text-base-content/45" aria-live="polite">
-                  {{ filtered.length }} {{ filtered.length === 1 ? 'alert' : 'alerts' }}
-                </span>
-              </div>
+              <button v-if="clearable" type="button" class="btn btn-text btn-sm h-10 shrink-0 gap-1.5 px-2.5 text-xs font-semibold text-primary" @click="clearList">
+                <AppIcon name="x" class="size-3.5" />Clear
+              </button>
             </div>
             <div class="flex flex-wrap items-center gap-2 border-t border-base-300/70 px-3.5 py-3 sm:px-4">
               <button

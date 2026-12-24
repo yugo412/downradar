@@ -33,19 +33,19 @@ function toggle(menu: 'service' | 'tools' | 'account' | 'nav') {
 // One list of destinations, rendered twice: as dropdowns on a wide screen and as
 // a single panel on a narrow one. Written once so the two cannot drift apart.
 const serviceLinks = [
-  { label: 'Add service', to: '/manage/services/new' },
-  { label: 'List services', to: '/manage/services' },
-  { label: 'Groups', to: '/groups' },
-  { label: 'All alerts', to: '/alerts/all' },
-  { label: 'Profiles', to: '/manage/services/profiles' },
+  { label: 'Add service', to: '/manage/services/new', icon: 'plus' },
+  { label: 'List services', to: '/manage/services', icon: 'layers' },
+  { label: 'Groups', to: '/groups', icon: 'users' },
+  { label: 'All alerts', to: '/alerts/all', icon: 'bell' },
+  { label: 'Profiles', to: '/manage/services/profiles', icon: 'code' },
 ]
 
-const toolLinks = [{ label: 'Broadcast notification', to: '/tools' }]
+const toolLinks = [{ label: 'Broadcast notification', to: '/tools', icon: 'mail' }]
 
 const accountLinks = [
-  { label: 'Edit profile', to: '/account/profile' },
-  { label: 'Change password', to: '/account/password' },
-  { label: 'Linked logins', to: '/account/logins' },
+  { label: 'Edit profile', to: '/account/profile', icon: 'users' },
+  { label: 'Change password', to: '/account/password', icon: 'lock' },
+  { label: 'Linked logins', to: '/account/logins', icon: 'link' },
 ]
 
 const initial = computed(() => user.value?.name.trim().charAt(0).toUpperCase() || '?')
@@ -133,13 +133,16 @@ async function onSignOut() {
                       </button>
                       <ul
                         v-if="openMenu === 'service'"
-                        class="absolute right-0 z-50 mt-1 w-60 rounded-box border border-base-300 bg-base-100 p-2 shadow-lg"
+                        class="absolute right-0 z-50 mt-2 w-60 rounded-xl border border-base-300 bg-base-100 p-1.5 shadow-xl"
                       >
                         <li v-for="l in serviceLinks" :key="l.to">
                           <NuxtLink
                             :to="l.to"
-                            class="block rounded-field px-3 py-2 text-sm hover:bg-base-200"
+                            class="flex items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-medium hover:bg-base-200"
                           >
+                            <span class="grid size-6 place-items-center rounded-md bg-primary/10 text-primary">
+                              <AppIcon :name="l.icon" class="size-3.5" />
+                            </span>
                             {{ l.label }}
                           </NuxtLink>
                         </li>
@@ -158,13 +161,16 @@ async function onSignOut() {
                       </button>
                       <ul
                         v-if="openMenu === 'tools'"
-                        class="absolute right-0 z-50 mt-1 w-60 rounded-box border border-base-300 bg-base-100 p-2 shadow-lg"
+                        class="absolute right-0 z-50 mt-2 w-60 rounded-xl border border-base-300 bg-base-100 p-1.5 shadow-xl"
                       >
                         <li v-for="l in toolLinks" :key="l.to">
                           <NuxtLink
                             :to="l.to"
-                            class="block rounded-field px-3 py-2 text-sm hover:bg-base-200"
+                            class="flex items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-medium hover:bg-base-200"
                           >
+                            <span class="grid size-6 place-items-center rounded-md bg-primary/10 text-primary">
+                              <AppIcon :name="l.icon" class="size-3.5" />
+                            </span>
                             {{ l.label }}
                           </NuxtLink>
                         </li>
@@ -206,6 +212,7 @@ async function onSignOut() {
                         </li>
                         <li v-for="l in accountLinks" :key="l.to" role="none">
                           <NuxtLink :to="l.to" class="dropdown-item" role="menuitem">
+                            <AppIcon :name="l.icon" class="size-4 text-base-content/45" />
                             {{ l.label }}
                           </NuxtLink>
                         </li>
@@ -331,8 +338,9 @@ async function onSignOut() {
                 v-for="l in serviceLinks"
                 :key="l.to"
                 :to="l.to"
-                class="block rounded-field px-3 py-2 text-sm font-medium text-base-content/75 hover:bg-base-200 hover:text-base-content"
+                class="flex items-center gap-2.5 rounded-field px-3 py-2 text-sm font-medium text-base-content/75 hover:bg-base-200 hover:text-base-content"
               >
+                <AppIcon :name="l.icon" class="size-4 text-base-content/45" />
                 {{ l.label }}
               </NuxtLink>
             </template>
@@ -345,8 +353,9 @@ async function onSignOut() {
                 v-for="l in toolLinks"
                 :key="l.to"
                 :to="l.to"
-                class="block rounded-field px-3 py-2 text-sm font-medium text-base-content/75 hover:bg-base-200 hover:text-base-content"
+                class="flex items-center gap-2.5 rounded-field px-3 py-2 text-sm font-medium text-base-content/75 hover:bg-base-200 hover:text-base-content"
               >
+                <AppIcon :name="l.icon" class="size-4 text-base-content/45" />
                 {{ l.label }}
               </NuxtLink>
             </template>
@@ -361,8 +370,9 @@ async function onSignOut() {
                 v-for="l in accountLinks"
                 :key="l.to"
                 :to="l.to"
-                class="block rounded-field px-3 py-2 text-sm font-medium text-base-content/75 hover:bg-base-200 hover:text-base-content"
+                class="flex items-center gap-2.5 rounded-field px-3 py-2 text-sm font-medium text-base-content/75 hover:bg-base-200 hover:text-base-content"
               >
+                <AppIcon :name="l.icon" class="size-4 text-base-content/45" />
                 {{ l.label }}
               </NuxtLink>
               <button

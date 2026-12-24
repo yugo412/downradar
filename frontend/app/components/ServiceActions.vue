@@ -30,71 +30,7 @@ const emit = defineEmits<{
 
 type Action = 'pause' | 'pin' | 'retry' | 'publish' | 'reject' | 'restore' | 'remove' | 'purge'
 
-const open = ref(false)
-const trigger = ref<HTMLElement | null>(null)
-const menu = ref<HTMLElement | null>(null)
-
-// Where the menu is drawn, against the button it belongs to. It is placed in the
-// window rather than in the row, because the table around it scrolls sideways
-// inside its own box and a menu inside that box would be cut off on the rows near
-// the bottom of the list.
-const at = ref({ top: 0, left: 0 })
-const MENU_WIDTH = 192
-
-async function place() {
-  const button = trigger.value
-  if (!button) return
-
-  const rect = button.getBoundingClientRect()
-  await nextTick()
-  const height = menu.value?.offsetHeight ?? 0
-  const below = rect.bottom + 4
-  const top =
-    height > 0 && below + height > window.innerHeight - 8
-      ? Math.max(8, rect.top - height - 4)
-      : below
-
-  const widest = window.innerWidth - MENU_WIDTH - 8
-  at.value = {
-    top: Math.round(top),
-    left: Math.round(Math.max(8, Math.min(rect.right - MENU_WIDTH, widest))),
-  }
-}
-
-function toggle() {
-  open.value = !open.value
-  if (open.value) place()
-}
-
-function close() {
-  open.value = false
-}
-
-// A menu that floats over the page follows it: a scroll or a resize puts it back
-// under its button rather than leaving it behind.
-function onKey(event: KeyboardEvent) {
-  if (event.key === 'Escape') close()
-}
-
-watch(open, (isOpen) => {
-  window.removeEventListener('scroll', place, true)
-  window.removeEventListener('resize', place)
-  window.removeEventListener('keydown', onKey)
-  if (!isOpen) return
-
-  window.addEventListener('scroll', place, true)
-  window.addEventListener('resize', place)
-  window.addEventListener('keydown', onKey)
-})
-
-onBeforeUnmount(() => {
-  window.removeEventListener('scroll', place, true)
-  window.removeEventListener('resize', place)
-  window.removeEventListener('keydown', onKey)
-})
-
 function run(action: Action) {
-  close()
   emit(action)
 }
 
@@ -167,126 +103,115 @@ const hasMenu = computed(
   <div class="flex items-center justify-end gap-3 text-xs">
     <!-- Editing is the thing a row is most often opened for, so it stays out
          where it can be found; the rest of what a row can do waits in the menu. -->
-    <button v-if="canEdit" type="button" class="link" @click="emit('edit')">Edit</button>
+    <button
+      v-if="canEdit"
+      type="button"
+      class="btn btn-text btn-xs h-7 px-2 text-[11px] font-semibold text-base-content/60 hover:text-primary"
+      @click="emit('edit')"
+    >
+      Edit
+    </button>
 
-    <div v-if="hasMenu" class="relative">
+    <ActionMenu
+      v-if="hasMenu"
+      :label="`More actions for ${service.name}`"
+      :width="192"
+      :busy="pausing || pinning || retrying || rejecting"
+    >
       <button
-        ref="trigger"
+        v-if="canPause"
         type="button"
-        class="btn btn-ghost btn-xs px-1.5"
-        aria-haspopup="true"
-        :aria-expanded="open"
-        :aria-label="`More actions for ${service.name}`"
-        @click="toggle"
+        role="menuitem"
+        :disabled="pausing"
+        :title="pauseTitle"
+        @click="run('pause')"
       >
-        <svg class="h-4 w-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-          <circle cx="12" cy="5" r="1.7" />
-          <circle cx="12" cy="12" r="1.7" />
-          <circle cx="12" cy="19" r="1.7" />
-        </svg>
+        <AppIcon :name="service.paused ? 'play' : 'pause'" class="size-3.5" />
+        {{ service.paused ? 'Resume' : 'Pause' }} {{ pauseNoun }}
       </button>
 
-      <Teleport to="body">
-
-        <div v-if="open" class="fixed inset-0 z-40" @click="close" />
-
-      <ul
-        ref="menu"
-        v-if="open"
-        class="menu fixed z-50 w-48 rounded-box border border-base-300 bg-base-100 p-2 text-xs shadow-lg"
-        :style="{ top: `${at.top}px`, left: `${at.left}px` }"
+      <button
+        v-if="canPin"
+        type="button"
+        role="menuitem"
+        :disabled="pinning"
+        :title="
+          service.pinned
+            ? 'Take this service off the top of the board.'
+            : 'Put this service above the rest of the board.'
+        "
+        @click="run('pin')"
       >
-        <li v-if="canPause">
-          <button
-            type="button"
-            :disabled="pausing"
-            :title="pauseTitle"
-            @click="run('pause')"
-          >
-            <span v-if="pausing" class="loading loading-spinner loading-xs" />
-            {{ service.paused ? 'Resume' : 'Pause' }} {{ pauseNoun }}
-          </button>
-        </li>
+        <AppIcon name="pin" class="size-3.5" />
+        {{ service.pinned ? 'Unpin service' : 'Pin service' }}
+      </button>
 
-          <li v-if="canPin">
-          <button
-            type="button"
-            :disabled="pinning"
-            :title="
-              service.pinned
-                ? 'Take this service off the top of the board.'
-                : 'Put this service above the rest of the board.'
-            "
-            @click="run('pin')"
-          >
-            <span v-if="pinning" class="loading loading-spinner loading-xs" />
-            {{ service.pinned ? 'Unpin' : 'Pin to top' }}
-          </button>
-        </li>
+      <button
+        v-if="canRetry"
+        type="button"
+        role="menuitem"
+        :disabled="retrying"
+        title="Run the profiles again against this page, for when a new one has been deployed."
+        @click="run('retry')"
+      >
+        <AppIcon name="refresh" class="size-3.5" />
+        Retry detection
+      </button>
 
-          <li v-if="canRetry">
-          <button
-            type="button"
-            :disabled="retrying"
-            title="Run the profiles again against this page, for when a new one has been deployed."
-            @click="run('retry')"
-          >
-            <span v-if="retrying" class="loading loading-spinner loading-xs" />
-            Retry detection
-          </button>
-        </li>
+      <button v-if="canPublish" type="button" role="menuitem" @click="run('publish')">
+        <AppIcon name="check" class="size-3.5" />
+        Publish
+      </button>
 
-          <li v-if="canPublish">
-          <button type="button" @click="run('publish')">Publish</button>
-        </li>
+      <button
+        v-if="canReject"
+        type="button"
+        role="menuitem"
+        :disabled="rejecting"
+        title="Turn this suggestion down without opening it."
+        @click="run('reject')"
+      >
+        <AppIcon name="x" class="size-3.5" />
+        Reject
+      </button>
 
-          <li v-if="canReject">
-          <button
-            type="button"
-            :disabled="rejecting"
-            title="Turn this suggestion down without opening it."
-            @click="run('reject')"
-          >
-            <span v-if="rejecting" class="loading loading-spinner loading-xs" />
-            Reject
-          </button>
-        </li>
+      <button v-if="canRestore" type="button" role="menuitem" @click="run('restore')">
+        <AppIcon name="refresh" class="size-3.5" />
+        Restore
+      </button>
 
-          <li v-if="canRestore">
-          <button type="button" @click="run('restore')">Restore</button>
-        </li>
+      <div v-if="service.active && (canPause || canPin || canRetry || canPublish || canRestore)" class="admin-action-divider" role="separator" />
 
-          <li v-if="service.active">
-          <button
-            type="button"
-            class="text-error"
-            :disabled="!canRemove"
-            :title="
-              canRemove
-                ? ''
-                : service.kind === 'monitor'
-                  ? 'Only the owner or staff can remove this monitor'
-                  : 'Only an admin can remove a published service'
-            "
-            @click="run('remove')"
-          >
-            Delete
-          </button>
-        </li>
+      <button
+        v-if="service.active"
+        type="button"
+        role="menuitem"
+        class="is-danger"
+        :disabled="!canRemove"
+        :title="
+          canRemove
+            ? ''
+            : service.kind === 'monitor'
+              ? 'Only the owner or staff can remove this monitor'
+              : 'Only an admin can remove a published service'
+        "
+        @click="run('remove')"
+      >
+        <AppIcon name="trash" class="size-3.5" />
+        Delete
+      </button>
 
-          <li v-if="!service.active && canPurge">
-          <button
-            type="button"
-            class="text-error"
-            title="Delete this service and everything it has recorded. This cannot be undone."
-            @click="run('purge')"
-          >
-            Force delete
-          </button>
-        </li>
-      </ul>
-
-      </Teleport>
-    </div>
+      <button
+        v-if="!service.active && canPurge"
+        type="button"
+        role="menuitem"
+        class="is-danger"
+        title="Delete this service and everything it has recorded. This cannot be undone."
+        @click="run('purge')"
+      >
+        <AppIcon name="trash" class="size-3.5" />
+        Force delete
+      </button>
+    </ActionMenu>
   </div>
 </template>

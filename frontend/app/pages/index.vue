@@ -333,6 +333,13 @@ const suggestions = computed<Suggestion[]>(() => {
   ]
 })
 
+// The header counts what the search actually found. The last row is the way
+// into the directory rather than a result, so it stays out of the count while
+// remaining part of the list the keyboard walks through.
+const suggestionMatches = computed(() =>
+  suggestions.value.filter((suggestion) => suggestion.kind !== 'all'),
+)
+
 function suggestionIcon(suggestion: Suggestion) {
   switch (suggestion.kind) {
     case 'region':
@@ -630,7 +637,7 @@ useSeoMeta({
 
       <div class="relative z-10 mx-auto max-w-7xl px-4 pb-8 pt-6 sm:px-6 sm:pb-10 sm:pt-8 lg:px-8">
         <div class="grid items-center gap-10 lg:grid-cols-[1.15fr_0.85fr] lg:gap-14">
-          <div>
+          <div class="min-w-0">
             <div
               class="inline-flex flex-wrap items-center gap-2 rounded-full border border-base-300 bg-base-100/85 px-3 py-1.5 text-xs font-medium text-base-content/65 shadow-sm backdrop-blur"
             >
@@ -657,7 +664,7 @@ useSeoMeta({
               degraded before your users do. No crowdsourced guessing.
             </p>
 
-            <div ref="searchRoot" class="relative mt-4">
+            <div ref="searchRoot" class="relative mt-4 min-w-0">
               <form
                 class="hero-search flex items-center gap-2 rounded-2xl p-2"
                 role="search"
@@ -717,7 +724,11 @@ useSeoMeta({
                   class="flex items-center justify-between gap-2 px-3.5 pb-1 pt-2.5 text-[10px] font-bold uppercase tracking-[0.12em] text-base-content/35"
                 >
                   <span>Suggestions</span>
-                  <span>{{ suggestions.length }} {{ suggestions.length === 1 ? 'match' : 'matches' }}</span>
+                  <span v-if="suggestionMatches.length">
+                    {{ suggestionMatches.length }}
+                    {{ suggestionMatches.length === 1 ? 'match' : 'matches' }}
+                  </span>
+                  <span v-else>No match</span>
                 </div>
                 <button
                   v-for="(suggestion, index) in suggestions"

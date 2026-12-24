@@ -244,9 +244,7 @@ const filterTrigger = ref<HTMLButtonElement | null>(null)
 const filterPanel = ref<HTMLElement | null>(null)
 
 const activeFilterCount = computed(
-  () =>
-    (channelFilter.value !== '' ? 1 : 0) +
-    (stateFilter.value !== 'all' ? 1 : 0),
+  () => (channelFilter.value !== '' ? 1 : 0) + (stateFilter.value !== 'all' ? 1 : 0),
 )
 
 function clearFilters() {
@@ -322,16 +320,30 @@ watch(
     <div>
       <div class="border-b border-base-300/70 bg-base-100/65">
         <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <nav class="breadcrumbs overflow-x-auto py-2.5 text-xs text-base-content/45" aria-label="Breadcrumb">
+          <nav
+            class="breadcrumbs overflow-x-auto py-2.5 text-xs text-base-content/45"
+            aria-label="Breadcrumb"
+          >
             <ul class="flex items-center gap-1 whitespace-nowrap">
               <li>
-                <NuxtLink to="/" class="inline-flex items-center gap-1.5 transition-colors hover:text-primary">
+                <NuxtLink
+                  to="/"
+                  class="inline-flex items-center gap-1.5 transition-colors hover:text-primary"
+                >
                   <AppIcon name="activity" class="size-3.5" />Overview
                 </NuxtLink>
               </li>
-              <li class="text-base-content/20"><AppIcon name="chevron-right" class="size-3.5" /></li>
-              <li><NuxtLink to="/manage/services" class="transition-colors hover:text-primary">Admin</NuxtLink></li>
-              <li class="text-base-content/20"><AppIcon name="chevron-right" class="size-3.5" /></li>
+              <li class="text-base-content/20">
+                <AppIcon name="chevron-right" class="size-3.5" />
+              </li>
+              <li>
+                <NuxtLink to="/manage/services" class="transition-colors hover:text-primary"
+                  >Admin</NuxtLink
+                >
+              </li>
+              <li class="text-base-content/20">
+                <AppIcon name="chevron-right" class="size-3.5" />
+              </li>
               <li aria-current="page" class="font-medium text-base-content/70">All alerts</li>
             </ul>
           </nav>
@@ -344,7 +356,9 @@ watch(
             <span class="grid size-10 place-items-center rounded-xl bg-primary/10 text-primary">
               <AppIcon name="bell" class="size-5" />
             </span>
-            <h1 class="text-[1.75rem] leading-tight font-bold tracking-[-0.03em] sm:text-3xl">All alerts</h1>
+            <h1 class="text-[1.75rem] leading-tight font-bold tracking-[-0.03em] sm:text-3xl">
+              All alerts
+            </h1>
           </div>
           <p class="mt-1 max-w-2xl text-sm leading-relaxed text-base-content/50">
             Every alert, including the ones guests left without an account. This view is read
@@ -352,264 +366,352 @@ watch(
           </p>
         </div>
 
-    <AlertBox v-if="error" tone="error" title="Could not load the alerts" class="mb-6">
-      {{ error }}
-    </AlertBox>
+        <AlertBox v-if="error" tone="error" title="Could not load the alerts" class="mb-6">
+          {{ error }}
+        </AlertBox>
 
-    <div v-if="loading" class="flex justify-center py-16">
-      <span class="loading loading-spinner" />
-    </div>
-
-    <p
-      v-else-if="!alerts.length"
-      class="rounded-box border border-base-300 bg-base-100 p-6 text-center text-sm opacity-70 shadow-sm"
-    >
-      No account has an alert yet.
-    </p>
-
-    <template v-else>
-      <section class="mt-6 rounded-2xl border border-base-300 bg-base-100 shadow-sm" aria-label="Alert filters">
-        <div class="flex flex-col gap-3 p-3.5 sm:flex-row sm:items-center sm:justify-between sm:p-4">
-        <label class="relative block min-w-0 flex-1 sm:max-w-sm">
-          <span class="pointer-events-none absolute top-1/2 left-3 z-10 -translate-y-1/2 text-base-content/35">
-            <AppIcon name="search" class="size-4" />
-          </span>
-          <input
-            v-model="searchInput"
-            type="search"
-            class="input h-10 w-full pl-9 text-sm"
-            placeholder="Search by subscriber or service"
-            aria-label="Search alerts"
-            autocomplete="off"
-          />
-        </label>
-
-        <button
-          ref="filterTrigger"
-          type="button"
-          class="btn btn-outline btn-sm h-10 gap-2 border-base-300 bg-base-100 px-3 text-xs font-medium"
-          aria-haspopup="dialog"
-          aria-controls="staff-alert-filter"
-          :aria-expanded="filtersOpen"
-          @click="filtersOpen = true"
-        >
-          <svg
-            xmlns="http://www.w3.org/2000/svg"
-            class="h-4 w-4"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            aria-hidden="true"
-          >
-            <path d="M4 6h16M7 12h10M10 18h4" />
-          </svg>
-          Filter
-          <span v-if="activeFilterCount" class="badge badge-primary badge-sm">
-            {{ activeFilterCount }}
-          </span>
-        </button>
-
-        <span v-if="search || clearable" class="text-xs opacity-60">
-          {{ filtered.length }} match{{ filtered.length === 1 ? '' : 'es' }}
-        </span>
-        <button v-if="clearable" type="button" class="btn btn-text btn-sm h-10 gap-1.5 px-2.5 text-xs font-semibold text-primary" @click="clearList">
-          <AppIcon name="x" class="size-3.5" />Clear
-        </button>
+        <div v-if="loading" class="flex justify-center py-16">
+          <span class="loading loading-spinner" />
         </div>
-      </section>
 
-      <!-- A phone cannot hold five columns without scrolling sideways, so the
-           table is for wide screens and the same rows are cards below. -->
-      <section class="mt-4 overflow-hidden rounded-2xl border border-base-300 bg-base-100 shadow-sm" aria-labelledby="all-alerts-table-title">
-        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-base-300/70 px-4 py-3.5 sm:px-5">
-          <div class="min-w-0">
-            <h2 id="all-alerts-table-title" class="text-sm font-bold tracking-tight">Alert catalogue</h2>
-            <p class="mt-0.5 text-[11px] text-base-content/45">Read-only support view across every account.</p>
-          </div>
-          <p class="text-xs font-medium text-base-content/45" aria-live="polite">
-            Showing {{ sorted.length }} of {{ alerts.length }} alerts
+        <div
+          v-else-if="!alerts.length"
+          class="empty-state mt-5 rounded-2xl border border-base-300 bg-base-100 px-6 py-12 text-center shadow-sm"
+        >
+          <span
+            class="mx-auto grid size-12 place-items-center rounded-2xl bg-base-100 text-base-content/35 shadow-sm"
+          >
+            <AppIcon name="bell" class="size-6" />
+          </span>
+          <h2 class="mt-4 text-base font-bold tracking-tight">No alerts yet</h2>
+          <p class="mx-auto mt-1 max-w-sm text-sm leading-relaxed text-base-content/50">
+            No account has subscribed to a service yet. Alerts appear here as soon as someone does.
           </p>
         </div>
-      <div v-if="paged.length" class="hidden overflow-x-auto md:block">
-        <table class="admin-table w-full text-left">
-          <thead>
-            <tr>
-              <th v-for="column in sortColumns" :key="column.key" :aria-sort="sortState(column.key)">
-                <button type="button" class="cursor-pointer whitespace-nowrap" @click="sortBy(column.key)">
-                  {{ column.label }}
-                  <span v-if="sortKey === column.key" aria-hidden="true">
-                    {{ sortAsc ? '↑' : '↓' }}
-                  </span>
-                </button>
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr
-              v-for="alert in paged"
-              :data-alert-id="alert.id"
-              :key="alert.id"
-              class="scroll-mt-20 align-top"
+
+        <template v-else>
+          <section
+            class="mt-6 rounded-2xl border border-base-300 bg-base-100 shadow-sm"
+            aria-label="Alert filters"
+          >
+            <div
+              class="flex flex-col gap-3 p-3.5 sm:flex-row sm:items-center sm:justify-between sm:p-4"
             >
-              <td>
-                <div class="font-medium">{{ alert.guest ? 'Guest' : alert.subscriberName }}</div>
-                <div class="text-xs break-all opacity-60">{{ alert.subscriberEmail }}</div>
-              </td>
-              <td>
-                <NuxtLink :to="serviceLink(alert)" class="link font-medium">
-                  {{ alert.vendorName }}
-                </NuxtLink>
-                <div class="mt-1">
-                  <StatusBadge :status="alert.vendorStatus" size="xs" />
-                </div>
-                <p class="mt-1 text-xs opacity-70">{{ watches(alert) }}</p>
-              </td>
-              <td class="text-sm whitespace-nowrap opacity-70">{{ arrives(alert) }}</td>
-              <td class="text-sm whitespace-nowrap opacity-70">{{ formatDate(alert.createdAt) }}</td>
-              <td>
-                <span class="badge badge-soft badge-xs whitespace-nowrap" :class="stateOf(alert).cls">
-                  {{ stateOf(alert).label }}
+              <label class="relative block min-w-0 flex-1">
+                <span
+                  class="pointer-events-none absolute top-1/2 left-3 z-10 -translate-y-1/2 text-base-content/35"
+                >
+                  <AppIcon name="search" class="size-4" />
                 </span>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
+                <input
+                  v-model="searchInput"
+                  type="search"
+                  class="input h-10 w-full pl-9 text-sm"
+                  placeholder="Search by subscriber or service"
+                  aria-label="Search alerts"
+                  autocomplete="off"
+                />
+              </label>
 
-      <div v-if="!paged.length" class="px-6 py-16 text-center">
-        <span class="mx-auto grid size-12 place-items-center rounded-2xl bg-base-100 text-base-content/35 shadow-sm">
-          <AppIcon name="search" class="size-6" />
-        </span>
-        <h3 class="mt-4 text-base font-bold tracking-tight">
-          <template v-if="search">No alerts match “{{ search }}”</template>
-          <template v-else>Nothing here for those filters</template>
-        </h3>
-        <button type="button" class="btn btn-outline btn-sm mt-5 gap-1.5 border-base-300 bg-base-100" @click="clearList">
-          <AppIcon name="x" class="size-3.5" />Clear filters
-        </button>
-      </div>
+              <button
+                ref="filterTrigger"
+                type="button"
+                class="btn btn-outline btn-sm h-10 gap-2 border-base-300 bg-base-100 px-3 text-xs font-medium"
+                aria-haspopup="dialog"
+                aria-controls="staff-alert-filter"
+                :aria-expanded="filtersOpen"
+                @click="filtersOpen = true"
+              >
+                <AppIcon name="filter" class="size-4 text-base-content/45" />
+                Filter
+                <span v-if="activeFilterCount" class="badge badge-soft badge-primary badge-xs">
+                  {{ activeFilterCount }}
+                </span>
+              </button>
 
-      <ul v-if="paged.length" class="flex flex-col gap-3 p-3 md:hidden">
-        <li
-          v-for="alert in paged"
-          :data-alert-id="alert.id"
-          :key="alert.id"
-          class="scroll-mt-20 rounded-box border border-base-300 bg-base-100 p-4 shadow-sm"
-        >
-          <div class="flex items-start justify-between gap-3">
-            <div class="min-w-0">
-              <div class="font-medium">{{ alert.guest ? 'Guest' : alert.subscriberName }}</div>
-              <div class="text-xs break-all opacity-60">{{ alert.subscriberEmail }}</div>
+              <button
+                v-if="clearable"
+                type="button"
+                class="btn btn-text btn-sm h-10 shrink-0 gap-1.5 px-2.5 text-xs font-semibold text-primary"
+                @click="clearList"
+              >
+                <AppIcon name="x" class="size-3.5" />Clear
+              </button>
             </div>
-            <span class="badge badge-soft badge-xs shrink-0 whitespace-nowrap" :class="stateOf(alert).cls">
-              {{ stateOf(alert).label }}
-            </span>
-          </div>
+          </section>
 
-          <div class="mt-3">
-            <NuxtLink :to="serviceLink(alert)" class="link font-medium">
-              {{ alert.vendorName }}
-            </NuxtLink>
-            <div class="mt-1">
-              <StatusBadge :status="alert.vendorStatus" size="xs" />
+          <!-- A phone cannot hold five columns without scrolling sideways, so the
+           table is for wide screens and the same rows are cards below. -->
+          <section
+            class="mt-4 overflow-hidden rounded-2xl border border-base-300 bg-base-100 shadow-sm"
+            aria-labelledby="all-alerts-table-title"
+          >
+            <div
+              class="flex flex-wrap items-center justify-between gap-3 border-b border-base-300/70 px-4 py-3.5 sm:px-5"
+            >
+              <div class="min-w-0">
+                <h2 id="all-alerts-table-title" class="text-sm font-bold tracking-tight">
+                  Alert catalogue
+                </h2>
+                <p class="mt-0.5 text-[11px] text-base-content/45">
+                  Read-only support view across every account.
+                </p>
+              </div>
+              <p class="text-xs font-medium text-base-content/45" aria-live="polite">
+                Showing {{ sorted.length }} of {{ alerts.length }} alerts
+              </p>
             </div>
-            <p class="mt-1 text-xs opacity-70">{{ watches(alert) }}</p>
-          </div>
+            <div v-if="paged.length" class="hidden overflow-x-auto md:block">
+              <table class="admin-table w-full text-left">
+                <thead>
+                  <tr>
+                    <th
+                      v-for="column in sortColumns"
+                      :key="column.key"
+                      :aria-sort="sortState(column.key)"
+                    >
+                      <button
+                        type="button"
+                        class="inline-flex cursor-pointer items-center gap-1.5 font-bold tracking-[0.04em] whitespace-nowrap text-base-content/50 uppercase hover:text-primary"
+                        @click="sortBy(column.key)"
+                      >
+                        {{ column.label }}
+                        <span class="sort-indicator" aria-hidden="true">
+                          {{ sortKey === column.key ? (sortAsc ? '↑' : '↓') : '↕' }}
+                        </span>
+                      </button>
+                    </th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-base-300/55">
+                  <tr
+                    v-for="alert in paged"
+                    :data-alert-id="alert.id"
+                    :key="alert.id"
+                    class="scroll-mt-20 align-top"
+                  >
+                    <td>
+                      <div class="text-xs font-semibold text-base-content">
+                        {{ alert.guest ? 'Guest' : alert.subscriberName }}
+                      </div>
+                      <div class="mt-0.5 text-[11px] break-all text-base-content/40">
+                        {{ alert.subscriberEmail }}
+                      </div>
+                    </td>
+                    <td>
+                      <NuxtLink
+                        :to="serviceLink(alert)"
+                        class="text-xs font-semibold text-base-content hover:text-primary"
+                      >
+                        {{ alert.vendorName }}
+                      </NuxtLink>
+                      <div class="mt-1">
+                        <StatusBadge :status="alert.vendorStatus" size="xs" />
+                      </div>
+                      <p class="mt-1 text-[11px] text-base-content/45">{{ watches(alert) }}</p>
+                    </td>
+                    <td class="text-xs whitespace-nowrap text-base-content/55">
+                      {{ arrives(alert) }}
+                    </td>
+                    <td class="text-xs whitespace-nowrap text-base-content/55">
+                      {{ formatDate(alert.createdAt) }}
+                    </td>
+                    <td>
+                      <span
+                        class="badge badge-soft badge-xs whitespace-nowrap"
+                        :class="stateOf(alert).cls"
+                      >
+                        {{ stateOf(alert).label }}
+                      </span>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
 
-          <p class="mt-2 text-sm opacity-70">{{ arrives(alert) }}</p>
-          <p class="mt-1 text-xs opacity-60">added {{ formatDate(alert.createdAt) }}</p>
-        </li>
-      </ul>
+            <div v-if="!paged.length" class="px-6 py-16 text-center">
+              <span
+                class="mx-auto grid size-12 place-items-center rounded-2xl bg-base-100 text-base-content/35 shadow-sm"
+              >
+                <AppIcon name="search" class="size-6" />
+              </span>
+              <h3 class="mt-4 text-base font-bold tracking-tight">
+                <template v-if="search">No alerts match “{{ search }}”</template>
+                <template v-else>Nothing here for those filters</template>
+              </h3>
+              <button
+                type="button"
+                class="btn btn-outline btn-sm mt-5 gap-1.5 border-base-300 bg-base-100"
+                @click="clearList"
+              >
+                <AppIcon name="x" class="size-3.5" />Clear filters
+              </button>
+            </div>
 
-      <div v-if="sorted.length" class="flex flex-col gap-3 border-t border-base-300/70 px-4 py-3.5 text-xs text-base-content/45 sm:flex-row sm:items-center sm:justify-between sm:px-5">
-        <p>Showing {{ firstRow }}–{{ lastRow }} of {{ sorted.length }}</p>
-        <div v-if="pageCount > 1" class="flex items-center gap-1.5">
-          <button type="button" class="btn btn-outline btn-xs h-7 border-base-300 bg-base-100" :disabled="currentPage === 1" @click="page = currentPage - 1">Previous</button>
-          <span class="inline-flex h-7 min-w-7 items-center justify-center rounded-lg bg-primary px-2 text-[11px] font-bold text-primary-content">{{ currentPage }} / {{ pageCount }}</span>
-          <button type="button" class="btn btn-outline btn-xs h-7 border-base-300 bg-base-100" :disabled="currentPage === pageCount" @click="page = currentPage + 1">Next</button>
-        </div>
-      </div>
-      </section>
-    </template>
+            <ul v-if="paged.length" class="flex flex-col gap-3 p-3 md:hidden">
+              <li
+                v-for="alert in paged"
+                :data-alert-id="alert.id"
+                :key="alert.id"
+                class="scroll-mt-20 rounded-xl border border-base-300 bg-base-100 p-4 shadow-sm"
+              >
+                <div class="flex items-start justify-between gap-3">
+                  <div class="min-w-0">
+                    <div class="text-xs font-semibold text-base-content">
+                      {{ alert.guest ? 'Guest' : alert.subscriberName }}
+                    </div>
+                    <div class="mt-0.5 text-[11px] break-all text-base-content/40">
+                      {{ alert.subscriberEmail }}
+                    </div>
+                  </div>
+                  <span
+                    class="badge badge-soft badge-xs shrink-0 whitespace-nowrap"
+                    :class="stateOf(alert).cls"
+                  >
+                    {{ stateOf(alert).label }}
+                  </span>
+                </div>
 
-    <!-- Filters apply as they are picked, so the footer count is the list
+                <div class="mt-3">
+                  <NuxtLink
+                    :to="serviceLink(alert)"
+                    class="text-xs font-semibold text-base-content hover:text-primary"
+                  >
+                    {{ alert.vendorName }}
+                  </NuxtLink>
+                  <div class="mt-1">
+                    <StatusBadge :status="alert.vendorStatus" size="xs" />
+                  </div>
+                  <p class="mt-1 text-[11px] text-base-content/45">{{ watches(alert) }}</p>
+                </div>
+
+                <p class="mt-2 text-xs text-base-content/55">{{ arrives(alert) }}</p>
+                <p class="mt-1 text-[11px] text-base-content/40">
+                  added {{ formatDate(alert.createdAt) }}
+                </p>
+              </li>
+            </ul>
+
+            <div
+              v-if="sorted.length"
+              class="flex flex-col gap-3 border-t border-base-300/70 px-4 py-3.5 text-xs text-base-content/45 sm:flex-row sm:items-center sm:justify-between sm:px-5"
+            >
+              <p>Showing {{ firstRow }}–{{ lastRow }} of {{ sorted.length }}</p>
+              <div v-if="pageCount > 1" class="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  class="btn btn-outline btn-xs h-7 border-base-300 bg-base-100"
+                  :disabled="currentPage === 1"
+                  @click="page = currentPage - 1"
+                >
+                  Previous
+                </button>
+                <span
+                  class="inline-flex h-7 min-w-7 items-center justify-center rounded-lg bg-primary px-2 text-[11px] font-bold text-primary-content"
+                  >{{ currentPage }} / {{ pageCount }}</span
+                >
+                <button
+                  type="button"
+                  class="btn btn-outline btn-xs h-7 border-base-300 bg-base-100"
+                  :disabled="currentPage === pageCount"
+                  @click="page = currentPage + 1"
+                >
+                  Next
+                </button>
+              </div>
+            </div>
+          </section>
+        </template>
+
+        <!-- Filters apply as they are picked, so the footer count is the list
          underneath the panel already narrowed. The panel is a drawer on a wide
          screen and rises from the bottom on a phone, the same shape the
          catalogue's filter takes. -->
-    <Teleport to="body">
-      <div
-        v-if="filtersOpen"
-        class="fixed inset-0 z-50 flex items-end justify-center bg-black/50 md:items-stretch md:justify-end"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="staff-alert-filter-title"
-        @click.self="filtersOpen = false"
-        @keydown.esc.stop.prevent="filtersOpen = false"
-      >
-        <div
-          id="staff-alert-filter"
-          ref="filterPanel"
-          tabindex="-1"
-          class="flex max-h-[85vh] w-full max-w-md flex-col overflow-hidden rounded-t-box border border-base-300 bg-base-100 shadow-xl outline-none md:h-full md:max-h-none md:w-96 md:rounded-none md:rounded-l-box"
-        >
-          <div class="mx-auto mt-2 h-1 w-10 rounded-full bg-base-300 md:hidden" />
-
-          <div class="flex items-center justify-between border-b border-base-300 px-5 py-3">
-            <h2 id="staff-alert-filter-title" class="text-lg font-semibold">Filter alerts</h2>
-            <button
-              type="button"
-              class="btn btn-ghost btn-sm"
-              aria-label="Close"
-              @click="filtersOpen = false"
+        <Teleport to="body">
+          <div
+            v-if="filtersOpen"
+            class="fixed inset-0 z-50 flex items-end justify-center bg-black/50 md:items-stretch md:justify-end"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="staff-alert-filter-title"
+            @click.self="filtersOpen = false"
+            @keydown.esc.stop.prevent="filtersOpen = false"
+          >
+            <div
+              id="staff-alert-filter"
+              ref="filterPanel"
+              tabindex="-1"
+              class="flex max-h-[85vh] w-full max-w-md flex-col overflow-hidden rounded-t-box border border-base-300 bg-base-100 shadow-xl outline-none md:h-full md:max-h-none md:w-96 md:rounded-none md:rounded-l-box"
             >
-              ✕
-            </button>
-          </div>
+              <div class="mx-auto mt-2 h-1 w-10 rounded-full bg-base-300 md:hidden" />
 
-          <div class="min-h-0 flex-1 space-y-5 overflow-y-auto px-5 py-4">
-            <label class="flex flex-col gap-1 text-sm">
-              <span class="font-medium">Arrives by</span>
-              <select v-model="channelFilter" class="select select-bordered w-full">
-                <option value="">All ways</option>
-                <option
-                  v-for="channel in channelOptions"
-                  :key="channel.value"
-                  :value="channel.value"
+              <div class="flex items-center justify-between border-b border-base-300/70 px-5 py-3">
+                <div>
+                  <h2 id="staff-alert-filter-title" class="text-sm font-bold tracking-tight">
+                    Filter alerts
+                  </h2>
+                  <p class="mt-0.5 text-[11px] text-base-content/45">
+                    Picking one applies it to the list underneath.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  class="btn btn-text btn-xs btn-circle h-7 w-7 text-base-content/40"
+                  aria-label="Close"
+                  @click="filtersOpen = false"
                 >
-                  {{ channel.label }}
-                </option>
-              </select>
-            </label>
+                  <AppIcon name="x" class="size-4" />
+                </button>
+              </div>
 
-            <label class="flex flex-col gap-1 text-sm">
-              <span class="font-medium">State</span>
-              <select v-model="stateFilter" class="select select-bordered w-full">
-                <option v-for="state in rowStates" :key="state.value" :value="state.value">
-                  {{ state.label }}
-                </option>
-              </select>
-            </label>
-          </div>
+              <div class="min-h-0 flex-1 space-y-5 overflow-y-auto px-5 py-4">
+                <label class="block text-xs font-semibold text-base-content/65">
+                  Arrives by
+                  <select v-model="channelFilter" class="select mt-1.5 h-10 w-full text-sm">
+                    <option value="">All ways</option>
+                    <option
+                      v-for="channel in channelOptions"
+                      :key="channel.value"
+                      :value="channel.value"
+                    >
+                      {{ channel.label }}
+                    </option>
+                  </select>
+                </label>
 
-          <div class="flex items-center justify-between gap-3 border-t border-base-300 px-5 py-3">
-            <button
-              type="button"
-              class="btn btn-ghost btn-sm"
-              :disabled="!activeFilterCount"
-              @click="clearFilters"
-            >
-              Reset
-            </button>
-            <button type="button" class="btn btn-primary btn-sm" @click="filtersOpen = false">
-              Show {{ filtered.length }} alert{{ filtered.length === 1 ? '' : 's' }}
-            </button>
+                <label class="block text-xs font-semibold text-base-content/65">
+                  State
+                  <select v-model="stateFilter" class="select mt-1.5 h-10 w-full text-sm">
+                    <option v-for="state in rowStates" :key="state.value" :value="state.value">
+                      {{ state.label }}
+                    </option>
+                  </select>
+                </label>
+              </div>
+
+              <div
+                class="flex flex-wrap items-center justify-between gap-3 border-t border-base-300/70 px-5 py-3"
+              >
+                <button
+                  type="button"
+                  class="btn btn-text btn-sm h-9 px-2.5 text-xs font-semibold text-base-content/60"
+                  :disabled="!activeFilterCount"
+                  @click="clearFilters"
+                >
+                  Reset
+                </button>
+                <button
+                  type="button"
+                  class="btn btn-primary btn-sm h-9 gap-1.5"
+                  @click="filtersOpen = false"
+                >
+                  <AppIcon name="check" class="size-3.5" />
+                  Show {{ filtered.length }} alert{{ filtered.length === 1 ? '' : 's' }}
+                </button>
+              </div>
+            </div>
           </div>
-        </div>
-      </div>
-    </Teleport>
+        </Teleport>
       </div>
     </div>
   </ClientOnly>
