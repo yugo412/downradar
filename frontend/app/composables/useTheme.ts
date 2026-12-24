@@ -1,6 +1,7 @@
-// The light theme is called `cmyk`, after the daisyUI palette it is built from;
-// both themes are set up in app/assets/css/main.css.
-export type Theme = 'cmyk' | 'dark'
+// The light theme is called `light`; both themes are set up in
+// app/assets/css/main.css and the controller stores the chosen name in the
+// `theme` cookie. Light is the default when a visitor has not chosen one.
+export type Theme = 'light' | 'dark'
 
 // Optional in the DOM typings, so this cast keeps the file compiling.
 type ViewTransitionDocument = Document & {
@@ -21,39 +22,30 @@ type ViewTransitionDocument = Document & {
 // cookie on every response that did not carry one, and those responses are
 // cached too.
 export function useTheme() {
-  const cookie = useCookie<Theme>('theme', {
+  const cookie = useCookie<Theme | 'cmyk'>('theme', {
     maxAge: 60 * 60 * 24 * 365,
     sameSite: 'lax',
     path: '/',
   })
 
-  // The theme the system asks for. Only the browser knows it, and the server
-  // cannot know it at all: the page it renders is cached and handed to every
-  // visitor, so a theme read from the request would be the wrong one for
-  // most of them. The inline script in nuxt.config.ts reads the same thing
-  // before the first paint, which is what puts the right theme on the page.
-  const system = import.meta.client
-    ? window.matchMedia('(prefers-color-scheme: dark)').matches
-      ? 'dark'
-      : 'cmyk'
-    : null
-
-  // The theme in force: the one the visitor chose, if the cookie carries it,
-  // and otherwise the one their system asks for. The cookie is written only
-  // when the toggle is used, so a visitor who never touches it keeps
-  // following the system.
+  // The theme in force is the one the visitor chose, or light. `cmyk` is the
+  // name the old daisyUI light theme used in the cookie, so returning visitors
+  // keep their choice after the switch to FlyonUI.
   const theme = computed<Theme>(() => {
-    const chosen = cookie.value
-    if (chosen === 'dark' || chosen === 'cmyk') {
-      return chosen
-    }
-    return system ?? 'cmyk'
+    return cookie.value === 'dark' ? 'dark' : 'light'
   })
 
   function apply(next: Theme) {
     if (import.meta.client) {
       document.documentElement.dataset.theme = next
     }
+  }
+
+  // The inline script in nuxt.config.ts applies the saved theme before first
+  // paint. Re-apply it after hydration too, so a client-side remount keeps the
+  // document attribute in sync with the cookie.
+  if (import.meta.client) {
+    onMounted(() => apply(theme.value))
   }
 
   // Both halves of a switch happen together, so the toggle's icon lands in the
@@ -64,10 +56,10 @@ export function useTheme() {
   }
 
   // One view transition instead of each widget's own colour transition.
-  // daisyUI times those separately (100ms on a toggle knob, 300ms on a modal)
-  // and surfaces without a transition property snapped outright; a snapshot of
-  // the page before and after blends them on one clock. A switch already
-  // running, or a browser without the API, sets the theme immediately.
+  // FlyonUI times those separately and surfaces without a transition property
+  // snapped outright; a snapshot of the page before and after blends them on
+  // one clock. A switch already running, or a browser without the API, sets the
+  // theme immediately.
   let transitioning = false
 
   function setTheme(next: Theme) {
@@ -104,7 +96,7 @@ export function useTheme() {
   }
 
   function toggleTheme() {
-    setTheme(theme.value === 'dark' ? 'cmyk' : 'dark')
+    setTheme(theme.value === 'dark' ? 'light' : 'dark')
   }
 
   return { theme, setTheme, toggleTheme }

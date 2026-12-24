@@ -36,7 +36,7 @@ const emit = defineEmits<{
     >
       <input
         type="checkbox"
-        class="toggle toggle-warning toggle-sm"
+        class="switch switch-warning switch-sm"
         :checked="on && !paused"
         :disabled="!on || busy"
         :aria-label="!on ? `${label} is not set up` : paused ? `Start ${label}` : `Pause ${label}`"

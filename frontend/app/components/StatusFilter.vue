@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { StatusCount } from '~/utils/format'
 
-// A row of chips to narrow a list with, built on daisyUI's filter: a row of
+// A row of chips to narrow a list with, built on FlyonUI's filter: a row of
 // checkbox buttons, each carrying how many rows are in that state, with a reset
 // that the component keeps out of sight until something is picked. Several chips
 // can be on at once, which is why it is the checkbox form rather than the radio
@@ -50,7 +50,7 @@ function clear() {
 
     <slot />
 
-    <!-- The reset is daisyUI's own: it appears once a chip is on, and taking it
+    <!-- The reset is FlyonUI's own: it appears once a chip is on, and taking it
          empties the row. A page with more to put back keeps a plain Clear for
          the times nothing is picked, since the reset is not there to press. -->
     <button

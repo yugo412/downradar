@@ -295,7 +295,7 @@ async function onChanged() {
         v-if="user && canManageServices"
         class="label cursor-pointer gap-2 text-sm"
       >
-        <input v-model="showRemoved" type="checkbox" class="toggle toggle-sm" />
+        <input v-model="showRemoved" type="checkbox" class="switch switch-sm" />
         Show removed
       </label>
       <span v-if="pending" class="loading loading-spinner loading-sm opacity-60" />

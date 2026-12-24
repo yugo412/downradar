@@ -82,11 +82,10 @@ export default defineNuxtConfig({
           // reads the cookie itself instead of relying on the rendered head,
           // which is cached and has to stay the same for every visitor.
           //
-          // A visitor with no cookie has not chosen a theme, so the system
-          // gets to: the dark one when the system asks for it, the light one
-          // otherwise. The cookie still wins, so a theme that was picked on
-          // purpose is kept.
-          innerHTML: `(function(){try{var m=document.cookie.match(/(?:^|;\\s*)theme=(dark|cmyk)/);var t=m?m[1]:(window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'cmyk');document.documentElement.dataset.theme=t}catch(e){document.documentElement.dataset.theme='cmyk'}})()`,
+          // A visitor with no cookie has not chosen a theme, so the light
+          // theme is the default. The cookie still wins when one was picked on
+          // purpose; `cmyk` is the old light theme name and now maps to light.
+          innerHTML: `(function(){try{var m=document.cookie.match(/(?:^|;\\s*)theme=(dark|light|cmyk)/);var t=m?(m[1]==='dark'?'dark':'light'):'light';document.documentElement.dataset.theme=t}catch(e){document.documentElement.dataset.theme='light'}})()`,
           tagPosition: 'head',
         },
       ],
@@ -94,9 +93,14 @@ export default defineNuxtConfig({
       meta: [
         { charset: 'utf-8' },
         { name: 'viewport', content: 'width=device-width, initial-scale=1' },
-        { name: 'theme-color', content: '#1d232a' },
+        { name: 'theme-color', content: '#ffffff' },
       ],
-      link: [{ rel: 'icon', type: 'image/svg+xml', href: '/favicon.svg' }],
+      link: [
+        { rel: 'icon', type: 'image/svg+xml', href: '/favicon.svg' },
+        { rel: 'icon', type: 'image/png', sizes: '32x32', href: '/favicon-32x32.png' },
+        { rel: 'icon', type: 'image/png', sizes: '16x16', href: '/favicon-16x16.png' },
+        { rel: 'apple-touch-icon', sizes: '180x180', href: '/apple-touch-icon.png' },
+      ],
     },
   },
 })

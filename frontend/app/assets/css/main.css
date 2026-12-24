@@ -1,47 +1,48 @@
+@import "@fontsource-variable/inter";
 @import "tailwindcss";
+@plugin "./flyonui-plugin.mjs";
+@import "../../../node_modules/flyonui/variants.css";
+@source "../../../node_modules/flyonui/dist/index.js";
 
-/* Both themes are registered below, so no built-in is pulled in here. */
-@plugin "daisyui" {
-  themes: false;
+@theme {
+  --font-sans: "Inter Variable", "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI",
+    Roboto, sans-serif;
 }
 
-/* The light theme is daisyUI's `cmyk`, with three departures. The corner radii are
-   a flat 0.5rem rather than the stock 1rem selector and box. `--color-success` is
-   green, where cmyk ships a magenta that reads badly as "all is well". And the
-   state colours carry a white on-colour rather than the near-black cmyk pairs them
-   with, since each one is only ever used as a solid fill.
+/* Both themes are custom FlyonUI theme blocks defined below, so no built-in theme
+   is pulled in by the plugin. They share one palette, and the state colours carry
+   white text. The names `light` and `dark` are the values the cookie, the inline
+   script in nuxt.config.ts and the theme toggle already use.
 
-   `default: true` is what the old `themes: light --default` did, and it matters for
-   the one visitor the inline script in nuxt.config.ts cannot help: the root has to
-   look right on its own before that script has run. */
-@plugin "daisyui/theme" {
-  name: "cmyk";
-  default: true;
-  prefersdark: false;
-  color-scheme: "light";
+   The light theme is the default. It stays on the root even before the inline
+   script runs, so the first paint is right even when the page is cached and
+   handed to a visitor with a different saved choice. */
+html,
+html[data-theme="light"] {
+  color-scheme: light;
   --color-base-100: oklch(100% 0 0);
-  --color-base-200: oklch(95% 0 0);
-  --color-base-300: oklch(90% 0 0);
-  --color-base-content: oklch(20% 0 0);
-  --color-primary: oklch(71.772% 0.133 239.443);
-  --color-primary-content: oklch(14.354% 0.026 239.443);
-  --color-secondary: oklch(64.476% 0.202 359.339);
-  --color-secondary-content: oklch(12.895% 0.04 359.339);
-  --color-accent: oklch(94.228% 0.189 105.306);
-  --color-accent-content: oklch(18.845% 0.037 105.306);
-  --color-neutral: oklch(21.778% 0 0);
-  --color-neutral-content: oklch(84.355% 0 0);
-  --color-info: oklch(68.475% 0.094 217.284);
+  --color-base-200: oklch(97.4% 0.006 255);
+  --color-base-300: oklch(91.5% 0.012 255);
+  --color-base-content: oklch(24% 0.025 260);
+  --color-primary: oklch(55.5% 0.21 259);
+  --color-primary-content: oklch(98.5% 0.008 255);
+  --color-secondary: oklch(33% 0.035 258);
+  --color-secondary-content: oklch(97% 0.005 255);
+  --color-accent: oklch(64% 0.215 24);
+  --color-accent-content: oklch(98% 0.01 25);
+  --color-neutral: oklch(25% 0.025 260);
+  --color-neutral-content: oklch(97% 0.005 255);
+  --color-info: oklch(60% 0.135 232);
   --color-info-content: oklch(100% 0 0);
-  --color-success: oklch(52% 0.14 155);
+  --color-success: oklch(58% 0.145 155);
   --color-success-content: oklch(100% 0 0);
-  --color-warning: oklch(71.236% 0.159 52.023);
+  --color-warning: oklch(68% 0.15 65);
   --color-warning-content: oklch(100% 0 0);
-  --color-error: oklch(62.013% 0.208 28.717);
+  --color-error: oklch(60.5% 0.215 25);
   --color-error-content: oklch(100% 0 0);
-  --radius-selector: 0.5rem;
+  --radius-selector: 0.375rem;
   --radius-field: 0.5rem;
-  --radius-box: 0.5rem;
+  --radius-box: 0.875rem;
   --size-selector: 0.25rem;
   --size-field: 0.25rem;
   --border: 1px;
@@ -49,40 +50,36 @@
   --noise: 0;
 }
 
-/* The dark counterpart, built from the same palette so a badge means the same thing
-   in either theme; only the surfaces differ. base-200 is the page and base-100 the
-   card on it, as in the light theme, so a card still reads as the raised surface,
-   and base-300 is the lightest of the three because that is what a border has to be
-   on a dark ground. The name stays `dark`, which is the value the cookie and the
-   toggle already carry. */
-@plugin "daisyui/theme" {
-  name: "dark";
-  default: false;
-  prefersdark: false;
-  color-scheme: "dark";
-  --color-base-100: oklch(24% 0 0);
-  --color-base-200: oklch(19% 0 0);
-  --color-base-300: oklch(31% 0 0);
-  --color-base-content: oklch(93% 0 0);
-  --color-primary: oklch(71.772% 0.133 239.443);
-  --color-primary-content: oklch(14.354% 0.026 239.443);
-  --color-secondary: oklch(64.476% 0.202 359.339);
-  --color-secondary-content: oklch(12.895% 0.04 359.339);
-  --color-accent: oklch(94.228% 0.189 105.306);
-  --color-accent-content: oklch(18.845% 0.037 105.306);
-  --color-neutral: oklch(87% 0 0);
-  --color-neutral-content: oklch(20% 0 0);
-  --color-info: oklch(68.475% 0.094 217.284);
+/* The dark counterpart, built from the same palette so a badge means the same
+   thing in either theme; only the surfaces differ. base-200 is the page and
+   base-100 the card on it, as in the light theme, so a card still reads as the
+   raised surface, and base-300 is the lightest of the three because that is what
+   a border has to be on a dark ground. */
+html[data-theme="dark"] {
+  color-scheme: dark;
+  --color-base-100: oklch(21.5% 0.02 260);
+  --color-base-200: oklch(17.2% 0.017 260);
+  --color-base-300: oklch(32% 0.024 260);
+  --color-base-content: oklch(93% 0.01 255);
+  --color-primary: oklch(68% 0.16 255);
+  --color-primary-content: oklch(17% 0.035 260);
+  --color-secondary: oklch(64% 0.03 258);
+  --color-secondary-content: oklch(16% 0.02 258);
+  --color-accent: oklch(68% 0.19 22);
+  --color-accent-content: oklch(16% 0.03 25);
+  --color-neutral: oklch(89% 0.01 255);
+  --color-neutral-content: oklch(20% 0.02 260);
+  --color-info: oklch(72% 0.12 230);
   --color-info-content: oklch(100% 0 0);
-  --color-success: oklch(52% 0.14 155);
+  --color-success: oklch(68% 0.15 155);
   --color-success-content: oklch(100% 0 0);
-  --color-warning: oklch(71.236% 0.159 52.023);
+  --color-warning: oklch(80% 0.145 74);
   --color-warning-content: oklch(100% 0 0);
-  --color-error: oklch(62.013% 0.208 28.717);
+  --color-error: oklch(67% 0.19 25);
   --color-error-content: oklch(100% 0 0);
-  --radius-selector: 0.5rem;
+  --radius-selector: 0.375rem;
   --radius-field: 0.5rem;
-  --radius-box: 0.5rem;
+  --radius-box: 0.875rem;
   --size-selector: 0.25rem;
   --size-field: 0.25rem;
   --border: 1px;
@@ -95,44 +92,482 @@
      and keep the content from shifting when the bar appears or goes. */
   html {
     scrollbar-gutter: stable !important;
+    scroll-behavior: smooth;
+    scroll-padding-top: 5.5rem;
+    font-family: var(--font-sans);
   }
 
-  html[data-theme="cmyk"] {
-    color-scheme: light;
+  body {
+    background-color: var(--color-base-200);
+    font-feature-settings: "cv11", "ss01";
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
   }
 
-  html[data-theme="dark"] {
-    color-scheme: dark;
+  ::selection {
+    background: color-mix(in oklab, var(--color-primary) 22%, var(--color-base-100));
+  }
+
+  .icon {
+    width: 1.15em;
+    height: 1.15em;
+    flex-shrink: 0;
+  }
+
+  .card,
+  .card-body {
+    min-width: 0;
+  }
+
+  .card :is(h1, h2, h3, h4) {
+    overflow-wrap: anywhere;
   }
 }
 
-/* The way being shown in the menu on the alert page. daisyUI marks the picked
-   item by filling it with `neutral`, which on the light theme is near black: in
-   a column this small it reads as heavier than the choice is worth and competes
-   with the panel beside it. The fill is toned down to base-200, which is the
-   grey a row of the same colour already wears elsewhere, with the ordinary text
-   colour on top. Outside any layer, so it outranks daisyUI's own rule. */
+/* ---------- Shell ---------- */
+
+.site-header {
+  border-bottom: 1px solid color-mix(in oklab, var(--color-base-300) 85%, transparent);
+  background: color-mix(in oklab, var(--color-base-100) 90%, transparent);
+  backdrop-filter: blur(14px);
+}
+
+.site-navbar {
+  min-height: 4.25rem;
+  padding: 0;
+}
+
+.brand-mark {
+  display: inline-grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 0.7rem;
+  overflow: hidden;
+  flex-shrink: 0;
+  background: linear-gradient(145deg, #60a5fa 0%, #2563eb 55%, #1d4ed8 100%);
+  box-shadow:
+    0 8px 18px -8px color-mix(in oklab, #2563eb 65%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+
+@layer components {
+  .nav-link {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    height: 2.25rem;
+    padding: 0 0.7rem;
+    border-radius: 0.55rem;
+    font-size: 0.875rem;
+    font-weight: 500;
+    line-height: 1.2;
+    white-space: nowrap;
+    color: color-mix(in oklab, var(--color-base-content) 68%, transparent);
+    transition: color 160ms ease, background-color 160ms ease;
+  }
+  .nav-link:hover {
+    color: var(--color-base-content);
+    background: color-mix(in oklab, var(--color-base-200) 80%, transparent);
+  }
+  .nav-link[aria-current="page"],
+  .nav-link.router-link-active,
+  .nav-link.is-active {
+    color: var(--color-primary);
+    background: color-mix(in oklab, var(--color-primary) 8%, transparent);
+  }
+}
+
+.footer-link {
+  color: color-mix(in oklab, var(--color-base-content) 62%, transparent);
+  font-size: 0.875rem;
+  transition: color 140ms ease;
+}
+.footer-link:hover {
+  color: var(--color-primary);
+}
+
+.footer-sheen {
+  background:
+    radial-gradient(520px 200px at 12% 0%, color-mix(in oklab, var(--color-primary) 10%, transparent), transparent 70%),
+    var(--color-base-100);
+}
+
+/* ---------- Badges, dots & empty states ---------- */
+
+.badge-dot {
+  width: 0.4rem;
+  height: 0.4rem;
+  border-radius: 999px;
+  background: currentColor;
+  display: inline-block;
+  flex-shrink: 0;
+}
+.badge-dot-lg {
+  width: 0.5rem;
+  height: 0.5rem;
+}
+
+.live-dot {
+  position: relative;
+  display: inline-block;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 999px;
+  background: var(--color-success);
+}
+.live-dot::after {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  border-radius: inherit;
+  border: 2px solid color-mix(in oklab, var(--color-success) 45%, transparent);
+  animation: radar-ping 2.4s cubic-bezier(0, 0, 0.2, 1) infinite;
+}
+@keyframes radar-ping {
+  0% { transform: scale(0.5); opacity: 0.9; }
+  75%, 100% { transform: scale(1.55); opacity: 0; }
+}
+
+.badge-status {
+  height: 1.55rem;
+  padding-inline: 0.6rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: -0.005em;
+  white-space: nowrap;
+}
+.badge-status.badge-lg {
+  height: 2rem;
+  padding-inline: 0.8rem;
+  font-size: 0.875rem;
+}
+
+.empty-state {
+  border: 1px dashed color-mix(in oklab, var(--color-base-content) 20%, transparent);
+  background: color-mix(in oklab, var(--color-base-200) 45%, var(--color-base-100));
+}
+
+.text-warn-strong { color: oklch(46% 0.11 65); }
+.bg-warn-soft { background-color: color-mix(in oklab, var(--color-warning) 16%, var(--color-base-100)); }
+.bg-success-soft { background-color: color-mix(in oklab, var(--color-success) 13%, var(--color-base-100)); }
+.bg-primary-soft { background-color: color-mix(in oklab, var(--color-primary) 10%, var(--color-base-100)); }
+
+html[data-theme="dark"] .text-warn-strong { color: oklch(83% 0.13 76); }
+
+/* ---------- Theme toggle, notifications & account menu ---------- */
+
+.nav-icon-btn {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  flex-shrink: 0;
+  border-radius: 0.65rem;
+  border: 1px solid transparent;
+  background: transparent;
+  color: color-mix(in oklab, var(--color-base-content) 68%, transparent);
+  transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
+}
+.nav-icon-btn:hover {
+  background: var(--color-base-200);
+  color: var(--color-base-content);
+}
+.nav-theme { cursor: pointer; }
+.nav-theme .swap { color: inherit; }
+.nav-theme .swap > span { width: 1.12rem; height: 1.12rem; }
+.nav-theme .theme-controller {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.notif-badge {
+  position: absolute;
+  top: -0.22rem;
+  right: -0.22rem;
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.05rem;
+  height: 1.05rem;
+  padding-inline: 0.22rem;
+  border-radius: 999px;
+  border: 2px solid var(--color-base-100);
+  background: var(--color-error);
+  color: var(--color-error-content);
+  font-size: 0.58rem;
+  font-weight: 700;
+  line-height: 1;
+  box-shadow: 0 4px 10px -4px color-mix(in oklab, var(--color-error) 60%, transparent);
+}
+.notif-badge[hidden] { display: none; }
+
+.account-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  height: 2.25rem;
+  padding-inline: 0.35rem;
+  border-radius: 0.65rem;
+  border: 1px solid transparent;
+  background: transparent;
+  color: color-mix(in oklab, var(--color-base-content) 72%, transparent);
+  transition: background-color 140ms ease, color 140ms ease;
+}
+.account-toggle:hover {
+  background: var(--color-base-200);
+  color: var(--color-base-content);
+}
+.account-avatar {
+  display: inline-grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  flex-shrink: 0;
+  border-radius: 999px;
+  background: linear-gradient(145deg, #60a5fa 0%, #2563eb 60%, #1d4ed8 100%);
+  color: #fff;
+  font-size: 0.72rem;
+  font-weight: 700;
+  line-height: 1;
+  box-shadow: 0 6px 14px -7px color-mix(in oklab, #2563eb 65%, transparent);
+}
+.account-menu {
+  position: absolute;
+  right: 0;
+  top: 100%;
+  z-index: 75;
+  width: 19rem;
+  max-width: calc(100vw - 1.5rem);
+  padding: 0.4rem;
+  border: 1px solid color-mix(in oklab, var(--color-base-300) 85%, transparent);
+  border-radius: var(--radius-box);
+  background: var(--color-base-100);
+  box-shadow:
+    0 28px 55px -26px rgba(15, 23, 42, 0.38),
+    0 2px 8px -2px rgba(15, 23, 42, 0.12);
+}
+.account-menu .dropdown-header {
+  display: block;
+  margin: 0 0 0.35rem;
+  padding: 0.7rem 0.75rem;
+  border-bottom: 1px solid color-mix(in oklab, var(--color-base-300) 70%, transparent);
+  border-radius: 0.65rem 0.65rem 0 0;
+  white-space: normal;
+  text-align: left;
+}
+.account-menu .dropdown-item {
+  gap: 0.6rem;
+  width: 100%;
+  padding: 0.55rem 0.75rem;
+  border-radius: 0.55rem;
+  font-size: 0.82rem;
+  font-weight: 500;
+  white-space: nowrap;
+  text-align: left;
+  cursor: pointer;
+}
+.account-menu .dropdown-item:hover {
+  background: color-mix(in oklab, var(--color-primary) 7%, transparent);
+}
+.account-menu .dropdown-divider {
+  height: 1px;
+  margin: 0.35rem 0.35rem;
+  background: color-mix(in oklab, var(--color-base-300) 75%, transparent);
+}
+
+@media (max-width: 640px) {
+  .account-menu {
+    position: fixed;
+    top: 4.65rem;
+    left: 0.75rem;
+    right: 0.75rem;
+    width: auto;
+    max-width: none;
+  }
+}
+
+/* ---------- Compatibility for pages awaiting their redesign ---------- */
+
+/* These class names came from daisyUI and are still used by pages that the page
+   issues will replace. FlyonUI has its own equivalents, but keeping the old
+   names here lets the existing pages render and work while the redesign moves
+   page by page. New markup should use the FlyonUI classes directly. */
+
+.btn-ghost {
+  --btn-shadow: 0 0 #0000;
+  --btn-bg: transparent;
+  --btn-border: transparent;
+  --btn-noise: none;
+  --btn-fg: var(--btn-color, var(--color-base-content));
+}
+@media (hover: hover) {
+  .btn-ghost:hover {
+    --btn-bg: color-mix(in oklab, var(--color-base-content) 8%, transparent);
+  }
+}
+
+/* FlyonUI inputs, selects and textareas are bordered by default; the old
+   *-bordered classes are kept as harmless no-ops for existing markup. */
+
+.label-text-alt {
+  display: block;
+  font-size: var(--text-xs);
+  line-height: var(--tw-leading, var(--text-xs--line-height));
+}
+
+.badge-ghost {
+  --badge-color: var(--color-base-content);
+  --badge-border: transparent;
+  --badge-bg: var(--color-base-200);
+  --badge-fg: color-mix(in oklab, var(--color-base-content) 70%, transparent);
+}
+
+.rounded-btn {
+  border-radius: var(--radius-field);
+}
+
+.form-control {
+  display: flex;
+  flex-direction: column;
+}
+
+.label {
+  display: flex;
+  align-items: center;
+}
+
+.tab-disabled {
+  pointer-events: none;
+  opacity: 0.4;
+}
+
+.tabs-box {
+  max-width: 100%;
+  padding: 0.25rem;
+  border-radius: var(--radius-box);
+  background: var(--color-base-200);
+}
+.tabs-box .tab {
+  border-radius: var(--radius-field);
+}
+.tabs-box .tab-active:not([disabled]) {
+  background: var(--color-base-100);
+  box-shadow: 0 1px 2px 0 color-mix(in oklab, var(--color-base-300) 40%, transparent);
+}
+
+.tabs-lift .tab {
+  border-radius: var(--radius-field);
+}
+
+.dropdown {
+  position: relative;
+  display: inline-block;
+}
+.dropdown-content {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 100%;
+  z-index: 20;
+}
+
+/* The existing incident card still uses a native details element with the old
+   collapse-* classes. Keep it looking like a card and disclosing correctly. */
+details.collapse {
+  display: block;
+  border-radius: var(--radius-box);
+}
+details.collapse > summary.collapse-title {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  cursor: pointer;
+  padding: 1rem 1.25rem;
+  font-weight: 600;
+  list-style: none;
+}
+details.collapse > summary.collapse-title::-webkit-details-marker {
+  display: none;
+}
+details.collapse > summary.collapse-title::after {
+  content: "";
+  width: 0.5rem;
+  height: 0.5rem;
+  margin-left: auto;
+  flex-shrink: 0;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: rotate(45deg);
+  opacity: 0.5;
+  transition: transform 180ms ease;
+}
+details.collapse[open] > summary.collapse-title::after {
+  transform: rotate(225deg);
+}
+details.collapse > .collapse-content {
+  padding: 0 1.25rem 1.25rem;
+}
+
+/* The existing history bars carry their label in data-tip, as daisyUI did.
+   FlyonUI tooltips use child elements instead; this keeps the old attribute
+   working until the vendor page is redesigned. */
+.tooltip[data-tip] {
+  position: relative;
+}
+.tooltip[data-tip]::after {
+  content: attr(data-tip);
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 0.4rem);
+  z-index: 30;
+  width: max-content;
+  max-width: 16rem;
+  transform: translateX(-50%);
+  padding: 0.25rem 0.55rem;
+  border-radius: var(--radius-selector);
+  background: var(--color-neutral);
+  color: var(--color-neutral-content);
+  font-size: 0.7rem;
+  line-height: 1.35;
+  white-space: normal;
+  text-align: center;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+.tooltip[data-tip]:hover::after,
+.tooltip[data-tip]:focus-visible::after {
+  opacity: 1;
+}
+
+/* ---------- Shared component rules outside FlyonUI's nested layer ---------- */
+
+/* The way being shown in the menu on the alert page. FlyonUI marks the picked
+   item with the primary tint; the alert menu keeps the quieter base-200 row. */
 .menu-quiet .menu-active {
   --menu-active-bg: var(--color-base-200);
   --menu-active-fg: var(--color-base-content);
 }
 
-/* The Unknown state. daisyUI draws it with `badge-ghost`, which fills with
-   base-200: that is the page a filter row sits on, so the chip reads as plain text
-   beside the solid states around it, and the row stops looking like one row.
-
-   The fill here is the badge's own base-100 with a quarter of base-content mixed
-   in, which is a grey of its own in either theme and dark enough to stand off the
-   page. It is deliberately not the dimmed fill a picked chip wears: that one is
-   base-content with its alpha pulled down, this one is opaque, so the two stay
-   apart in a row. Both live outside any layer to outrank daisyUI's badge rule. */
+/* The Unknown state. A solid state colour beside it reads as a picked chip if
+   this one stays plain text, so the fill is base-100 with a quarter of
+   base-content mixed in: a grey of its own in either theme, and deliberately
+   opaque rather than the alpha-dimmed picked chip. Outside any layer to outrank
+   FlyonUI's badge rule. */
 .badge-unknown {
   background-color: color-mix(in oklab, var(--color-base-content) 25%, var(--color-base-100));
   border-color: transparent;
   color: var(--color-base-content);
 }
 
-/* The count on a lifted tab. daisyUI's ghost badge is transparent, so an
+/* The count on a lifted tab. FlyonUI's badge is transparent when ghosted, so an
    unselected count floats beside its label like plain text. This keeps it a grey
    chip in either theme, and the active tab turns it into the accent colour. */
 .tab-count {
@@ -150,8 +585,7 @@
 /* The lifted tab bar keeps its labels on one row, so a narrow screen scrolls the
    strip sideways instead of wrapping it onto a second line. Its panel is a sibling
    below the strip rather than a child of the tabs, so the strip paints over the
-   panel's top border and the first tab's squared corner is repeated here; daisyUI
-   only draws that join for a panel inside .tabs. */
+   panel's top border and the first tab's squared corner is repeated here. */
 .lifted-tabs-bar {
   position: relative;
   z-index: 1;
@@ -167,10 +601,11 @@
   border-start-start-radius: 0;
 }
 
-/* daisyUI sizes the method column for a three-letter verb and leaves the row
-   without left padding, so "POST" overflows the column and its first letter touches
-   the card. Keep the column at three characters so every method starts at the same
-   inset, let the four-letter one overflow into the gap, and inset the row a little. */
+/* FlyonUI sizes the method column for a two-character prefix and leaves the row
+   without left padding, so "POST" overflows the column and its first letter
+   touches the card. Keep the column at three characters so every method starts
+   at the same inset, let the four-letter one overflow into the gap, and inset
+   the row a little. */
 .mockup-code pre[data-prefix] {
   padding-left: 0.5rem;
 }
@@ -213,4 +648,40 @@ html.theme-switching *,
 html.theme-switching *::before,
 html.theme-switching *::after {
   transition: none !important;
+}
+
+/* Offline Tabler mask fallbacks for the exact snippet classes used by the
+   preview's FlyonUI theme controller. The app renders the same sun and moon via
+   the local icon sprite, and these keep the preview class names working too. */
+.icon-\[tabler--sun\],
+.icon-\[tabler--moon\] {
+  display: inline-block;
+  background-color: currentColor;
+  -webkit-mask-position: center;
+  mask-position: center;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-size: contain;
+  mask-size: contain;
+}
+.icon-\[tabler--sun\] {
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='4'/%3E%3Cpath d='M3 12h1m8-9v1m8 8h1m-9 8v1m-6.4-15.4.7.7m12.1-.7-.7.7m0 11.4.7.7m-12.1-.7-.7.7'/%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='4'/%3E%3Cpath d='M3 12h1m8-9v1m8 8h1m-9 8v1m-6.4-15.4.7.7m12.1-.7-.7.7m0 11.4.7.7m-12.1-.7-.7.7'/%3E%3C/svg%3E");
+}
+.icon-\[tabler--moon\] {
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z'/%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z'/%3E%3C/svg%3E");
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .live-dot::after { animation: none; }
+}
+
+/* Hide the native WebKit search clear button; the pages supply their own. */
+input[type="search"]::-webkit-search-cancel-button,
+input[type="search"]::-webkit-search-decoration {
+  -webkit-appearance: none;
+  appearance: none;
+  display: none;
 }
