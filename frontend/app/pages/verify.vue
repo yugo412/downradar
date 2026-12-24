@@ -32,31 +32,72 @@ async function confirm() {
 </script>
 
 <template>
-  <div class="mx-auto max-w-md px-4 py-8">
-    <h1 class="text-2xl font-bold tracking-tight">Confirm your email</h1>
+  <AuthShell
+    icon="mail"
+    title="Confirm your email"
+    lead="Confirm that this address belongs to you, so we know where to send alerts."
+    footnote-relaxed
+  >
+    <AuthCard>
+      <AlertBox v-if="!token" tone="warning" title="This link is incomplete">
+        Open the link from the email again.
+      </AlertBox>
 
-    <div class="mt-6 rounded-box border border-base-300 bg-base-100 p-5 shadow-sm">
-      <p v-if="!token" class="text-sm opacity-80">
-        This link has no token in it. Open the link from the email again.
-      </p>
-
-      <template v-else-if="confirmed">
-        <p class="text-sm">
-          That address is confirmed. Thank you.
-        </p>
-        <NuxtLink to="/services" class="btn btn-primary btn-sm mt-4">All services</NuxtLink>
-      </template>
+      <AuthSuccess v-else-if="confirmed" title="Address confirmed">
+        <template #body>That address is confirmed. Thank you.</template>
+        <template #action>
+          <NuxtLink
+            to="/services"
+            class="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline"
+          >
+            All services
+            <AppIcon name="arrow-right" class="size-3.5" />
+          </NuxtLink>
+        </template>
+      </AuthSuccess>
 
       <template v-else>
-        <p class="text-sm opacity-80">
-          Confirm that this address belongs to you, so we know where to send alerts.
-        </p>
-        <p v-if="error" role="alert" class="mt-3 text-sm text-error">{{ error }}</p>
-        <button type="button" class="btn btn-primary btn-sm mt-4" :disabled="busy" @click="confirm">
-          <span v-if="busy" class="loading loading-spinner loading-xs" />
-          Confirm this address
-        </button>
+        <div class="flex items-start gap-3">
+          <span class="grid size-9 shrink-0 place-items-center rounded-xl bg-success-soft text-success">
+            <AppIcon name="check" class="size-4" />
+          </span>
+          <div>
+            <p class="text-sm font-semibold">The link works once.</p>
+            <p class="mt-1 text-xs leading-relaxed text-base-content/50">
+              Confirming tells us the address is yours, and alerts will arrive there. If it
+              expires, request another one from the sign in page.
+            </p>
+          </div>
+        </div>
+
+        <p v-if="error" role="alert" class="field-error mt-3">{{ error }}</p>
+
+        <div class="mt-4 flex flex-wrap gap-2">
+          <button
+            type="button"
+            class="btn btn-primary btn-sm h-9 gap-1.5"
+            :disabled="busy"
+            @click="confirm"
+          >
+            <span v-if="busy" class="loading loading-spinner loading-xs" />
+            Confirm this address
+            <AppIcon name="arrow-right" class="size-3.5" />
+          </button>
+          <NuxtLink
+            to="/login"
+            class="btn btn-outline btn-sm h-9 gap-1.5 border-base-300 bg-base-100"
+          >
+            Back to sign in
+          </NuxtLink>
+        </div>
       </template>
-    </div>
-  </div>
+    </AuthCard>
+
+    <template #footnote>
+      Wrong address?
+      <NuxtLink to="/register" class="underline hover:text-primary">Create a new account</NuxtLink>
+      or
+      <NuxtLink to="/login" class="underline hover:text-primary">sign in</NuxtLink>.
+    </template>
+  </AuthShell>
 </template>

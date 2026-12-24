@@ -12,11 +12,21 @@ const route = useRoute()
 const token = computed(() => String(route.query.token ?? ''))
 
 const password = ref('')
+const confirmation = ref('')
 const busy = ref(false)
 const error = ref('')
 const done = ref(false)
 
+const mismatch = computed(
+  () => confirmation.value !== '' && confirmation.value !== password.value,
+)
+
 async function submit() {
+  if (mismatch.value) {
+    error.value = 'The two passwords do not match.'
+    return
+  }
+
   busy.value = true
   error.value = ''
 
@@ -38,40 +48,72 @@ async function submit() {
 </script>
 
 <template>
-  <div class="mx-auto max-w-md px-4 py-8">
-    <h1 class="text-2xl font-bold tracking-tight">Choose a new password</h1>
+  <AuthShell
+    title="Set a new password"
+    lead="Choose a new password for your account. You can use it the next time you sign in."
+  >
+    <AuthCard>
+      <AlertBox v-if="!token" tone="warning" title="This link is incomplete">
+        Open the reset link from the email again.
+      </AlertBox>
 
-    <div class="mt-6 rounded-box border border-base-300 bg-base-100 p-5 shadow-sm">
-      <p v-if="!token" class="text-sm opacity-80">
-        This link has no token in it. Open the reset link from the email again.
-      </p>
+      <AuthSuccess v-else-if="done" title="Password updated">
+        <template #body>
+          Your new password is ready. Sign in with it to continue.
+        </template>
+        <template #action>
+          <NuxtLink
+            to="/login"
+            class="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline"
+          >
+            Go to sign in
+            <AppIcon name="arrow-right" class="size-3.5" />
+          </NuxtLink>
+        </template>
+      </AuthSuccess>
 
-      <template v-else-if="done">
-        <p class="text-sm">
-          Your password is changed, and every other session was signed out. You can sign in with
-          the new one now.
-        </p>
-        <NuxtLink to="/login" class="btn btn-primary btn-sm mt-4">Sign in</NuxtLink>
-      </template>
-
-      <form v-else class="flex flex-col gap-4" @submit.prevent="submit">
+      <form v-else class="space-y-3.5" @submit.prevent="submit">
         <PasswordInput
           v-model="password"
           label="New password"
           autocomplete="new-password"
+          minlength="8"
           required
           autofocus
         >
-          <span class="label-text-alt mt-1 opacity-70">At least 8 characters.</span>
+          <span class="mt-1 block text-[11px] font-normal text-base-content/40">
+            At least 8 characters.
+          </span>
         </PasswordInput>
 
-        <p v-if="error" role="alert" class="text-sm text-error">{{ error }}</p>
+        <PasswordInput
+          v-model="confirmation"
+          label="Confirm new password"
+          autocomplete="new-password"
+          minlength="8"
+          :invalid="mismatch"
+          required
+        />
 
-        <button type="submit" class="btn btn-primary" :disabled="busy">
+        <p v-if="mismatch || error" role="alert" class="field-error">
+          {{ mismatch ? 'The two passwords do not match.' : error }}
+        </p>
+
+        <button
+          type="submit"
+          class="btn btn-primary h-10 w-full"
+          :disabled="busy || mismatch"
+        >
           <span v-if="busy" class="loading loading-spinner loading-sm" />
-          Set the password
+          Update password
         </button>
       </form>
-    </div>
-  </div>
+
+      <div class="mt-4 text-center text-xs">
+        <NuxtLink to="/login" class="font-semibold text-primary hover:underline">
+          Back to sign in
+        </NuxtLink>
+      </div>
+    </AuthCard>
+  </AuthShell>
 </template>

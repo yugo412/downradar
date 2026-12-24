@@ -258,6 +258,17 @@ html[data-theme="dark"] {
 .bg-success-soft { background-color: color-mix(in oklab, var(--color-success) 13%, var(--color-base-100)); }
 .bg-primary-soft { background-color: color-mix(in oklab, var(--color-primary) 10%, var(--color-base-100)); }
 
+/* The inline message under a credentials field, as in the reviewed preview. */
+.field-error {
+  color: var(--color-error);
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+.input.input-error {
+  border-color: var(--color-error);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--color-error) 14%, transparent);
+}
+
 html[data-theme="dark"] .text-warn-strong { color: oklch(83% 0.13 76); }
 
 /* ---------- Theme toggle, notifications & account menu ---------- */
