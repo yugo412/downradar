@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { AlertState, AlertWebhook, VendorDetail } from '~/types/api'
+import type { AlertState, AlertWebhook, GroupDetail, Vendor, VendorDetail } from '~/types/api'
 
 definePageMeta({ middleware: 'authenticated', ssr: false })
 
@@ -15,6 +15,49 @@ const origin = useRequestURL().origin
 const { data: vendor, error: vendorError } = await useFetch<VendorDetail>(
   () => `/api/v1/services/${slug.value}/status`,
 )
+
+// The header says the name and region the way the detail page does, so a service
+// with a region in its name does not repeat it in the title.
+const displayName = computed(() => nameWithoutRegion(vendor.value?.name ?? ''))
+const region = computed(() => regionCode(vendor.value?.name ?? ''))
+const isMonitor = computed(() => vendor.value?.kind === 'monitor')
+
+const componentList = computed(() => vendor.value?.componentsList ?? [])
+const componentTotal = computed(
+  () => componentList.value.length || vendor.value?.components || 0,
+)
+const operationalCount = computed(
+  () => componentList.value.filter((component) => component.status === 'ok').length,
+)
+const openIncidents = computed(() =>
+  (vendor.value?.incidents ?? []).filter((incident) => !incident.resolvedAt),
+)
+const latestOpenIncident = computed(() => openIncidents.value[0] ?? null)
+const pollMinutes = computed(() =>
+  Math.max(1, Math.round((vendor.value?.pollIntervalSeconds ?? 900) / 60)),
+)
+
+// Other services in the same group, for the sidebar. A service without a group
+// has no siblings to offer and the card is left out.
+const siblings = ref<Vendor[]>([])
+
+async function loadSiblings() {
+  const group = vendor.value?.group
+  if (!group) {
+    siblings.value = []
+    return
+  }
+  try {
+    const res = await $fetch<{ group: GroupDetail }>(
+      `/api/v1/groups/${encodeURIComponent(group.slug)}`,
+    )
+    siblings.value = (res.group.services ?? [])
+      .filter((service) => service.slug !== slug.value)
+      .slice(0, 3)
+  } catch {
+    siblings.value = []
+  }
+}
 
 if (vendorError.value?.statusCode === 404) {
   throw createError({ statusCode: 404, statusMessage: 'Service not found', fatal: true })
@@ -203,6 +246,18 @@ const anyWay = computed(
     ntfyOn.value,
 )
 
+// The rows of the channel list, with the state the preview's On/Off badge shows.
+const channelRows = computed<{ way: Way; label: string; icon: Way; on: boolean }[]>(() => [
+  { way: 'email', label: 'Email', icon: 'email', on: savedEmail.value !== '' },
+  { way: 'webhook', label: 'Webhook', icon: 'webhook', on: savedWebhook.value !== '' },
+  { way: 'telegram', label: 'Telegram', icon: 'telegram', on: savedTelegram.value !== '' },
+  { way: 'slack', label: 'Slack', icon: 'slack', on: savedSlack.value !== '' },
+  { way: 'discord', label: 'Discord', icon: 'discord', on: savedDiscord.value !== '' },
+  { way: 'teams', label: 'Microsoft Teams', icon: 'teams', on: savedTeams.value !== '' },
+  { way: 'lark', label: 'Lark', icon: 'lark', on: savedLark.value !== '' },
+  { way: 'ntfy', label: 'ntfy', icon: 'ntfy', on: savedNtfy.value !== '' },
+])
+
 // What is wrong with the webhook URL as it stands. An empty one is not wrong:
 // that is how the calls are stopped. Anything else has to be an address the
 // server could really call, and the page says so at the field rather than
@@ -210,16 +265,16 @@ const anyWay = computed(
 const hookProblem = computed(() => {
   const url = hook.value.url.trim()
   if (url === '') return ''
-  if (url.length > 1024) return 'That web address is too long.'
+  if (url.length > 1024) return 'that web address is too long.'
 
   let parsed: URL
   try {
     parsed = new URL(url)
   } catch {
-    return 'That does not look like a web address. It needs http:// or https:// and a host.'
+    return 'that does not look like a web address. It needs http:// or https:// and a host.'
   }
   if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
-    return 'A web address to call has to start with http:// or https://.'
+    return 'a web address to call has to start with http:// or https://.'
   }
   return ''
 })
@@ -230,13 +285,13 @@ const hookProblem = computed(() => {
 const slackProblem = computed(() => {
   const url = slackURL.value.trim()
   if (url === '') return ''
-  if (url.length > 1024) return 'That Slack webhook URL is too long.'
+  if (url.length > 1024) return 'that Slack webhook URL is too long.'
 
   let parsed: URL
   try {
     parsed = new URL(url)
   } catch {
-    return 'That does not look like a Slack webhook URL.'
+    return 'that does not look like a Slack webhook URL.'
   }
   const host = parsed.hostname
   if (
@@ -244,7 +299,7 @@ const slackProblem = computed(() => {
     (host !== 'hooks.slack.com' && host !== 'hooks.slack-gov.com') ||
     !parsed.pathname.startsWith('/services/')
   ) {
-    return 'Paste the incoming webhook URL Slack gives you, starting with https://hooks.slack.com/services/.'
+    return 'paste the incoming webhook URL Slack gives you, starting with https://hooks.slack.com/services/.'
   }
   return ''
 })
@@ -255,13 +310,13 @@ const slackProblem = computed(() => {
 const discordProblem = computed(() => {
   const url = discordURL.value.trim()
   if (url === '') return ''
-  if (url.length > 1024) return 'That Discord webhook URL is too long.'
+  if (url.length > 1024) return 'that Discord webhook URL is too long.'
 
   let parsed: URL
   try {
     parsed = new URL(url)
   } catch {
-    return 'That does not look like a Discord webhook URL.'
+    return 'that does not look like a Discord webhook URL.'
   }
   const host = parsed.hostname
   const discordHost =
@@ -274,7 +329,7 @@ const discordProblem = computed(() => {
     !discordHost ||
     !parsed.pathname.startsWith('/api/webhooks/')
   ) {
-    return 'Paste the incoming webhook URL Discord gives you, starting with https://discord.com/api/webhooks/.'
+    return 'paste the incoming webhook URL Discord gives you, starting with https://discord.com/api/webhooks/.'
   }
   return ''
 })
@@ -285,16 +340,16 @@ const discordProblem = computed(() => {
 const teamsProblem = computed(() => {
   const url = teamsURL.value.trim()
   if (url === '') return ''
-  if (url.length > 2048) return 'That Teams webhook URL is too long.'
+  if (url.length > 2048) return 'that Teams webhook URL is too long.'
 
   let parsed: URL
   try {
     parsed = new URL(url)
   } catch {
-    return 'That does not look like a Teams webhook URL.'
+    return 'that does not look like a Teams webhook URL.'
   }
   if (parsed.protocol !== 'https:' || !parsed.hostname) {
-    return 'Paste the Workflows webhook URL Teams gives you, starting with https://.'
+    return 'paste the Workflows webhook URL Teams gives you, starting with https://.'
   }
   return ''
 })
@@ -304,21 +359,21 @@ const teamsProblem = computed(() => {
 const larkProblem = computed(() => {
   const url = larkURL.value.trim()
   if (url === '') return ''
-  if (url.length > 1024) return 'That Lark webhook URL is too long.'
-  if (larkSecret.value.trim().length > 512) return 'That Lark signing secret is too long.'
+  if (url.length > 1024) return 'that Lark webhook URL is too long.'
+  if (larkSecret.value.trim().length > 512) return 'that Lark signing secret is too long.'
 
   let parsed: URL
   try {
     parsed = new URL(url)
   } catch {
-    return 'That does not look like a Lark webhook URL.'
+    return 'that does not look like a Lark webhook URL.'
   }
   if (
     parsed.protocol !== 'https:' ||
     (parsed.hostname !== 'open.larksuite.com' && parsed.hostname !== 'open.feishu.cn') ||
     !parsed.pathname.startsWith('/open-apis/bot/v2/hook/')
   ) {
-    return 'Paste the custom bot webhook from Lark, starting with https://open.larksuite.com/open-apis/bot/v2/hook/.'
+    return 'paste the custom bot webhook from Lark, starting with https://open.larksuite.com/open-apis/bot/v2/hook/.'
   }
   return ''
 })
@@ -376,6 +431,27 @@ const nothingToTellAbout = computed(
     !whole.value &&
     picked.value.length === 0,
 )
+
+const saveDisabled = computed(
+  () =>
+    busy.value ||
+    nothingToTellAbout.value ||
+    (!anyWay.value && !state.value?.subscribed) ||
+    !!hookProblem.value ||
+    !!slackProblem.value ||
+    !!discordProblem.value ||
+    !!teamsProblem.value ||
+    !!larkProblem.value ||
+    !!ntfyProblem.value,
+)
+
+const saveHint = computed(() => {
+  if (nothingToTellAbout.value) return 'pick at least one thing to be told about.'
+  if (!anyWay.value && !state.value?.subscribed) {
+    return 'an alert needs an address, a webhook, a chat, a Slack channel, a Discord channel, a Teams channel, a Lark group or an ntfy topic to arrive on.'
+  }
+  return ''
+})
 
 // What the saved ways are, which is what a switch can be asked about: a way has
 // to exist before it can be paused, and what the fields hold and have not been
@@ -520,6 +596,7 @@ const sample = computed(() => {
 
 onMounted(async () => {
   await load()
+  void loadSiblings()
 
   const slackResult = String(route.query.slack ?? '')
   if (slackResult) {
@@ -912,7 +989,7 @@ async function generateSecret() {
       body: alertBody(true),
     })
     if (!res.webhookSecret) {
-      secretError.value = 'The site made no secret. Try again.'
+      secretError.value = 'the site made no secret. Try again.'
       return
     }
     secretValue.value = res.webhookSecret
@@ -1174,7 +1251,7 @@ async function copySample() {
       copied.value = false
     }, 2000)
   } catch {
-    error.value = 'The body could not be copied. Select it and copy it by hand.'
+    error.value = 'the body could not be copied. Select it and copy it by hand.'
   }
 }
 
@@ -1193,1463 +1270,1702 @@ async function refreshCalls() {
 </script>
 
 <template>
-  <div class="mx-auto max-w-6xl px-4 py-8">
-    <div class="breadcrumbs text-sm" aria-label="Breadcrumb">
-      <ul>
-        <li><NuxtLink to="/alerts">Your alerts</NuxtLink></li>
-        <li v-if="vendor">{{ vendor.name }}</li>
-      </ul>
+  <div>
+    <div class="border-b border-base-300/70 bg-base-100/65">
+      <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+        <nav
+          class="breadcrumbs overflow-x-auto py-2.5 text-xs text-base-content/45"
+          aria-label="Breadcrumb"
+        >
+          <ul class="flex items-center gap-1 whitespace-nowrap">
+            <li>
+              <NuxtLink
+                to="/"
+                class="inline-flex items-center gap-1.5 transition-colors hover:text-primary"
+              >
+                <AppIcon name="activity" class="size-3.5" />Overview
+              </NuxtLink>
+            </li>
+            <li class="text-base-content/20">
+              <AppIcon name="chevron-right" class="size-3.5" />
+            </li>
+            <li v-if="vendor?.group">
+              <NuxtLink
+                :to="`/groups/${vendor.group.slug}`"
+                class="transition-colors hover:text-primary"
+              >
+                {{ vendor.group.name }}
+              </NuxtLink>
+            </li>
+            <li v-else>
+              <NuxtLink to="/services" class="transition-colors hover:text-primary">
+                Services
+              </NuxtLink>
+            </li>
+            <li class="text-base-content/20">
+              <AppIcon name="chevron-right" class="size-3.5" />
+            </li>
+            <li>
+              <NuxtLink
+                v-if="vendor"
+                :to="`/${vendor.slug}`"
+                class="transition-colors hover:text-primary"
+              >
+                {{ vendor.name }}
+              </NuxtLink>
+              <span v-else>Service</span>
+            </li>
+            <li class="text-base-content/20">
+              <AppIcon name="chevron-right" class="size-3.5" />
+            </li>
+            <li aria-current="page" class="font-medium text-base-content/70">Alerts</li>
+          </ul>
+        </nav>
+      </div>
     </div>
 
-    <div v-if="vendorError" role="alert" class="alert alert-error mt-6">
-      <span>This service could not be loaded right now. The API may be restarting.</span>
-    </div>
-
-    <template v-else-if="vendor">
-      <header class="mt-4">
-        <h1 class="text-2xl font-bold tracking-tight">
-          Alerts for {{ vendor.name }}
-        </h1>
-        <p class="mt-1 text-sm opacity-70">
-          One alert per service, delivered by email, webhook, Telegram, Slack,
-          Discord, Teams, Lark, ntfy or a mix of them. Email, Telegram, Slack,
-          Discord, Teams, Lark and ntfy report on what you pick. A webhook always
-          carries the whole service.
-        </p>
-      </header>
-
-      <div v-if="nothingArriving" role="alert" class="alert alert-warning mt-4 py-2 text-sm">
-        <span>
-          Every way of this alert is paused, so nothing is arriving. Start one
-          with the switch beside its name.
-        </span>
+    <div class="mx-auto max-w-7xl px-4 pt-6 pb-16 sm:px-6 lg:px-8">
+      <div v-if="vendorError" role="alert" class="alert alert-error">
+        <span>This service could not be loaded right now. The API may be restarting.</span>
       </div>
 
-      <div v-if="error" role="alert" class="alert alert-error mt-4 py-2 text-sm">
-        <span>{{ error }}</span>
-      </div>
+      <template v-else-if="vendor">
+        <div v-if="nothingArriving" role="alert" class="alert alert-warning mt-4 py-2 text-sm">
+          <span>
+            Every way of this alert is paused, so nothing is arriving. Start one with the
+            pause switch in its panel.
+          </span>
+        </div>
 
-      <section class="mt-6">
-        <h2 class="font-semibold">How it arrives</h2>
+        <div v-if="error" role="alert" class="alert alert-error mt-4 py-2 text-sm">
+          <span>{{ error }}</span>
+        </div>
 
-        <div class="mt-3 grid w-full gap-4 md:grid-cols-[14rem_minmax(0,1fr)]">
-          <!-- The way being shown is the one the list marks. Each way has its
-               own pause switch, and a way that is not set up has none to move. -->
-          <div class="w-full self-start md:w-56">
-            <div class="rounded-box border border-base-300 bg-base-100 p-2">
-              <ul class="flex w-full flex-col gap-1 p-0">
-                <AlertWayRow
-                  label="Email"
-                  icon="email"
-                  :active="way === 'email'"
-                  :on="savedEmail !== ''"
-                  :paused="emailPaused"
-                  :busy="pausing === 'email'"
-                  @select="selectWay('email')"
-                  @pause="setPaused('email', $event)"
-                />
-                <AlertWayRow
-                  label="Webhook"
-                  icon="webhook"
-                  :active="way === 'webhook'"
-                  :on="savedWebhook !== ''"
-                  :paused="webhookPaused"
-                  :busy="pausing === 'webhook'"
-                  @select="selectWay('webhook')"
-                  @pause="setPaused('webhook', $event)"
-                />
-                <AlertWayRow
-                  label="Telegram"
-                  icon="telegram"
-                  :active="way === 'telegram'"
-                  :on="savedTelegram !== ''"
-                  :paused="telegramPaused"
-                  :busy="pausing === 'telegram'"
-                  @select="selectWay('telegram')"
-                  @pause="setPaused('telegram', $event)"
-                />
-                <AlertWayRow
-                  label="Slack"
-                  icon="slack"
-                  :active="way === 'slack'"
-                  :on="savedSlack !== ''"
-                  :paused="slackPaused"
-                  :busy="pausing === 'slack'"
-                  @select="selectWay('slack')"
-                  @pause="setPaused('slack', $event)"
-                />
-                <AlertWayRow
-                  label="Discord"
-                  icon="discord"
-                  :active="way === 'discord'"
-                  :on="savedDiscord !== ''"
-                  :paused="discordPaused"
-                  :busy="pausing === 'discord'"
-                  @select="selectWay('discord')"
-                  @pause="setPaused('discord', $event)"
-                />
-                <AlertWayRow
-                  label="Teams"
-                  icon="teams"
-                  :active="way === 'teams'"
-                  :on="savedTeams !== ''"
-                  :paused="teamsPaused"
-                  :busy="pausing === 'teams'"
-                  @select="selectWay('teams')"
-                  @pause="setPaused('teams', $event)"
-                />
-                <AlertWayRow
-                  label="Lark"
-                  icon="lark"
-                  :active="way === 'lark'"
-                  :on="savedLark !== ''"
-                  :paused="larkPaused"
-                  :busy="pausing === 'lark'"
-                  @select="selectWay('lark')"
-                  @pause="setPaused('lark', $event)"
-                />
-                <AlertWayRow
-                  label="ntfy"
-                  icon="ntfy"
-                  :active="way === 'ntfy'"
-                  :on="savedNtfy !== ''"
-                  :paused="ntfyPaused"
-                  :busy="pausing === 'ntfy'"
-                  @select="selectWay('ntfy')"
-                  @pause="setPaused('ntfy', $event)"
-                />
-                <li>
-                  <button
-                    type="button"
-                    class="flex w-full items-center gap-2 rounded-btn px-3 py-2 text-left text-sm"
-                    :class="way === 'rss' ? 'bg-base-200 font-medium' : 'hover:bg-base-200'"
-                    :aria-current="way === 'rss' ? 'true' : undefined"
-                    @click="selectWay('rss')"
-                  >
-                    <ChannelIcon kind="rss" />
-                    <span>RSS</span>
-                  </button>
-                </li>
-              </ul>
+        <!-- Service context header -->
+        <div class="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
+          <div class="min-w-0">
+            <NuxtLink
+              :to="`/${vendor.slug}`"
+              class="inline-flex items-center gap-1.5 text-xs font-semibold text-base-content/50 transition-colors hover:text-primary"
+            >
+              <AppIcon name="arrow-left" class="size-3.5" />Back to {{ vendor.name }}
+            </NuxtLink>
+            <div class="mt-4 flex flex-col gap-3.5 sm:flex-row sm:items-start sm:gap-4">
+              <VendorLogo :src="vendor.logoUrl" :name="vendor.name" :size="56" />
+              <div class="min-w-0 flex-1">
+                <div class="flex flex-wrap items-center gap-2 text-xs text-base-content/45">
+                  <span class="badge badge-soft badge-primary badge-sm gap-1">
+                    <AppIcon name="bell-ring" class="size-3.5" />Service alerts
+                  </span>
+                  <span v-if="vendor.group" class="inline-flex items-center gap-1">
+                    <AppIcon name="cloud" class="size-3.5" />
+                    <NuxtLink
+                      :to="`/groups/${vendor.group.slug}`"
+                      class="hover:text-primary"
+                    >
+                      {{ vendor.group.name }}
+                    </NuxtLink>
+                  </span>
+                </div>
+                <h1
+                  class="mt-2 text-[1.85rem] leading-[1.1] font-bold tracking-[-0.03em] sm:text-4xl"
+                >
+                  Alerts for {{ displayName }}
+                  <span v-if="region" class="whitespace-nowrap font-semibold text-base-content/35">
+                    ({{ region }})
+                  </span>
+                </h1>
+                <p class="mt-2 max-w-2xl text-sm leading-relaxed text-base-content/55">
+                  One alert per service, delivered by email, webhook, Telegram, Slack, Discord,
+                  Teams, Lark, ntfy or a mix of them. Email, Telegram, Slack, Discord, Teams, Lark
+                  and ntfy report on what you pick; a webhook always carries the whole service.
+                </p>
+              </div>
             </div>
           </div>
 
-          <div class="min-w-0 w-full overflow-hidden rounded-box border border-base-300 bg-base-100 p-5">
-            <div v-show="way === 'email'">
-              <h3 class="font-semibold">Email</h3>
-              <p class="mt-1 text-sm opacity-70">
-                An email each time one of the things you pick below changes, in
-                either direction. Every email carries a link that stops them.
-              </p>
-
-              <input
-                v-model="email"
-                type="email"
-                autocomplete="email"
-                placeholder="you@example.com"
-                aria-label="Email address"
-                class="input input-bordered mt-3 w-full"
-              >
-              <p v-if="!emailsOn && accountEmail" class="mt-2 text-sm opacity-70">
-                <button type="button" class="link break-all text-left" @click="email = accountEmail">
-                  Use my account address ({{ accountEmail }})
-                </button>
-              </p>
-              <p class="mt-2 text-sm opacity-70">
-                Leave the address empty to stop the emails for good.
-              </p>
-
-              <!-- What an email reports on, which is the email's own question: a
-                   call carries the whole service whatever is picked here. -->
-              <div class="mt-4 rounded-box border border-base-300">
-                <div class="flex items-center justify-between border-b border-base-300 px-5 py-3">
-                  <span class="text-sm font-medium">What to email about</span>
-                  <StatusBadge :status="vendor.status" size="xs" />
-                </div>
-                <AlertTargets
-                  v-model:whole="whole"
-                  v-model:picked="picked"
-                  :slug="slug"
-                  :name="vendor.name"
-                  :status="vendor.status"
-                  :components="vendor.componentsList ?? []"
-                />
-              </div>
-
-            </div>
-
-            <div v-show="way === 'webhook'">
-              <h3 class="font-semibold">Webhook</h3>
-              <p class="mt-1 text-sm opacity-70">
-                A call is made each time this service changes, in either direction:
-                its own status and every component it reports.
-              </p>
-
-              <div role="tablist" aria-label="Webhook sections" class="tabs tabs-box mt-4 w-full">
-                <button
-                  id="webhook-tab-alert"
-                  type="button"
-                  role="tab"
-                  class="tab"
-                  :class="{ 'tab-active': webhookTab === 'alert' }"
-                  :aria-selected="webhookTab === 'alert'"
-                  aria-controls="webhook-panel-alert"
-                  @click="webhookTab = 'alert'"
-                >
-                  Alert
-                </button>
-                <button
-                  id="webhook-tab-sample"
-                  type="button"
-                  role="tab"
-                  class="tab"
-                  :class="{ 'tab-active': webhookTab === 'sample' }"
-                  :aria-selected="webhookTab === 'sample'"
-                  aria-controls="webhook-panel-sample"
-                  @click="webhookTab = 'sample'"
-                >
-                  Sample Response
-                </button>
-                <button
-                  id="webhook-tab-log"
-                  type="button"
-                  role="tab"
-                  class="tab"
-                  :class="{ 'tab-active': webhookTab === 'log' }"
-                  :aria-selected="webhookTab === 'log'"
-                  aria-controls="webhook-panel-log"
-                  @click="webhookTab = 'log'"
-                >
-                  Webhook Log
-                  <span v-if="calls.length" class="badge badge-xs badge-ghost">
-                    {{ calls.length }}
-                  </span>
-                </button>
-              </div>
-
-              <div
-                v-show="webhookTab === 'alert'"
-                id="webhook-panel-alert"
-                role="tabpanel"
-                aria-labelledby="webhook-tab-alert"
-                class="mt-4"
-              >
-                <!-- The part that has to be right for a call to arrive at all:
-                     where it goes, how it is proved to be ours, and the secret that
-                     proves it. What an arriving call looks like is below. -->
-                <fieldset class="mt-3 min-w-0 rounded-box border border-base-300 p-4">
-                  <legend class="px-1 text-sm font-semibold">Where and how it calls</legend>
-
-                  <div class="join w-full">
-                    <input
-                      v-model="hook.url"
-                      type="url"
-                      placeholder="https://example.com/hooks/downradar"
-                      aria-label="Webhook URL"
-                      class="input input-bordered join-item min-w-0 flex-1"
-                    >
-                    <select
-                      v-model="hook.method"
-                      aria-label="Method"
-                      class="select select-bordered join-item w-24 sm:w-28"
-                    >
-                      <option>POST</option>
-                      <option>PUT</option>
-                      <option>PATCH</option>
-                    </select>
-                  </div>
-                  <p v-if="hookProblem" class="mt-2 text-sm text-error">
-                    {{ hookProblem }}
-                  </p>
-                  <p class="mt-2 text-sm opacity-70">
-                    Leave the URL empty to stop the calls for good.
-                  </p>
-
-                  <!-- How a call says it is ours. Standard is the one to pick: it
-                       puts a signature on every call. Custom stays for a service
-                       that only takes a static header or a URL. -->
-                  <div class="mt-4">
-                    <p class="text-sm font-medium">Authentication</p>
-                    <div class="mt-2 flex flex-col gap-2">
-                      <label
-                        class="flex cursor-pointer items-start gap-3 rounded-box border p-3"
-                        :class="hook.auth === 'standard' ? 'border-primary bg-base-200' : 'border-base-300'"
-                      >
-                        <input v-model="hook.auth" type="radio" value="standard" class="radio radio-sm mt-0.5">
-                        <span class="text-sm">
-                          <span class="font-medium">Standard (Recommended)</span>
-                          <span class="mt-0.5 block opacity-70">
-                            Every call carries a signature made with a secret only you and this site
-                            know, so your end can tell a real call from anything else that finds its
-                            way there. Read the
-                            <a
-                              class="link"
-                              href="https://github.com/standard-webhooks/standard-webhooks/blob/main/spec/standard-webhooks.md"
-                              target="_blank"
-                              rel="noreferrer"
-                              >specification</a
-                            >.
-                          </span>
-                        </span>
-                      </label>
-                      <label
-                        class="flex cursor-pointer items-start gap-3 rounded-box border p-3"
-                        :class="hook.auth === 'custom' ? 'border-primary bg-base-200' : 'border-base-300'"
-                      >
-                        <input v-model="hook.auth" type="radio" value="custom" class="radio radio-sm mt-0.5">
-                        <span class="text-sm">
-                          <span class="font-medium">Custom headers</span>
-                          <span class="mt-0.5 block opacity-70">
-                            Only the headers below are sent, for a service that takes a static header or
-                            a URL and cannot be changed to check a signature.
-                          </span>
-                        </span>
-                      </label>
-                    </div>
-                  </div>
-
-                  <!-- The secret a signed call is made with. The page only ever
-                       knows whether one is set: it is shown once, in the dialog
-                       that makes it, and the site never hands it out again. -->
-                  <div v-if="hook.auth === 'standard'" class="mt-3 rounded-box border border-base-300 p-3">
-                    <div class="flex flex-wrap items-center justify-between gap-3">
-                      <div class="min-w-0">
-                        <p class="text-sm font-medium">Signing secret</p>
-                        <p class="text-sm opacity-70">
-                          <template v-if="hook.signed">
-                            A secret is set. Every call is signed with it.
-                          </template>
-                          <template v-else>
-                            No secret yet. One is needed before a signed call can go out.
-                          </template>
-                        </p>
-                      </div>
-                      <button
-                        type="button"
-                        class="btn btn-outline btn-sm"
-                        :disabled="!callsOn || !!hookProblem"
-                        @click="openSecret"
-                      >
-                        {{ hook.signed ? 'Regenerate secret' : 'Generate secret' }}
-                      </button>
-                    </div>
-                    <p v-if="!callsOn" class="mt-2 text-xs opacity-70">
-                      Fill in the URL first: the secret is saved with the webhook.
-                    </p>
-                  </div>
-
-                  <!-- What a signed call carries beyond the body, so the headers a
-                       receiver has to look at are on the page that sets them up. -->
-                  <details
-                    v-if="hook.auth === 'standard'"
-                    class="mt-3 min-w-0 rounded-box border border-base-300"
-                  >
-                    <summary class="cursor-pointer px-4 py-3 text-sm font-medium">
-                      What a signed call adds
-                    </summary>
-                    <div class="min-w-0 border-t border-base-300 px-4 py-3">
-                      <p class="text-xs opacity-70">
-                        Three headers beside your own. The signature is HMAC-SHA256 over the
-                        id, the timestamp and the body, keyed with the signing secret.
-                      </p>
-                      <pre
-                        class="mt-2 overflow-x-auto rounded-box bg-base-200 p-3 text-xs"
-                      >webhook-id: msg_2KWPBgLlAfxdpx2AI54pPJ85f4W
-  webhook-timestamp: 1674087231
-  webhook-signature: v1,g0hM9SsE+OTPJTGt/tmIKtSyZlE3uFJELVlNIOLJ1OE=</pre>
-                    </div>
-                  </details>
-                </fieldset>
-
-                <!-- What the call carries beside its body. The headers are the
-                     subscriber's in both modes, and one of them is always ours. -->
-                <fieldset class="mt-4 min-w-0 rounded-box border border-base-300 p-4">
-                  <legend class="px-1 text-sm font-semibold">Headers</legend>
-
-                  <p class="text-sm opacity-70">
-                    <template v-if="hook.auth === 'standard'">
-                      The signature is what proves a call is ours, so nothing is added here. Write
-                      whatever the service asks for, such as a key of its own.
-                    </template>
-                    <template v-else>
-                      Nothing signs a call in this mode, so these are what your end can check.
-                      Write a key of your own if the service needs one.
-                    </template>
-                  </p>
-
-                  <div class="mt-3">
-                    <AlertFieldList
-                      v-model="hook.headers"
-                      label="Headers"
-                      name-placeholder="X-Name"
-                      value-placeholder="value"
-                      add-label="Add header"
-                      :show-label="false"
-                    />
-                    <p class="mt-2 text-xs opacity-70">
-                      Sent with every call, whichever way it is authenticated.
-                    </p>
-                  </div>
-
-                  <details class="mt-3 min-w-0 rounded-box border border-base-300">
-                    <summary class="cursor-pointer px-4 py-3 text-sm font-medium">
-                      Header placeholders
-                    </summary>
-                    <div class="border-t border-base-300 px-4 py-3">
-                      <p class="text-xs opacity-70">
-                        A header value can carry these, which are filled in with what
-                        changed before the call is sent.
-                      </p>
-                      <ul class="mt-2 space-y-1 text-xs opacity-80">
-                        <li v-for="hint in placeholderHint" :key="hint.token">
-                          <code class="rounded bg-base-300 px-1">{{ hint.token }}</code>
-                          {{ hint.says }}
-                        </li>
-                      </ul>
-                    </div>
-                  </details>
-                </fieldset>
-
-                <div class="mt-3 flex flex-wrap items-center gap-3">
-                  <button
-                    type="button"
-                    class="btn btn-outline btn-sm"
-                    :disabled="testing || !callsOn || !!hookProblem"
-                    @click="tryWebhook"
-                  >
-                    <span v-if="testing" class="loading loading-spinner loading-xs" />
-                    Send a test call
-                  </button>
-                  <span v-if="!testResult" class="text-xs opacity-70">
-                    <template v-if="hookProblem">The URL above has to be fixed first.</template>
-                    <template v-else-if="callsOn">
-                      Uses the URL, method and headers above, saved or not, with a
-                      made up change in it.
-                    </template>
-                    <template v-else>A call needs a URL above.</template>
-                  </span>
-                </div>
-
-                <div
-                  v-if="testResult"
-                  class="mt-3 min-w-0 rounded-box border border-base-300 bg-base-200 p-3"
-                >
-                  <p class="flex flex-wrap items-center gap-2 text-sm">
-                    <span class="font-medium">What the far end answered</span>
-                    <span class="badge badge-sm" :class="statusClass(testResult.status)">
-                      {{ testResult.status ?? 'no answer' }}
-                    </span>
-                  </p>
-                  <p v-if="testResult.error" class="mt-2 text-sm text-error">
-                    {{ errorSentence(testResult.error) }}
-                  </p>
-                  <pre
-                    v-if="testResult.response"
-                    class="mt-2 max-h-48 overflow-auto whitespace-pre-wrap break-all rounded-box bg-base-100 p-3 text-xs"
-                  >{{ testResult.response }}</pre>
-                  <p v-else-if="!testResult.error" class="mt-2 text-sm opacity-70">
-                    It answered with nothing.
-                  </p>
-                </div>
-
-              </div>
-
-              <div
-                v-show="webhookTab === 'sample'"
-                id="webhook-panel-sample"
-                role="tabpanel"
-                aria-labelledby="webhook-tab-sample"
-                class="mt-4"
-              >
-                <div class="flex flex-wrap items-start justify-between gap-4">
-                  <div class="min-w-0 max-w-2xl">
-                    <p class="text-sm font-medium">Response body</p>
-                    <p class="mt-1 text-xs opacity-70">
-                      Every call has this shape, so a receiver can read the first one
-                      and know the rest. The statuses are the names this site stores
-                      them as.
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    class="btn btn-outline btn-sm shrink-0 gap-1.5"
-                    @click="copySample"
-                  >
-                    <svg
-                      xmlns="http://www.w3.org/2000/svg"
-                      class="h-3.5 w-3.5"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      stroke-width="2"
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                      aria-hidden="true"
-                    >
-                      <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
-                      <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
-                    </svg>
-                    {{ copied ? 'Copied' : 'Copy body' }}
-                  </button>
-                </div>
-                <div class="mockup-code mt-3 min-w-0 overflow-x-auto text-xs">
-                  <pre><code>{{ sample }}</code></pre>
-                </div>
-              </div>
-
-              <div
-                v-show="webhookTab === 'log'"
-                id="webhook-panel-log"
-                role="tabpanel"
-                aria-labelledby="webhook-tab-log"
-                class="mt-4"
-              >
-                <div
-                  v-if="!calls.length"
-                  class="rounded-box border border-base-300 p-4 text-sm opacity-70"
-                >
-                  No calls yet. Send a test call from the Alert tab to see what your end answers.
-                </div>
-                <template v-else>
-                  <div class="flex flex-wrap items-center justify-between gap-3">
-                    <h4 class="text-sm font-medium">Recent calls</h4>
-                    <span class="text-xs opacity-60">newest first, 20 per page</span>
-                  </div>
-                  <ul class="mt-2 divide-y divide-base-300 rounded-box border border-base-300">
-                    <li v-for="call in pagedCalls" :key="call.id" class="min-w-0 p-3">
-                      <div class="flex flex-wrap items-center gap-2 text-xs">
-                        <span class="badge badge-xs" :class="statusClass(call.status)">
-                          {{ call.status ?? 'no answer' }}
-                        </span>
-                        <span class="font-medium">{{ call.method }}</span>
-                        <span class="opacity-60"><LocalTime :at="call.createdAt" /></span>
-                        <span v-if="call.kind === 'test'" class="badge badge-xs badge-ghost">test</span>
-                      </div>
-                      <p v-if="call.error" class="mt-1 text-xs text-error">{{ errorSentence(call.error) }}</p>
-                      <pre
-                        v-if="call.response"
-                        class="mt-1 max-h-32 overflow-auto whitespace-pre-wrap break-all rounded-box bg-base-200 p-2 text-xs"
-                      >{{ call.response }}</pre>
-                    </li>
-                  </ul>
-                  <div
-                    v-if="callPages > 1"
-                    class="mt-3 flex flex-wrap items-center justify-between gap-3"
-                  >
-                    <button
-                      type="button"
-                      class="btn btn-sm"
-                      :disabled="currentCallPage <= 1"
-                      @click="callPage = currentCallPage - 1"
-                    >
-                      Previous
-                    </button>
-                    <span class="text-xs opacity-60">
-                      Page {{ currentCallPage }} of {{ callPages }}
-                    </span>
-                    <button
-                      type="button"
-                      class="btn btn-sm"
-                      :disabled="currentCallPage >= callPages"
-                      @click="callPage = currentCallPage + 1"
-                    >
-                      Next
-                    </button>
-                  </div>
-                </template>
-              </div>
-            </div>
-
-            <div v-show="way === 'telegram'">
-              <h3 class="font-semibold">Telegram</h3>
-              <p class="mt-1 text-sm opacity-70">
-                A message in a chat each time one of the things you pick below
-                changes, in either direction.
-              </p>
-
-              <template v-if="telegramEnabled">
-                <details class="mt-3 min-w-0 rounded-box border border-base-300">
-                  <summary class="cursor-pointer px-4 py-3 text-sm font-medium">
-                    How to make a bot
-                  </summary>
-                  <div class="min-w-0 border-t border-base-300 px-4 py-3">
-                    <ol class="list-decimal space-y-1 pl-5 text-sm opacity-70">
-                      <li>
-                        Make a bot of your own with
-                        <span class="font-medium">@BotFather</span> in Telegram, then
-                        paste the token it gives you here.
-                      </li>
-                      <li>
-                        Press Start on that bot, since a bot can only message a chat
-                        that started it.
-                      </li>
-                      <li>
-                        Get the chat's number from
-                        <span class="font-medium">@userinfobot</span>. For a group,
-                        add your bot to the group first.
-                      </li>
-                    </ol>
-                  </div>
-                </details>
-
-                <!-- The class goes on a wrapper rather than on the field: a
-                     PasswordInput hands its attributes to the input itself. -->
-                <div class="mt-3">
-                  <PasswordInput
-                    v-model="botToken"
-                    label="Bot token"
-                    secret="bot token"
-                    autocomplete="off"
-                    placeholder="123456789:AAH..."
-                  >
-                    <span class="mt-1 text-sm opacity-70">
-                      The token is kept with this alert, and only you can see it.
-                    </span>
-                  </PasswordInput>
-                </div>
-
-                <input
-                  v-model="chat"
-                  type="text"
-                  placeholder="123456789 or -1001234567890"
-                  aria-label="Chat id"
-                  class="input input-bordered mt-3 w-full"
-                >
-                <p class="mt-2 text-sm opacity-70">
-                  The chat's number, from @userinfobot. Leave it empty to stop the
-                  messages for good.
-                </p>
-
-                <div class="mt-3 flex flex-wrap items-center gap-3">
-                  <button
-                    type="button"
-                    class="btn btn-outline btn-sm"
-                    :disabled="trying || !chat.trim() || !botToken.trim()"
-                    @click="tryTelegram"
-                  >
-                    <span v-if="trying" class="loading loading-spinner loading-xs" />
-                    Send a test message
-                  </button>
-                  <span v-if="!testAnswer" class="text-xs opacity-70">
-                    A message goes to this chat now, saved or not.
-                  </span>
-                </div>
-
-                <div
-                  v-if="testAnswer"
-                  class="mt-3 rounded-box border border-base-300 bg-base-200 p-3"
-                >
-                  <p class="flex flex-wrap items-center gap-2 text-sm">
-                    <span class="font-medium">What Telegram answered</span>
-                    <span class="badge badge-sm" :class="testAnswer.ok ? 'badge-success' : 'badge-error'">
-                      {{ testAnswer.ok ? 'delivered' : 'refused' }}
-                    </span>
-                  </p>
-                  <p v-if="testAnswer.error" class="mt-2 text-sm text-error">
-                    {{ errorSentence(testAnswer.error) }}
-                  </p>
-                  <p v-else class="mt-2 text-sm opacity-70">
-                    The message arrived in that chat.
-                  </p>
-                </div>
-              </template>
-
-              <p v-else class="mt-3 text-sm opacity-70">
-                Telegram is not available right now, so there is nowhere for a
-                message to go. Try again later.
-              </p>
-
-            </div>
-
-            <div v-show="way === 'slack'">
-              <h3 class="font-semibold">Slack</h3>
-              <p class="mt-1 text-sm opacity-70">
-                A message in a Slack channel each time one of the things you pick
-                below changes, in either direction.
-              </p>
-
-              <!-- Installing the site's Slack app is the way this is meant to be
-                   set up: Slack asks which channel, and the webhook it makes is
-                   saved here. The manual field below is the other way, for a
-                   reader who already has a webhook of their own. -->
-              <div
-                v-if="slackNotice"
-                :role="slackNotice.ok ? 'status' : 'alert'"
-                class="alert mt-4 py-2 text-sm"
-                :class="slackNotice.ok ? 'alert-success' : 'alert-error'"
-              >
-                <span>{{ slackNotice.text }}</span>
-              </div>
-
-              <div
-                class="mt-4"
-                :class="slackChannel ? 'rounded-box border border-base-300 p-4' : ''"
-              >
-                <div class="flex flex-wrap items-center gap-3">
-                  <p v-if="slackChannel" class="min-w-0 text-sm">
-                    Connected to
-                    <span class="font-medium">{{ slackChannel }}</span>. Connect
-                    again to move it.
-                  </p>
-                  <div
-                    class="flex flex-wrap items-center gap-2"
-                    :class="slackChannel ? 'ml-auto' : ''"
-                  >
-                    <button
-                      type="button"
-                      class="btn btn-sm shrink-0"
-                      :disabled="!slackEnabled || slackNothingToPost || busy"
-                      @click="connectSlack"
-                    >
-                      <ChannelIcon kind="slack" class="size-4 shrink-0" />
-                      {{ slackChannel ? 'Change channel' : 'Add to Slack' }}
-                    </button>
-                    <button
-                      v-if="slackChannel"
-                      type="button"
-                      class="btn btn-ghost btn-sm text-error"
-                      :disabled="disconnecting || busy"
-                      @click="disconnectSlack"
-                    >
-                      <span
-                        v-if="disconnecting"
-                        class="loading loading-spinner loading-xs"
-                      />
-                      Disconnect
-                    </button>
-                  </div>
-                </div>
-                <p v-if="!slackEnabled" class="mt-3 text-xs opacity-70">
-                  Signing in to Slack is not set up on this site. Paste a webhook
-                  URL below.
-                </p>
-                <p v-else-if="slackNothingToPost" class="mt-3 text-xs text-error">
-                  Pick the whole service or a component below first.
-                </p>
-              </div>
-
-              <!-- A channel added in one click has no URL to paste and nothing to
-                   look up, so the manual way is not shown beside it. A URL that
-                   was pasted by hand keeps the field, because that is how it is
-                   checked or replaced. -->
-              <template v-if="!slackChannel">
-                <div class="mt-5 flex items-center gap-3 text-xs opacity-70">
-                  <span class="h-px flex-1 bg-base-300" />
-                  or paste a webhook URL
-                  <span class="h-px flex-1 bg-base-300" />
-                </div>
-
-                <details class="mt-3 min-w-0 rounded-box border border-base-300">
-                  <summary class="cursor-pointer px-4 py-3 text-sm font-medium">
-                    How to make a webhook
-                  </summary>
-                  <div class="min-w-0 border-t border-base-300 px-4 py-3">
-                    <ol class="list-decimal space-y-1 pl-5 text-sm opacity-70">
-                      <li>
-                        Open
-                        <a
-                          href="https://api.slack.com/apps"
-                          class="link"
-                          target="_blank"
-                          rel="noopener"
-                        >api.slack.com/apps</a>
-                        and create an app from scratch.
-                      </li>
-                      <li>In the app, open Incoming Webhooks and switch it on.</li>
-                      <li>
-                        Add a webhook to the workspace, pick the channel, then copy
-                        the URL it gives you here.
-                      </li>
-                    </ol>
-                    <p class="mt-2 text-sm opacity-70">
-                      Anybody who may add apps to the workspace can make one.
-                    </p>
-                  </div>
-                </details>
-
-                <!-- The URL is a secret, so the field masks it and offers to show
-                     it, the same way the chat's bot token is shown. -->
-                <div class="mt-3">
-                  <PasswordInput
-                    v-model="slackURL"
-                    label="Webhook URL"
-                    secret="webhook URL"
-                    autocomplete="off"
-                    placeholder="https://hooks.slack.com/services/..."
-                  >
-                    <p v-if="slackProblem" class="mt-2 text-sm text-error">{{ slackProblem }}</p>
-                    <p class="mt-2 text-sm opacity-70">
-                      The URL is kept with this alert and shown masked. Leave it
-                      empty to stop the messages for good.
-                    </p>
-                  </PasswordInput>
-                </div>
-              </template>
-
-              <!-- What a Slack message reports on, which is what the subscriber
-                   picked: the message names the component that moved. -->
-              <div class="mt-4 rounded-box border border-base-300">
-                <div class="flex items-center justify-between border-b border-base-300 px-5 py-3">
-                  <span class="text-sm font-medium">What to post about</span>
-                  <StatusBadge :status="vendor.status" size="xs" />
-                </div>
-                <AlertTargets
-                  v-model:whole="whole"
-                  v-model:picked="picked"
-                  :slug="slug"
-                  :name="vendor.name"
-                  :status="vendor.status"
-                  :components="vendor.componentsList ?? []"
-                />
-              </div>
-
-              <div class="mt-3 flex flex-wrap items-center gap-3">
-                <button
-                  type="button"
-                  class="btn btn-outline btn-sm"
-                  :disabled="slackTrying || (!slackOn && !savedSlack) || !!slackProblem"
-                  @click="trySlack"
-                >
-                  <span v-if="slackTrying" class="loading loading-spinner loading-xs" />
-                  Send a test message
-                </button>
-                <span v-if="!slackAnswer" class="text-xs opacity-70">
-                  A message goes to this channel now, saved or not.
-                </span>
-              </div>
-
-              <div
-                v-if="slackAnswer"
-                class="mt-3 rounded-box border border-base-300 bg-base-200 p-3"
-              >
-                <p class="flex flex-wrap items-center gap-2 text-sm">
-                  <span class="font-medium">What Slack answered</span>
-                  <span
-                    class="badge badge-sm"
-                    :class="slackAnswer.ok ? 'badge-success' : 'badge-error'"
-                  >
-                    {{ slackAnswer.ok ? 'delivered' : 'refused' }}
-                  </span>
-                </p>
-                <p v-if="slackAnswer.error" class="mt-2 text-sm text-error">
-                  {{ errorSentence(slackAnswer.error) }}
-                </p>
-                <p v-else class="mt-2 text-sm opacity-70">
-                  The message arrived in that channel.
-                </p>
-              </div>
-
-            </div>
-
-            <div v-show="way === 'discord'">
-              <h3 class="font-semibold">Discord</h3>
-              <p class="mt-1 text-sm opacity-70">
-                A post in a Discord channel whenever one of the things you pick
-                changes, in either direction.
-              </p>
-
-              <!-- Installing the site's Discord app is the one click way:
-                   Discord asks which channel, and the webhook.incoming scope
-                   makes the webhook this alert saves. The manual field below is
-                   still there for a reader who already has a webhook. -->
-              <div
-                v-if="discordNotice"
-                :role="discordNotice.ok ? 'status' : 'alert'"
-                class="alert mt-4 py-2 text-sm"
-                :class="discordNotice.ok ? 'alert-success' : 'alert-error'"
-              >
-                <span>{{ discordNotice.text }}</span>
-              </div>
-
-              <div
-                class="mt-4"
-                :class="discordChannel ? 'rounded-box border border-base-300 p-4' : ''"
-              >
-                <div class="flex flex-wrap items-center gap-3">
-                  <p v-if="discordChannel" class="min-w-0 text-sm">
-                    Connected to <span class="font-medium">Discord</span>.
-                    Connect again to move it.
-                  </p>
-                  <div
-                    class="flex flex-wrap items-center gap-2"
-                    :class="discordChannel ? 'ml-auto' : ''"
-                  >
-                    <button
-                      type="button"
-                      class="btn btn-sm shrink-0"
-                      :disabled="!discordEnabled || discordNothingToPost || busy"
-                      @click="connectDiscord"
-                    >
-                      <ChannelIcon kind="discord" class="size-4 shrink-0" />
-                      {{ discordChannel ? 'Change channel' : 'Add to Discord' }}
-                    </button>
-                    <button
-                      v-if="discordChannel"
-                      type="button"
-                      class="btn btn-ghost btn-sm text-error"
-                      :disabled="discordDisconnecting || busy"
-                      @click="disconnectDiscord"
-                    >
-                      <span
-                        v-if="discordDisconnecting"
-                        class="loading loading-spinner loading-xs"
-                      />
-                      Disconnect
-                    </button>
-                  </div>
-                </div>
-                <p v-if="!discordEnabled" class="mt-3 text-xs opacity-70">
-                  Adding to Discord is not set up on this site. Paste a webhook
-                  URL below.
-                </p>
-                <p v-else-if="discordNothingToPost" class="mt-3 text-xs text-error">
-                  Pick the whole service or a component below first.
-                </p>
-              </div>
-
-              <template v-if="!discordChannel">
-                <div class="mt-5 flex items-center gap-3 text-xs opacity-70">
-                  <span class="h-px flex-1 bg-base-300" />
-                  or paste a webhook URL
-                  <span class="h-px flex-1 bg-base-300" />
-                </div>
-
-                <details class="mt-3 min-w-0 rounded-box border border-base-300">
-                  <summary class="cursor-pointer px-4 py-3 text-sm font-medium">
-                    How to make a webhook
-                  </summary>
-                  <div class="min-w-0 border-t border-base-300 px-4 py-3">
-                    <ol class="list-decimal space-y-1 pl-5 text-sm opacity-70">
-                      <li>
-                        Open the channel's settings in Discord and choose
-                        <span class="font-medium">Integrations</span>.
-                      </li>
-                      <li>
-                        Open <span class="font-medium">Webhooks</span> and press
-                        <span class="font-medium">New Webhook</span>.
-                      </li>
-                      <li>
-                        Pick the channel, copy the webhook URL, and paste it here.
-                      </li>
-                    </ol>
-                    <p class="mt-2 text-sm opacity-70">
-                      You need Manage Webhooks in that channel to make one.
-                    </p>
-                  </div>
-                </details>
-
-                <!-- The URL is a secret, so the field masks it and offers to show
-                     it, the same way the Slack one is shown. -->
-                <div class="mt-3">
-                  <PasswordInput
-                    v-model="discordURL"
-                    label="Webhook URL"
-                    secret="webhook URL"
-                    autocomplete="off"
-                    placeholder="https://discord.com/api/webhooks/..."
-                  >
-                    <p v-if="discordProblem" class="mt-2 text-sm text-error">{{ discordProblem }}</p>
-                    <p class="mt-2 text-sm opacity-70">
-                      The URL is kept with this alert and shown masked. Leave it
-                      empty to stop the messages for good.
-                    </p>
-                  </PasswordInput>
-                </div>
-              </template>
-
-              <!-- What a Discord message reports on, which is what the
-                   subscriber picked: the post names the component that moved. -->
-              <div class="mt-4 rounded-box border border-base-300">
-                <div class="flex items-center justify-between border-b border-base-300 px-5 py-3">
-                  <span class="text-sm font-medium">What to post about</span>
-                  <StatusBadge :status="vendor.status" size="xs" />
-                </div>
-                <AlertTargets
-                  v-model:whole="whole"
-                  v-model:picked="picked"
-                  :slug="slug"
-                  :name="vendor.name"
-                  :status="vendor.status"
-                  :components="vendor.componentsList ?? []"
-                />
-              </div>
-
-              <div class="mt-3 flex flex-wrap items-center gap-3">
-                <button
-                  type="button"
-                  class="btn btn-outline btn-sm"
-                  :disabled="discordTrying || (!discordOn && !savedDiscord) || !!discordProblem"
-                  @click="tryDiscord"
-                >
-                  <span v-if="discordTrying" class="loading loading-spinner loading-xs" />
-                  Send a test message
-                </button>
-                <span v-if="!discordAnswer" class="text-xs opacity-70">
-                  A message goes to this channel now, saved or not.
-                </span>
-              </div>
-
-              <div
-                v-if="discordAnswer"
-                class="mt-3 rounded-box border border-base-300 bg-base-200 p-3"
-              >
-                <p class="flex flex-wrap items-center gap-2 text-sm">
-                  <span class="font-medium">What Discord answered</span>
-                  <span
-                    class="badge badge-sm"
-                    :class="discordAnswer.ok ? 'badge-success' : 'badge-error'"
-                  >
-                    {{ discordAnswer.ok ? 'delivered' : 'refused' }}
-                  </span>
-                </p>
-                <p v-if="discordAnswer.error" class="mt-2 text-sm text-error">
-                  {{ errorSentence(discordAnswer.error) }}
-                </p>
-                <p v-else class="mt-2 text-sm opacity-70">
-                  The message arrived in that channel.
-                </p>
-              </div>
-
-            </div>
-
-            <div v-show="way === 'teams'">
-              <h3 class="font-semibold">Microsoft Teams</h3>
-              <p class="mt-1 text-sm opacity-70">
-                A card in a Teams channel or chat whenever one of the things you
-                pick changes, in either direction. Teams delivers it through a
-                Workflows webhook; the old Office 365 connectors are retired.
-              </p>
-
-              <details class="mt-3 min-w-0 rounded-box border border-base-300">
-                <summary class="cursor-pointer px-4 py-3 text-sm font-medium">
-                  How to make a Workflows webhook
-                </summary>
-                <div class="min-w-0 border-t border-base-300 px-4 py-3">
-                  <ol class="list-decimal space-y-1 pl-5 text-sm opacity-70">
-                    <li>Open the channel's More options (...) and choose Workflows.</li>
-                    <li>Pick a template such as "Send webhook alerts to a channel".</li>
-                    <li>Choose the channel, save, and copy the webhook URL.</li>
-                  </ol>
-                  <p class="mt-2 text-sm opacity-70">
-                    Paste that URL below. The old Office 365 connector webhooks no
-                    longer work.
-                  </p>
-                </div>
-              </details>
-
-              <div class="mt-3">
-                <PasswordInput
-                  v-model="teamsURL"
-                  label="Webhook URL"
-                  secret="webhook URL"
-                  autocomplete="off"
-                  placeholder="https://prod-....logic.azure.com/workflows/..."
-                >
-                  <p v-if="teamsProblem" class="mt-2 text-sm text-error">{{ teamsProblem }}</p>
-                  <p class="mt-2 text-sm opacity-70">
-                    The URL is kept with this alert and shown masked. Leave it
-                    empty to stop the cards for good.
-                  </p>
-                </PasswordInput>
-              </div>
-
-              <!-- What a Teams card reports on, which is what the subscriber
-                   picked: the card names the component that moved. -->
-              <div class="mt-4 rounded-box border border-base-300">
-                <div class="flex items-center justify-between border-b border-base-300 px-5 py-3">
-                  <span class="text-sm font-medium">What to post about</span>
-                  <StatusBadge :status="vendor.status" size="xs" />
-                </div>
-                <AlertTargets
-                  v-model:whole="whole"
-                  v-model:picked="picked"
-                  :slug="slug"
-                  :name="vendor.name"
-                  :status="vendor.status"
-                  :components="vendor.componentsList ?? []"
-                />
-              </div>
-
-              <div class="mt-3 flex flex-wrap items-center gap-3">
-                <button
-                  type="button"
-                  class="btn btn-outline btn-sm"
-                  :disabled="teamsTrying || (!teamsOn && !savedTeams) || !!teamsProblem"
-                  @click="tryTeams"
-                >
-                  <span v-if="teamsTrying" class="loading loading-spinner loading-xs" />
-                  Send a test message
-                </button>
-                <span v-if="!teamsAnswer" class="text-xs opacity-70">
-                  A card goes to this workflow now, saved or not.
-                </span>
-              </div>
-
-              <div
-                v-if="teamsAnswer"
-                class="mt-3 rounded-box border border-base-300 bg-base-200 p-3"
-              >
-                <p class="flex flex-wrap items-center gap-2 text-sm">
-                  <span class="font-medium">What Teams answered</span>
-                  <span
-                    class="badge badge-sm"
-                    :class="teamsAnswer.ok ? 'badge-success' : 'badge-error'"
-                  >
-                    {{ teamsAnswer.ok ? 'delivered' : 'refused' }}
-                  </span>
-                </p>
-                <p v-if="teamsAnswer.error" class="mt-2 text-sm text-error">
-                  {{ errorSentence(teamsAnswer.error) }}
-                </p>
-                <p v-else class="mt-2 text-sm opacity-70">
-                  The card arrived in that channel or chat.
-                </p>
-              </div>
-            </div>
-
-            <div v-show="way === 'lark'">
-              <h3 class="font-semibold">Lark</h3>
-              <p class="mt-1 text-sm opacity-70">
-                A card in a Lark group whenever one of the things you pick
-                changes, in either direction.
-              </p>
-
-              <details class="mt-3 min-w-0 rounded-box border border-base-300">
-                <summary class="cursor-pointer px-4 py-3 text-sm font-medium">
-                  How to make a custom bot
-                </summary>
-                <div class="min-w-0 border-t border-base-300 px-4 py-3">
-                  <ol class="list-decimal space-y-1 pl-5 text-sm opacity-70">
-                    <li>
-                      In the Lark group, open Settings, then Bots, and add a
-                      <span class="font-medium">Custom Bot</span>.
-                    </li>
-                    <li>
-                      Copy the webhook URL the bot gives you and paste it here.
-                    </li>
-                    <li>
-                      If the bot uses signature verification, copy its secret too.
-                    </li>
-                  </ol>
-                </div>
-              </details>
-
-              <!-- The webhook and its secret are both credentials, so the fields
-                   mask them and offer to show them, like the other channels. -->
-              <div class="mt-3">
-                <PasswordInput
-                  v-model="larkURL"
-                  label="Webhook URL"
-                  secret="webhook URL"
-                  autocomplete="off"
-                  placeholder="https://open.larksuite.com/open-apis/bot/v2/hook/..."
-                >
-                  <p v-if="larkProblem" class="mt-2 text-sm text-error">{{ larkProblem }}</p>
-                  <p class="mt-2 text-sm opacity-70">
-                    The URL is kept with this alert and shown masked. Leave it
-                    empty to stop the messages for good.
-                  </p>
-                </PasswordInput>
-              </div>
-
-              <div class="mt-3">
-                <PasswordInput
-                  v-model="larkSecret"
-                  label="Signing secret"
-                  secret="signing secret"
-                  autocomplete="off"
-                  placeholder="Only if the bot requires a signed request"
-                >
-                  <p class="mt-2 text-sm opacity-70">
-                    Optional. Paste the secret from the bot's signature
-                    verification setting. It is kept with this alert and shown
-                    masked.
-                  </p>
-                </PasswordInput>
-              </div>
-
-              <div class="mt-4 rounded-box border border-base-300">
-                <div class="flex items-center justify-between border-b border-base-300 px-5 py-3">
-                  <span class="text-sm font-medium">What to post about</span>
-                  <StatusBadge :status="vendor.status" size="xs" />
-                </div>
-                <AlertTargets
-                  v-model:whole="whole"
-                  v-model:picked="picked"
-                  :slug="slug"
-                  :name="vendor.name"
-                  :status="vendor.status"
-                  :components="vendor.componentsList ?? []"
-                />
-              </div>
-
-              <div class="mt-3 flex flex-wrap items-center gap-3">
-                <button
-                  type="button"
-                  class="btn btn-outline btn-sm"
-                  :disabled="larkTrying || (!larkOn && !savedLark) || !!larkProblem"
-                  @click="tryLark"
-                >
-                  <span v-if="larkTrying" class="loading loading-spinner loading-xs" />
-                  Send a test message
-                </button>
-                <span v-if="!larkAnswer" class="text-xs opacity-70">
-                  A message goes to this group now, saved or not.
-                </span>
-              </div>
-
-              <div
-                v-if="larkAnswer"
-                class="mt-3 rounded-box border border-base-300 bg-base-200 p-3"
-              >
-                <p class="flex flex-wrap items-center gap-2 text-sm">
-                  <span class="font-medium">What Lark answered</span>
-                  <span
-                    class="badge badge-sm"
-                    :class="larkAnswer.ok ? 'badge-success' : 'badge-error'"
-                  >
-                    {{ larkAnswer.ok ? 'delivered' : 'refused' }}
-                  </span>
-                  <span v-if="larkAnswer.code" class="badge badge-sm badge-ghost">
-                    code {{ larkAnswer.code }}
-                  </span>
-                </p>
-                <p v-if="larkAnswer.error" class="mt-2 text-sm text-error">
-                  {{ errorSentence(larkAnswer.error) }}
-                </p>
-                <p v-else class="mt-2 text-sm opacity-70">
-                  The message arrived in that group.
-                </p>
-              </div>
-
-              <div
-                v-if="larkDelivery?.attemptAt"
-                class="mt-3 rounded-box border border-base-300 bg-base-200 p-3"
-              >
-                <template v-if="larkDelivery.error">
-                  <p class="text-sm font-medium text-error">
-                    Last delivery failed
-                    <LiveAgo :at="larkDelivery.attemptAt" />
-                  </p>
-                  <p class="mt-1 break-words text-xs text-error">
-                    {{ errorSentence(larkDelivery.error) }}
-                  </p>
-                </template>
-                <p v-else class="flex items-center gap-1 text-sm">
-                  <span class="font-medium text-success">Last delivered</span>
-                  <LiveAgo :at="larkDelivery.successAt ?? larkDelivery.attemptAt" />
-                </p>
-              </div>
-
-            </div>
-
-            <div v-show="way === 'ntfy'">
-              <h3 class="font-semibold">ntfy</h3>
-              <p class="mt-1 text-sm opacity-70">
-                A push notification on your phone whenever one of the things you
-                pick changes, in either direction. No chat account is needed.
-              </p>
-
-              <details class="mt-3 min-w-0 rounded-box border border-base-300">
-                <summary class="cursor-pointer px-4 py-3 text-sm font-medium">
-                  How to set up ntfy
-                </summary>
-                <div class="min-w-0 border-t border-base-300 px-4 py-3">
-                  <ol class="list-decimal space-y-1 pl-5 text-sm opacity-70">
-                    <li>
-                      Install the ntfy app on your phone, or open it in a browser.
-                    </li>
-                    <li>Subscribe to a topic, or make one with a name only you know.</li>
-                    <li>
-                      Add a topic name after the address below. A name only you
-                      know is best.
-                    </li>
-                    <li>If the topic is protected, paste its access token too.</li>
-                  </ol>
-                  <p class="mt-2 text-sm opacity-70">
-                    The topic can be on
-                    <a
-                      href="https://ntfy.sh"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      class="link"
-                    >ntfy.sh</a>
-                    or on a server you host yourself. Replace the address to use
-                    another server.
-                  </p>
-                </div>
-              </details>
-
-              <!-- The address is shown because it is what the subscriber edits;
-                   the access token is the secret, so that field stays masked. -->
-              <div class="mt-3">
-                <label for="ntfy-url" class="label-text mb-1 block text-sm font-medium">
-                  Topic URL
-                </label>
-                <label class="input w-full" :class="{ 'input-error': !!ntfyProblem }">
-                  <svg
-                    class="h-[1em] opacity-50"
-                    xmlns="http://www.w3.org/2000/svg"
-                    viewBox="0 0 24 24"
-                    aria-hidden="true"
-                  >
-                    <g
-                      stroke-linejoin="round"
-                      stroke-linecap="round"
-                      stroke-width="2.5"
-                      fill="none"
-                      stroke="currentColor"
-                    >
-                      <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
-                      <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
-                    </g>
-                  </svg>
-                  <input
-                    id="ntfy-url"
-                    v-model="ntfyURL"
-                    type="url"
-                    inputmode="url"
-                    autocomplete="off"
-                    spellcheck="false"
-                    placeholder="https://ntfy.sh/your-topic"
-                    class="grow"
-                    @focus="placeNtfyCursor"
-                    @blur="normalizeNtfyURL"
-                  />
-                </label>
-                <p v-if="ntfyProblem" class="mt-2 text-sm text-error">{{ ntfyProblem }}</p>
-                <p class="mt-2 text-sm opacity-70">
-                  The address starts from ntfy.sh; add the topic at the end. Leave
-                  it empty to stop the notifications for good.
-                </p>
-              </div>
-
-              <div class="mt-3">
-                <PasswordInput
-                  v-model="ntfyToken"
-                  label="Access token"
-                  secret="access token"
-                  autocomplete="off"
-                  placeholder="Only if the topic is protected"
-                >
-                  <p class="mt-2 text-sm opacity-70">
-                    Optional. Paste the access token that may publish to this
-                    topic. It is kept with this alert and shown masked.
-                  </p>
-                </PasswordInput>
-              </div>
-
-              <div class="mt-4 rounded-box border border-base-300">
-                <div class="flex items-center justify-between border-b border-base-300 px-5 py-3">
-                  <span class="text-sm font-medium">What to notify about</span>
-                  <StatusBadge :status="vendor.status" size="xs" />
-                </div>
-                <AlertTargets
-                  v-model:whole="whole"
-                  v-model:picked="picked"
-                  :slug="slug"
-                  :name="vendor.name"
-                  :status="vendor.status"
-                  :components="vendor.componentsList ?? []"
-                />
-              </div>
-
-              <div class="mt-3 flex flex-wrap items-center gap-3">
-                <button
-                  type="button"
-                  class="btn btn-outline btn-sm"
-                  :disabled="ntfyTrying || (!ntfyOn && !savedNtfy) || !!ntfyProblem"
-                  @click="tryNtfy"
-                >
-                  <span v-if="ntfyTrying" class="loading loading-spinner loading-xs" />
-                  Send a test notification
-                </button>
-                <span v-if="!ntfyAnswer" class="text-xs opacity-70">
-                  A notification goes to this topic now, saved or not.
-                </span>
-              </div>
-
-              <div
-                v-if="ntfyAnswer"
-                class="mt-3 rounded-box border border-base-300 bg-base-200 p-3"
-              >
-                <p class="flex flex-wrap items-center gap-2 text-sm">
-                  <span class="font-medium">What ntfy answered</span>
-                  <span
-                    class="badge badge-sm"
-                    :class="ntfyAnswer.ok ? 'badge-success' : 'badge-error'"
-                  >
-                    {{ ntfyAnswer.ok ? 'published' : 'refused' }}
-                  </span>
-                </p>
-                <p v-if="ntfyAnswer.error" class="mt-2 text-sm text-error">
-                  {{ errorSentence(ntfyAnswer.error) }}
-                </p>
-                <p v-else class="mt-2 text-sm opacity-70">
-                  The notification was published to that topic.
-                </p>
-              </div>
-
-              <div
-                v-if="ntfyDelivery?.attemptAt"
-                class="mt-3 rounded-box border border-base-300 bg-base-200 p-3"
-              >
-                <template v-if="ntfyDelivery.error">
-                  <p class="text-sm font-medium text-error">
-                    Last delivery failed
-                    <LiveAgo :at="ntfyDelivery.attemptAt" />
-                  </p>
-                  <p class="mt-1 break-words text-xs text-error">
-                    {{ errorSentence(ntfyDelivery.error) }}
-                  </p>
-                </template>
-                <p v-else class="flex items-center gap-1 text-sm">
-                  <span class="font-medium text-success">Last delivered</span>
-                  <LiveAgo :at="ntfyDelivery.successAt ?? ntfyDelivery.attemptAt" />
-                </p>
-              </div>
-            </div>
-
-            <!-- The feed is the one way here that nothing is kept for, so it has
-                 no field to save: what it is, is an address. It sits last
-                 because it is the way with nothing to set up. -->
-            <div v-show="way === 'rss'" class="w-full">
-              <h3 class="font-semibold">RSS</h3>
-              <AlertFeed class="mt-1 w-full" :slug="slug" :name="vendor.name" />
-            </div>
-          </div>
-
-          <!-- One Save writes the whole alert, so its row sits in the column of
-               the card it writes rather than across the page. The feed panel has
-               nothing to write, so the row is not there while it is open. -->
-          <div v-if="way !== 'rss'" class="md:col-start-2">
-            <div class="flex flex-wrap items-center justify-end gap-3">
-              <span v-if="saved" class="text-sm text-success">Saved</span>
-              <button
-                type="button"
-                class="btn btn-primary btn-sm"
-                :disabled="busy || nothingToTellAbout || (!anyWay && !state?.subscribed) || !!hookProblem || !!slackProblem || !!discordProblem || !!teamsProblem || !!larkProblem || !!ntfyProblem"
-                @click="save"
-              >
-                <span v-if="busy" class="loading loading-spinner loading-xs" />
-                Save
-              </button>
-            </div>
-
-            <p v-if="nothingToTellAbout" class="mt-2 text-sm opacity-70">
-              Pick at least one thing to be told about.
-            </p>
-            <p v-else-if="!anyWay && !state?.subscribed" class="mt-2 text-sm opacity-70">
-              An alert needs an address, a webhook, a chat, a Slack channel, a
-              Discord channel, a Teams channel, a Lark group or an ntfy topic to
-              arrive on.
-            </p>
+          <div class="flex flex-wrap items-center gap-2.5 lg:justify-end lg:pt-10">
+            <StatusBadge :status="vendor.status" class="badge-lg" />
           </div>
         </div>
-      </section>
-    </template>
 
-    <p v-else-if="loading" class="mt-6 text-sm opacity-70">Loading…</p>
+        <div
+          class="mt-8 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_320px] xl:grid-cols-[minmax(0,1fr)_336px]"
+        >
+          <!-- Alert builder -->
+          <div class="min-w-0">
+            <section
+              class="card overflow-hidden border border-base-300 bg-base-100 shadow-sm"
+              aria-labelledby="how-arrives-title"
+            >
+              <div
+                class="flex flex-col gap-3 border-b border-base-300/70 p-4 sm:flex-row sm:items-center sm:justify-between sm:px-5"
+              >
+                <div>
+                  <h2 id="how-arrives-title" class="text-base font-bold tracking-tight">
+                    How it arrives
+                  </h2>
+                  <p class="mt-0.5 text-xs text-base-content/45">
+                    Pick a channel on the left, then set it up on the right. Saved to this alert
+                    only.
+                  </p>
+                </div>
+                <span
+                  class="inline-flex items-center gap-1.5 text-[11px] font-medium text-base-content/40"
+                >
+                  <span class="live-dot"></span>
+                  {{ state?.subscribed ? 'Alert saved' : 'Draft alert · not saved yet' }}
+                </span>
+              </div>
+
+              <div class="grid gap-0 md:grid-cols-[14rem_minmax(0,1fr)]">
+                <!-- Channel list -->
+                <div class="border-b border-base-300/70 p-3 md:border-e md:border-b-0">
+                  <nav
+                    id="alert-ways"
+                    class="flex flex-col gap-1"
+                    aria-label="Alert channels"
+                    role="tablist"
+                    aria-orientation="vertical"
+                  >
+                    <AlertWayRow
+                      v-for="row in channelRows"
+                      :key="row.way"
+                      :label="row.label"
+                      :icon="row.icon"
+                      :active="way === row.way"
+                      :on="row.on"
+                      @select="selectWay(row.way)"
+                    />
+
+                    <div class="my-1 h-px bg-base-300/60" />
+
+                    <button
+                      id="tab-rss"
+                      type="button"
+                      class="alert-way"
+                      :class="{ 'is-active': way === 'rss' }"
+                      role="tab"
+                      :aria-selected="way === 'rss'"
+                      aria-controls="way-rss"
+                      @click="selectWay('rss')"
+                    >
+                      <AppIcon
+                        name="activity"
+                        class="size-4"
+                        :class="way === 'rss' ? 'text-primary' : 'text-base-content/45'"
+                      />
+                      <span class="min-w-0 flex-1 text-left">RSS / JSON feed</span>
+                      <span class="text-[10px] font-medium text-base-content/35">No setup</span>
+                    </button>
+                  </nav>
+
+                  <div
+                    class="mt-3 rounded-xl border border-base-300/70 bg-base-200/35 p-3 text-[11px] leading-relaxed text-base-content/50"
+                  >
+                    <p class="flex items-start gap-2">
+                      <AppIcon name="info" class="mt-0.5 size-3.5 shrink-0 text-primary" />
+                      <span>Each channel can be paused on its own without touching the others.</span>
+                    </p>
+                  </div>
+                </div>
+
+                <!-- Channel panels -->
+                <div class="min-w-0 p-4 sm:p-5">
+                  <!-- EMAIL -->
+                  <div
+                    id="way-email"
+                    v-show="way === 'email'"
+                    class="alert-panel"
+                    role="tabpanel"
+                    aria-labelledby="tab-email"
+                  >
+                    <AlertWayHead
+                      title="Email"
+                      :on="savedEmail !== ''"
+                      :paused="emailPaused"
+                      :busy="pausing === 'email'"
+                      @pause="setPaused('email', $event)"
+                    >
+                      An email each time one of the things you pick below changes, in either
+                      direction. Every email carries a link that stops them.
+                    </AlertWayHead>
+
+                    <form class="mt-4" novalidate @submit.prevent="save">
+                      <div>
+                        <label for="alert-email" class="mb-1.5 block text-sm font-medium">
+                          Email address
+                        </label>
+                        <input
+                          id="alert-email"
+                          v-model="email"
+                          type="email"
+                          class="input input-bordered h-11 w-full"
+                          placeholder="you@example.com"
+                          autocomplete="email"
+                          aria-describedby="alert-email-hint"
+                        >
+                        <p id="alert-email-hint" class="mt-1.5 text-xs text-base-content/45">
+                          Leave the address empty to stop the emails for good.
+                        </p>
+                      </div>
+
+                      <ClientOnly>
+                        <button
+                          v-if="!emailsOn && accountEmail"
+                          type="button"
+                          class="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline"
+                          @click="email = accountEmail"
+                        >
+                          Use my account address ({{ accountEmail }})
+                        </button>
+                      </ClientOnly>
+
+                      <div class="mt-5 overflow-hidden rounded-xl border border-base-300/80">
+                        <div
+                          class="flex flex-wrap items-center justify-between gap-2 border-b border-base-300/70 bg-base-200/40 px-4 py-3"
+                        >
+                          <span class="text-sm font-semibold">What to email about</span>
+                          <StatusBadge :status="vendor.status" />
+                        </div>
+                        <div class="p-3">
+                          <AlertTargets
+                            v-model:whole="whole"
+                            v-model:picked="picked"
+                            :slug="slug"
+                            :name="vendor.name"
+                            :status="vendor.status"
+                            :components="vendor.componentsList ?? []"
+                          />
+                        </div>
+                      </div>
+
+                      <AlertSaveBar
+                        :busy="busy"
+                        :saved="saved"
+                        :disabled="saveDisabled"
+                        :hint="saveHint"
+                        @save="save"
+                      />
+                    </form>
+
+                    <div v-if="saved" class="mt-4">
+                      <div class="alert alert-soft alert-success items-start rounded-xl" role="status">
+                        <AppIcon name="circle-check" class="mt-0.5 size-4 shrink-0" />
+                        <div>
+                          <p class="text-sm font-semibold text-base-content">
+                            Alert saved for {{ vendor.name }}
+                          </p>
+                          <p
+                            v-if="emailsOn"
+                            class="mt-0.5 text-xs leading-relaxed text-base-content/55"
+                          >
+                            Email alerts will go to
+                            <span class="font-semibold text-base-content">{{ email }}</span>. Every
+                            email carries a link that stops them.
+                          </p>
+                          <p v-else class="mt-0.5 text-xs leading-relaxed text-base-content/55">
+                            The changes to this alert have been saved.
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- WEBHOOK -->
+                  <div
+                    id="way-webhook"
+                    v-show="way === 'webhook'"
+                    class="alert-panel"
+                    role="tabpanel"
+                    aria-labelledby="tab-webhook"
+                  >
+                    <AlertWayHead
+                      title="Webhook"
+                      :on="savedWebhook !== ''"
+                      :paused="webhookPaused"
+                      :busy="pausing === 'webhook'"
+                      @pause="setPaused('webhook', $event)"
+                    >
+                      A call is made each time this service changes, in either direction: its own
+                      status and every component it reports.
+                    </AlertWayHead>
+
+                    <div
+                      class="tabs tabs-bordered mt-4 w-full overflow-x-auto"
+                      role="tablist"
+                      aria-label="Webhook sections"
+                    >
+                      <button
+                        id="webhook-tab-alert"
+                        type="button"
+                        role="tab"
+                        class="tab whitespace-nowrap"
+                        :class="{ 'tab-active': webhookTab === 'alert' }"
+                        :aria-selected="webhookTab === 'alert'"
+                        aria-controls="webhook-panel-alert"
+                        @click="webhookTab = 'alert'"
+                      >
+                        Alert
+                      </button>
+                      <button
+                        id="webhook-tab-sample"
+                        type="button"
+                        role="tab"
+                        class="tab whitespace-nowrap"
+                        :class="{ 'tab-active': webhookTab === 'sample' }"
+                        :aria-selected="webhookTab === 'sample'"
+                        aria-controls="webhook-panel-sample"
+                        @click="webhookTab = 'sample'"
+                      >
+                        Sample response
+                      </button>
+                      <button
+                        id="webhook-tab-log"
+                        type="button"
+                        role="tab"
+                        class="tab whitespace-nowrap"
+                        :class="{ 'tab-active': webhookTab === 'log' }"
+                        :aria-selected="webhookTab === 'log'"
+                        aria-controls="webhook-panel-log"
+                        @click="webhookTab = 'log'"
+                      >
+                        Webhook log
+                        <span v-if="calls.length" class="tab-count-badge">{{ calls.length }}</span>
+                      </button>
+                    </div>
+
+                    <div
+                      v-show="webhookTab === 'alert'"
+                      id="webhook-panel-alert"
+                      role="tabpanel"
+                      aria-labelledby="webhook-tab-alert"
+                      class="mt-4"
+                    >
+                      <fieldset class="min-w-0 rounded-xl border border-base-300/80 p-4">
+                        <legend class="px-1 text-sm font-semibold">Where and how it calls</legend>
+                        <div class="join w-full">
+                          <input
+                            v-model="hook.url"
+                            type="url"
+                            placeholder="https://example.com/hooks/downradar"
+                            aria-label="Webhook URL"
+                            class="input input-bordered join-item min-w-0 flex-1 text-sm"
+                          >
+                          <select
+                            v-model="hook.method"
+                            aria-label="Method"
+                            class="select select-bordered join-item w-24 text-sm sm:w-28"
+                          >
+                            <option>POST</option>
+                            <option>PUT</option>
+                            <option>PATCH</option>
+                          </select>
+                        </div>
+                        <p v-if="hookProblem" class="mt-2 text-xs text-error">{{ hookProblem }}</p>
+                        <p class="mt-2 text-xs text-base-content/45">
+                          Leave the URL empty to stop the calls for good.
+                        </p>
+
+                        <p class="mt-4 text-sm font-medium">Authentication</p>
+                        <div class="mt-2 flex flex-col gap-2">
+                          <label
+                            class="flex cursor-pointer items-start gap-3 rounded-xl border p-3"
+                            :class="
+                              hook.auth === 'standard'
+                                ? 'border-primary bg-primary/4'
+                                : 'border-base-300'
+                            "
+                          >
+                            <input
+                              v-model="hook.auth"
+                              type="radio"
+                              value="standard"
+                              class="radio radio-sm radio-primary mt-0.5"
+                            >
+                            <span class="text-sm">
+                              <span class="font-medium">Standard (Recommended)</span>
+                              <span
+                                class="mt-0.5 block text-xs leading-relaxed text-base-content/55"
+                              >
+                                Every call carries a signature made with a secret only you and this
+                                site know, so your end can tell a real call from anything else that
+                                finds its way there. Read the
+                                <a
+                                  class="font-medium text-primary hover:underline"
+                                  href="https://github.com/standard-webhooks/standard-webhooks/blob/main/spec/standard-webhooks.md"
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  >specification</a
+                                >.
+                              </span>
+                            </span>
+                          </label>
+                          <label
+                            class="flex cursor-pointer items-start gap-3 rounded-xl border p-3"
+                            :class="
+                              hook.auth === 'custom'
+                                ? 'border-primary bg-primary/4'
+                                : 'border-base-300'
+                            "
+                          >
+                            <input
+                              v-model="hook.auth"
+                              type="radio"
+                              value="custom"
+                              class="radio radio-sm mt-0.5"
+                            >
+                            <span class="text-sm">
+                              <span class="font-medium">Custom headers</span>
+                              <span
+                                class="mt-0.5 block text-xs leading-relaxed text-base-content/55"
+                              >
+                                Only the headers below are sent, for a service that takes a static
+                                header or a URL and cannot be changed to check a signature.
+                              </span>
+                            </span>
+                          </label>
+                        </div>
+
+                        <div
+                          v-if="hook.auth === 'standard'"
+                          class="mt-3 rounded-xl border border-base-300/80 p-3"
+                        >
+                          <div class="flex flex-wrap items-center justify-between gap-3">
+                            <div class="min-w-0">
+                              <p class="text-sm font-medium">Signing secret</p>
+                              <p class="text-xs text-base-content/50">
+                                <template v-if="hook.signed">
+                                  A secret is set. Every call is signed with it.
+                                </template>
+                                <template v-else>
+                                  No secret yet. One is needed before a signed call can go out.
+                                </template>
+                              </p>
+                            </div>
+                            <button
+                              type="button"
+                              class="btn btn-outline btn-sm border-base-300 bg-base-100"
+                              :disabled="!callsOn || !!hookProblem"
+                              @click="openSecret"
+                            >
+                              {{ hook.signed ? 'Regenerate secret' : 'Generate secret' }}
+                            </button>
+                          </div>
+                          <p v-if="!callsOn" class="mt-2 text-xs text-base-content/50">
+                            Fill in the URL first: the secret is saved with the webhook.
+                          </p>
+                        </div>
+
+                        <details
+                          v-if="hook.auth === 'standard'"
+                          class="mt-3 rounded-xl border border-base-300/80"
+                        >
+                          <summary class="cursor-pointer px-4 py-3 text-sm font-medium">
+                            What a signed call adds
+                          </summary>
+                          <div class="border-t border-base-300/70 px-4 py-3">
+                            <p class="text-xs leading-relaxed text-base-content/55">
+                              Three headers beside your own. The signature is HMAC-SHA256 over the
+                              id, the timestamp and the body, keyed with the signing secret.
+                            </p>
+                            <pre
+                              class="mt-2 overflow-x-auto rounded-lg bg-base-200 p-3 text-[11px] leading-relaxed"
+                            >webhook-id: msg_2KWPBgLlAfxdpx2AI54pPJ85f4W
+webhook-timestamp: 1674087231
+webhook-signature: v1,g0hM9SsE+OTPJTGt/tmIKtSyZlE3uFJELVlNIOLJ1OE=</pre>
+                          </div>
+                        </details>
+                      </fieldset>
+
+                      <fieldset class="mt-4 min-w-0 rounded-xl border border-base-300/80 p-4">
+                        <legend class="px-1 text-sm font-semibold">Headers</legend>
+                        <p class="text-xs leading-relaxed text-base-content/55">
+                          <template v-if="hook.auth === 'standard'">
+                            The signature is what proves a call is ours, so nothing is added here.
+                            Write whatever the service asks for, such as a key of its own.
+                          </template>
+                          <template v-else>
+                            Nothing signs a call in this mode, so these are what your end can check.
+                            Write a key of your own if the service needs one.
+                          </template>
+                        </p>
+
+                        <div class="mt-3">
+                          <AlertFieldList
+                            v-model="hook.headers"
+                            label="Headers"
+                            name-placeholder="X-Name"
+                            value-placeholder="value"
+                            add-label="Add header"
+                            :show-label="false"
+                          />
+                        </div>
+
+                        <details class="mt-3 rounded-xl border border-base-300/80">
+                          <summary class="cursor-pointer px-4 py-3 text-sm font-medium">
+                            Header placeholders
+                          </summary>
+                          <div class="border-t border-base-300/70 px-4 py-3">
+                            <p class="text-xs leading-relaxed text-base-content/55">
+                              A header value can carry these, which are filled in with what changed
+                              before the call is sent.
+                            </p>
+                            <ul class="mt-2 space-y-1 text-xs text-base-content/55">
+                              <li v-for="hint in placeholderHint" :key="hint.token">
+                                <code class="rounded bg-base-200 px-1">{{ hint.token }}</code>
+                                {{ hint.says }}
+                              </li>
+                            </ul>
+                          </div>
+                        </details>
+                      </fieldset>
+
+                      <div class="mt-4 flex flex-wrap items-center gap-3">
+                        <button
+                          type="button"
+                          class="btn btn-outline btn-sm h-9 gap-1.5 border-base-300 bg-base-100"
+                          :disabled="testing || !callsOn || !!hookProblem"
+                          @click="tryWebhook"
+                        >
+                          <span v-if="testing" class="loading loading-spinner loading-xs" />
+                          <AppIcon v-else name="zap" class="size-3.5" />
+                          Send a test call
+                        </button>
+                        <span v-if="!testResult" class="text-xs text-base-content/45">
+                          <template v-if="hookProblem">The URL above has to be fixed first.</template>
+                          <template v-else-if="callsOn">
+                            Uses the URL, method and headers above, saved or not, with a made-up
+                            change in it.
+                          </template>
+                          <template v-else>A call needs a URL above.</template>
+                        </span>
+                      </div>
+
+                      <div
+                        v-if="testResult"
+                        class="mt-3 min-w-0 rounded-xl border border-base-300/80 bg-base-200/50 p-3"
+                      >
+                        <p class="flex flex-wrap items-center gap-2 text-sm">
+                          <span class="font-medium">What the far end answered</span>
+                          <span class="badge badge-soft badge-sm" :class="statusClass(testResult.status)">
+                            {{ testResult.status ?? 'no answer' }}
+                          </span>
+                        </p>
+                        <p v-if="testResult.error" class="mt-2 text-xs text-error">
+                          {{ errorSentence(testResult.error) }}
+                        </p>
+                        <pre
+                          v-if="testResult.response"
+                          class="mt-2 max-h-48 overflow-auto rounded-lg bg-base-100 p-2.5 text-[11px] whitespace-pre-wrap text-base-content/65 break-all"
+                        >{{ testResult.response }}</pre>
+                        <p v-else-if="!testResult.error" class="mt-2 text-xs text-base-content/50">
+                          It answered with nothing.
+                        </p>
+                      </div>
+                    </div>
+
+                    <div
+                      v-show="webhookTab === 'sample'"
+                      id="webhook-panel-sample"
+                      role="tabpanel"
+                      aria-labelledby="webhook-tab-sample"
+                      class="mt-4"
+                    >
+                      <div class="flex flex-wrap items-start justify-between gap-4">
+                        <div class="min-w-0 max-w-2xl">
+                          <p class="text-sm font-medium">Response body</p>
+                          <p class="mt-1 text-xs leading-relaxed text-base-content/50">
+                            Every call has this shape, so a receiver can read the first one and
+                            know the rest. The statuses are the names this site stores them as.
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          class="btn btn-outline btn-sm h-9 shrink-0 gap-1.5 border-base-300 bg-base-100"
+                          @click="copySample"
+                        >
+                          <AppIcon name="copy" class="size-3.5" />
+                          {{ copied ? 'Copied' : 'Copy body' }}
+                        </button>
+                      </div>
+                      <div class="code-block mt-3">
+                        <div class="code-block-head">
+                          <span>json · POST</span><span>application/json</span>
+                        </div>
+                        <pre><code>{{ sample }}</code></pre>
+                      </div>
+                    </div>
+
+                    <div
+                      v-show="webhookTab === 'log'"
+                      id="webhook-panel-log"
+                      role="tabpanel"
+                      aria-labelledby="webhook-tab-log"
+                      class="mt-4"
+                    >
+                      <div
+                        v-if="!calls.length"
+                        class="rounded-xl border border-base-300/80 p-4 text-sm text-base-content/55"
+                      >
+                        No calls yet. Send a test call from the Alert tab to see what your end
+                        answers.
+                      </div>
+                      <template v-else>
+                        <div class="flex flex-wrap items-center justify-between gap-3">
+                          <h4 class="text-sm font-medium">Recent calls</h4>
+                          <span class="text-xs text-base-content/40">newest first, 20 per page</span>
+                        </div>
+                        <ul
+                          class="mt-2 divide-y divide-base-300/60 rounded-xl border border-base-300/80"
+                        >
+                          <li v-for="call in pagedCalls" :key="call.id" class="min-w-0 p-3">
+                            <div class="flex flex-wrap items-center gap-2 text-xs">
+                              <span class="badge badge-soft badge-xs" :class="statusClass(call.status)">
+                                {{ call.status ?? 'no answer' }}
+                              </span>
+                              <span class="font-medium">{{ call.method }}</span>
+                              <span class="text-base-content/40"><LocalTime :at="call.createdAt" /></span>
+                              <span v-if="call.kind === 'test'" class="badge badge-soft badge-secondary badge-xs">
+                                test
+                              </span>
+                            </div>
+                            <p v-if="call.error" class="mt-1.5 text-xs text-error">
+                              {{ errorSentence(call.error) }}
+                            </p>
+                            <pre
+                              v-if="call.response"
+                              class="mt-1.5 max-h-32 overflow-auto rounded-lg bg-base-200 p-2 text-[11px] whitespace-pre-wrap text-base-content/60 break-all"
+                            >{{ call.response }}</pre>
+                          </li>
+                        </ul>
+                        <div
+                          v-if="callPages > 1"
+                          class="mt-3 flex flex-wrap items-center justify-between gap-3"
+                        >
+                          <button
+                            type="button"
+                            class="btn btn-outline btn-xs h-7 border-base-300 bg-base-100"
+                            :disabled="currentCallPage <= 1"
+                            @click="callPage = currentCallPage - 1"
+                          >
+                            Previous
+                          </button>
+                          <span class="text-xs text-base-content/45">
+                            Page {{ currentCallPage }} of {{ callPages }}
+                          </span>
+                          <button
+                            type="button"
+                            class="btn btn-outline btn-xs h-7 border-base-300 bg-base-100"
+                            :disabled="currentCallPage >= callPages"
+                            @click="callPage = currentCallPage + 1"
+                          >
+                            Next
+                          </button>
+                        </div>
+                      </template>
+                    </div>
+
+                    <AlertSaveBar
+                      :busy="busy"
+                      :saved="saved"
+                      :disabled="saveDisabled"
+                      :hint="saveHint"
+                      @save="save"
+                    />
+                  </div>
+
+                  <!-- TELEGRAM -->
+                  <div
+                    id="way-telegram"
+                    v-show="way === 'telegram'"
+                    class="alert-panel"
+                    role="tabpanel"
+                    aria-labelledby="tab-telegram"
+                  >
+                    <AlertWayHead
+                      title="Telegram"
+                      :on="savedTelegram !== ''"
+                      :paused="telegramPaused"
+                      :busy="pausing === 'telegram'"
+                      @pause="setPaused('telegram', $event)"
+                    >
+                      A message in a chat each time one of the things you pick changes, in either
+                      direction.
+                    </AlertWayHead>
+
+                    <template v-if="telegramEnabled">
+                      <details class="mt-3 rounded-xl border border-base-300/80">
+                        <summary class="cursor-pointer px-4 py-3 text-sm font-medium">
+                          How to make a bot
+                        </summary>
+                        <div class="border-t border-base-300/70 px-4 py-3">
+                          <ol
+                            class="list-decimal space-y-1 pl-5 text-xs leading-relaxed text-base-content/55"
+                          >
+                            <li>
+                              Make a bot of your own with
+                              <span class="font-medium text-base-content/70">@BotFather</span> in
+                              Telegram, then paste the token it gives you here.
+                            </li>
+                            <li>
+                              Press Start on that bot, since a bot can only message a chat that
+                              started it.
+                            </li>
+                            <li>
+                              Get the chat's number from
+                              <span class="font-medium text-base-content/70">@userinfobot</span>.
+                              For a group, add your bot to the group first.
+                            </li>
+                          </ol>
+                        </div>
+                      </details>
+
+                      <div class="mt-3 grid gap-3 sm:grid-cols-2">
+                        <PasswordInput
+                          v-model="botToken"
+                          label="Bot token"
+                          secret="bot token"
+                          autocomplete="off"
+                          placeholder="123456789:AAH..."
+                        >
+                          <p class="mt-1.5 text-[11px] text-base-content/45">
+                            Kept with this alert; only you can see it.
+                          </p>
+                        </PasswordInput>
+                        <div>
+                          <label for="tg-chat" class="mb-1.5 block text-sm font-medium">
+                            Chat id
+                          </label>
+                          <input
+                            id="tg-chat"
+                            v-model="chat"
+                            type="text"
+                            class="input input-bordered h-10 w-full text-sm"
+                            placeholder="123456789 or -1001234567890"
+                            autocomplete="off"
+                          >
+                          <p class="mt-1.5 text-[11px] text-base-content/45">
+                            Leave empty to stop messages for good.
+                          </p>
+                        </div>
+                      </div>
+
+                      <div class="mt-3 flex flex-wrap items-center gap-3">
+                        <button
+                          type="button"
+                          class="btn btn-outline btn-sm h-9 border-base-300 bg-base-100"
+                          :disabled="trying || !chat.trim() || !botToken.trim()"
+                          @click="tryTelegram"
+                        >
+                          <span v-if="trying" class="loading loading-spinner loading-xs" />
+                          Send a test message
+                        </button>
+                        <span v-if="!testAnswer" class="text-xs text-base-content/45">
+                          A message goes to this chat now, saved or not.
+                        </span>
+                      </div>
+
+                      <div
+                        v-if="testAnswer"
+                        class="mt-3 rounded-xl border border-base-300/80 bg-base-200/50 p-3"
+                      >
+                        <p class="flex flex-wrap items-center gap-2 text-sm">
+                          <span class="font-medium">What Telegram answered</span>
+                          <span
+                            class="badge badge-soft badge-sm"
+                            :class="testAnswer.ok ? 'badge-success' : 'badge-error'"
+                          >
+                            {{ testAnswer.ok ? 'delivered' : 'refused' }}
+                          </span>
+                        </p>
+                        <p v-if="testAnswer.error" class="mt-2 text-xs text-error">
+                          {{ errorSentence(testAnswer.error) }}
+                        </p>
+                        <p v-else class="mt-1 text-xs text-base-content/55">
+                          The message arrived in that chat.
+                        </p>
+                      </div>
+                    </template>
+
+                    <p v-else class="mt-3 text-sm text-base-content/55">
+                      Telegram is not available right now, so there is nowhere for a message to go.
+                      Try again later.
+                    </p>
+
+                    <AlertSaveBar
+                      :busy="busy"
+                      :saved="saved"
+                      :disabled="saveDisabled"
+                      :hint="saveHint"
+                      @save="save"
+                    />
+                  </div>
+
+                  <!-- SLACK -->
+                  <div
+                    id="way-slack"
+                    v-show="way === 'slack'"
+                    class="alert-panel"
+                    role="tabpanel"
+                    aria-labelledby="tab-slack"
+                  >
+                    <AlertWayHead
+                      title="Slack"
+                      :on="savedSlack !== ''"
+                      :paused="slackPaused"
+                      :busy="pausing === 'slack'"
+                      @pause="setPaused('slack', $event)"
+                    >
+                      A message in a Slack channel each time one of the things you pick changes, in
+                      either direction.
+                    </AlertWayHead>
+
+                    <div
+                      v-if="slackNotice"
+                      :role="slackNotice.ok ? 'status' : 'alert'"
+                      class="alert mt-4 py-2 text-sm"
+                      :class="slackNotice.ok ? 'alert-soft alert-success' : 'alert-soft alert-error'"
+                    >
+                      <span>{{ slackNotice.text }}</span>
+                    </div>
+
+                    <div
+                      class="mt-4 flex flex-wrap items-center gap-3 rounded-xl border border-base-300/80 p-4"
+                    >
+                      <p class="min-w-0 text-sm text-base-content/55">
+                        <template v-if="slackChannel">
+                          Connected to <span class="font-medium text-base-content/75">{{ slackChannel }}</span>.
+                          Connect again to move it.
+                        </template>
+                        <template v-else>
+                          Connect a workspace to pick a channel in one click, or paste an incoming
+                          webhook URL below.
+                        </template>
+                      </p>
+                      <div class="flex flex-wrap items-center gap-2">
+                        <button
+                          type="button"
+                          class="btn btn-sm h-9 gap-1.5 border-base-300 bg-base-100"
+                          :disabled="!slackEnabled || slackNothingToPost || busy"
+                          @click="connectSlack"
+                        >
+                          <ChannelIcon kind="slack" class="size-4 shrink-0" />
+                          {{ slackChannel ? 'Change channel' : 'Add to Slack' }}
+                        </button>
+                        <button
+                          v-if="slackChannel"
+                          type="button"
+                          class="btn btn-ghost btn-sm text-error"
+                          :disabled="disconnecting || busy"
+                          @click="disconnectSlack"
+                        >
+                          <span v-if="disconnecting" class="loading loading-spinner loading-xs" />
+                          Disconnect
+                        </button>
+                      </div>
+                    </div>
+                    <p v-if="!slackEnabled" class="mt-2 text-xs text-base-content/50">
+                      Signing in to Slack is not set up on this site. Paste a webhook URL below.
+                    </p>
+                    <p v-else-if="slackNothingToPost" class="mt-2 text-xs text-error">
+                      Pick the whole service or a component first.
+                    </p>
+
+                    <details class="mt-3 rounded-xl border border-base-300/80">
+                      <summary class="cursor-pointer px-4 py-3 text-sm font-medium">
+                        How to make a webhook
+                      </summary>
+                      <div class="border-t border-base-300/70 px-4 py-3">
+                        <ol
+                          class="list-decimal space-y-1 pl-5 text-xs leading-relaxed text-base-content/55"
+                        >
+                          <li>
+                            Open
+                            <a
+                              href="https://api.slack.com/apps"
+                              class="font-medium text-primary hover:underline"
+                              target="_blank"
+                              rel="noopener"
+                            >api.slack.com/apps</a>
+                            and create an app from scratch.
+                          </li>
+                          <li>In the app, open Incoming Webhooks and switch it on.</li>
+                          <li>
+                            Add a webhook to the workspace, pick the channel, then copy the URL
+                            here.
+                          </li>
+                        </ol>
+                      </div>
+                    </details>
+
+                    <template v-if="!slackChannel">
+                      <div class="mt-3">
+                        <PasswordInput
+                          v-model="slackURL"
+                          label="Webhook URL"
+                          secret="webhook URL"
+                          autocomplete="off"
+                          placeholder="https://hooks.slack.com/services/..."
+                        >
+                          <p v-if="slackProblem" class="mt-2 text-xs text-error">{{ slackProblem }}</p>
+                          <p class="mt-1.5 text-[11px] text-base-content/45">
+                            Kept with this alert and shown masked. Leave empty to stop messages for
+                            good.
+                          </p>
+                        </PasswordInput>
+                      </div>
+                    </template>
+
+                    <div class="mt-3 flex flex-wrap items-center gap-3">
+                      <button
+                        type="button"
+                        class="btn btn-outline btn-sm h-9 border-base-300 bg-base-100"
+                        :disabled="slackTrying || (!slackOn && !savedSlack) || !!slackProblem"
+                        @click="trySlack"
+                      >
+                        <span v-if="slackTrying" class="loading loading-spinner loading-xs" />
+                        Send a test message
+                      </button>
+                      <span v-if="!slackAnswer" class="text-xs text-base-content/45">
+                        A message goes to this channel now, saved or not.
+                      </span>
+                    </div>
+
+                    <div
+                      v-if="slackAnswer"
+                      class="mt-3 rounded-xl border border-base-300/80 bg-base-200/50 p-3"
+                    >
+                      <p class="flex flex-wrap items-center gap-2 text-sm">
+                        <span class="font-medium">What Slack answered</span>
+                        <span
+                          class="badge badge-soft badge-sm"
+                          :class="slackAnswer.ok ? 'badge-success' : 'badge-error'"
+                        >
+                          {{ slackAnswer.ok ? 'delivered' : 'refused' }}
+                        </span>
+                      </p>
+                      <p v-if="slackAnswer.error" class="mt-2 text-xs text-error">
+                        {{ errorSentence(slackAnswer.error) }}
+                      </p>
+                      <p v-else class="mt-1 text-xs text-base-content/55">
+                        The message arrived in that channel.
+                      </p>
+                    </div>
+
+                    <AlertSaveBar
+                      :busy="busy"
+                      :saved="saved"
+                      :disabled="saveDisabled"
+                      :hint="saveHint"
+                      @save="save"
+                    />
+                  </div>
+
+                  <!-- DISCORD -->
+                  <div
+                    id="way-discord"
+                    v-show="way === 'discord'"
+                    class="alert-panel"
+                    role="tabpanel"
+                    aria-labelledby="tab-discord"
+                  >
+                    <AlertWayHead
+                      title="Discord"
+                      :on="savedDiscord !== ''"
+                      :paused="discordPaused"
+                      :busy="pausing === 'discord'"
+                      @pause="setPaused('discord', $event)"
+                    >
+                      A post in a Discord channel whenever one of the things you pick changes, in
+                      either direction.
+                    </AlertWayHead>
+
+                    <div
+                      v-if="discordNotice"
+                      :role="discordNotice.ok ? 'status' : 'alert'"
+                      class="alert mt-4 py-2 text-sm"
+                      :class="discordNotice.ok ? 'alert-soft alert-success' : 'alert-soft alert-error'"
+                    >
+                      <span>{{ discordNotice.text }}</span>
+                    </div>
+
+                    <div
+                      class="mt-4 flex flex-wrap items-center gap-3 rounded-xl border border-base-300/80 p-4"
+                    >
+                      <p class="min-w-0 text-sm text-base-content/55">
+                        <template v-if="discordChannel">
+                          Connected to <span class="font-medium text-base-content/75">Discord</span>.
+                          Connect again to move it.
+                        </template>
+                        <template v-else>
+                          Connect Discord to pick a channel, or paste an incoming webhook URL.
+                        </template>
+                      </p>
+                      <div class="flex flex-wrap items-center gap-2">
+                        <button
+                          type="button"
+                          class="btn btn-sm h-9 gap-1.5 border-base-300 bg-base-100"
+                          :disabled="!discordEnabled || discordNothingToPost || busy"
+                          @click="connectDiscord"
+                        >
+                          <ChannelIcon kind="discord" class="size-4 shrink-0" />
+                          {{ discordChannel ? 'Change channel' : 'Add to Discord' }}
+                        </button>
+                        <button
+                          v-if="discordChannel"
+                          type="button"
+                          class="btn btn-ghost btn-sm text-error"
+                          :disabled="discordDisconnecting || busy"
+                          @click="disconnectDiscord"
+                        >
+                          <span
+                            v-if="discordDisconnecting"
+                            class="loading loading-spinner loading-xs"
+                          />
+                          Disconnect
+                        </button>
+                      </div>
+                    </div>
+                    <p v-if="!discordEnabled" class="mt-2 text-xs text-base-content/50">
+                      Adding to Discord is not set up on this site. Paste a webhook URL below.
+                    </p>
+                    <p v-else-if="discordNothingToPost" class="mt-2 text-xs text-error">
+                      Pick the whole service or a component first.
+                    </p>
+
+                    <details class="mt-3 rounded-xl border border-base-300/80">
+                      <summary class="cursor-pointer px-4 py-3 text-sm font-medium">
+                        How to make a webhook
+                      </summary>
+                      <div class="border-t border-base-300/70 px-4 py-3">
+                        <ol
+                          class="list-decimal space-y-1 pl-5 text-xs leading-relaxed text-base-content/55"
+                        >
+                          <li>
+                            Open the channel's settings in Discord and choose
+                            <span class="font-medium text-base-content/70">Integrations</span>.
+                          </li>
+                          <li>
+                            Open <span class="font-medium text-base-content/70">Webhooks</span> and
+                            press <span class="font-medium text-base-content/70">New Webhook</span>.
+                          </li>
+                          <li>Pick the channel, copy the webhook URL, and paste it here.</li>
+                        </ol>
+                      </div>
+                    </details>
+
+                    <template v-if="!discordChannel">
+                      <div class="mt-3">
+                        <PasswordInput
+                          v-model="discordURL"
+                          label="Webhook URL"
+                          secret="webhook URL"
+                          autocomplete="off"
+                          placeholder="https://discord.com/api/webhooks/..."
+                        >
+                          <p v-if="discordProblem" class="mt-2 text-xs text-error">
+                            {{ discordProblem }}
+                          </p>
+                          <p class="mt-1.5 text-[11px] text-base-content/45">
+                            Kept with this alert and shown masked. Leave empty to stop messages for
+                            good.
+                          </p>
+                        </PasswordInput>
+                      </div>
+                    </template>
+
+                    <div class="mt-3 flex flex-wrap items-center gap-3">
+                      <button
+                        type="button"
+                        class="btn btn-outline btn-sm h-9 border-base-300 bg-base-100"
+                        :disabled="discordTrying || (!discordOn && !savedDiscord) || !!discordProblem"
+                        @click="tryDiscord"
+                      >
+                        <span v-if="discordTrying" class="loading loading-spinner loading-xs" />
+                        Send a test message
+                      </button>
+                      <span v-if="!discordAnswer" class="text-xs text-base-content/45">
+                        A message goes to this channel now, saved or not.
+                      </span>
+                    </div>
+
+                    <div
+                      v-if="discordAnswer"
+                      class="mt-3 rounded-xl border border-base-300/80 bg-base-200/50 p-3"
+                    >
+                      <p class="flex flex-wrap items-center gap-2 text-sm">
+                        <span class="font-medium">What Discord answered</span>
+                        <span
+                          class="badge badge-soft badge-sm"
+                          :class="discordAnswer.ok ? 'badge-success' : 'badge-error'"
+                        >
+                          {{ discordAnswer.ok ? 'delivered' : 'refused' }}
+                        </span>
+                      </p>
+                      <p v-if="discordAnswer.error" class="mt-2 text-xs text-error">
+                        {{ errorSentence(discordAnswer.error) }}
+                      </p>
+                      <p v-else class="mt-1 text-xs text-base-content/55">
+                        The message arrived in that channel.
+                      </p>
+                    </div>
+
+                    <AlertSaveBar
+                      :busy="busy"
+                      :saved="saved"
+                      :disabled="saveDisabled"
+                      :hint="saveHint"
+                      @save="save"
+                    />
+                  </div>
+
+                  <!-- TEAMS -->
+                  <div
+                    id="way-teams"
+                    v-show="way === 'teams'"
+                    class="alert-panel"
+                    role="tabpanel"
+                    aria-labelledby="tab-teams"
+                  >
+                    <AlertWayHead
+                      title="Microsoft Teams"
+                      :on="savedTeams !== ''"
+                      :paused="teamsPaused"
+                      :busy="pausing === 'teams'"
+                      @pause="setPaused('teams', $event)"
+                    >
+                      A card in a Teams channel or chat whenever one of the things you pick changes,
+                      in either direction. Teams delivers it through a Workflows webhook; the old
+                      Office 365 connectors are retired.
+                    </AlertWayHead>
+
+                    <details class="mt-3 rounded-xl border border-base-300/80">
+                      <summary class="cursor-pointer px-4 py-3 text-sm font-medium">
+                        How to make a Workflows webhook
+                      </summary>
+                      <div class="border-t border-base-300/70 px-4 py-3">
+                        <ol
+                          class="list-decimal space-y-1 pl-5 text-xs leading-relaxed text-base-content/55"
+                        >
+                          <li>Open the channel's More options (...) and choose Workflows.</li>
+                          <li>Pick a template such as "Send webhook alerts to a channel".</li>
+                          <li>Choose the channel, save, and copy the webhook URL.</li>
+                        </ol>
+                      </div>
+                    </details>
+
+                    <div class="mt-3">
+                      <PasswordInput
+                        v-model="teamsURL"
+                        label="Webhook URL"
+                        secret="webhook URL"
+                        autocomplete="off"
+                        placeholder="https://prod-....logic.azure.com/workflows/..."
+                      >
+                        <p v-if="teamsProblem" class="mt-2 text-xs text-error">{{ teamsProblem }}</p>
+                        <p class="mt-1.5 text-[11px] text-base-content/45">
+                          Kept with this alert and shown masked. Leave empty to stop the cards for
+                          good.
+                        </p>
+                      </PasswordInput>
+                    </div>
+
+                    <div class="mt-3 flex flex-wrap items-center gap-3">
+                      <button
+                        type="button"
+                        class="btn btn-outline btn-sm h-9 border-base-300 bg-base-100"
+                        :disabled="teamsTrying || (!teamsOn && !savedTeams) || !!teamsProblem"
+                        @click="tryTeams"
+                      >
+                        <span v-if="teamsTrying" class="loading loading-spinner loading-xs" />
+                        Send a test message
+                      </button>
+                      <span v-if="!teamsAnswer" class="text-xs text-base-content/45">
+                        A card goes to this workflow now, saved or not.
+                      </span>
+                    </div>
+
+                    <div
+                      v-if="teamsAnswer"
+                      class="mt-3 rounded-xl border border-base-300/80 bg-base-200/50 p-3"
+                    >
+                      <p class="flex flex-wrap items-center gap-2 text-sm">
+                        <span class="font-medium">What Teams answered</span>
+                        <span
+                          class="badge badge-soft badge-sm"
+                          :class="teamsAnswer.ok ? 'badge-success' : 'badge-error'"
+                        >
+                          {{ teamsAnswer.ok ? 'delivered' : 'refused' }}
+                        </span>
+                      </p>
+                      <p v-if="teamsAnswer.error" class="mt-2 text-xs text-error">
+                        {{ errorSentence(teamsAnswer.error) }}
+                      </p>
+                      <p v-else class="mt-1 text-xs text-base-content/55">
+                        The card arrived in that channel or chat.
+                      </p>
+                    </div>
+
+                    <AlertSaveBar
+                      :busy="busy"
+                      :saved="saved"
+                      :disabled="saveDisabled"
+                      :hint="saveHint"
+                      @save="save"
+                    />
+                  </div>
+
+                  <!-- LARK -->
+                  <div
+                    id="way-lark"
+                    v-show="way === 'lark'"
+                    class="alert-panel"
+                    role="tabpanel"
+                    aria-labelledby="tab-lark"
+                  >
+                    <AlertWayHead
+                      title="Lark"
+                      :on="savedLark !== ''"
+                      :paused="larkPaused"
+                      :busy="pausing === 'lark'"
+                      @pause="setPaused('lark', $event)"
+                    >
+                      A card in a Lark group whenever one of the things you pick changes, in either
+                      direction.
+                    </AlertWayHead>
+
+                    <details class="mt-3 rounded-xl border border-base-300/80">
+                      <summary class="cursor-pointer px-4 py-3 text-sm font-medium">
+                        How to make a custom bot
+                      </summary>
+                      <div class="border-t border-base-300/70 px-4 py-3">
+                        <ol
+                          class="list-decimal space-y-1 pl-5 text-xs leading-relaxed text-base-content/55"
+                        >
+                          <li>
+                            In the Lark group, open Settings, then Bots, and add a
+                            <span class="font-medium text-base-content/70">Custom Bot</span>.
+                          </li>
+                          <li>Copy the webhook URL the bot gives you and paste it here.</li>
+                          <li>
+                            If the bot uses signature verification, copy its secret too.
+                          </li>
+                        </ol>
+                      </div>
+                    </details>
+
+                    <div class="mt-3 grid gap-3 sm:grid-cols-2">
+                      <PasswordInput
+                        v-model="larkURL"
+                        label="Webhook URL"
+                        secret="webhook URL"
+                        autocomplete="off"
+                        placeholder="https://open.larksuite.com/open-apis/bot/v2/hook/..."
+                      >
+                        <p v-if="larkProblem" class="mt-2 text-xs text-error">{{ larkProblem }}</p>
+                      </PasswordInput>
+                      <PasswordInput
+                        v-model="larkSecret"
+                        label="Signing secret"
+                        secret="signing secret"
+                        autocomplete="off"
+                        placeholder="Only if the bot requires a signed request"
+                      >
+                        <p class="mt-1.5 text-[11px] text-base-content/45">
+                          Optional. Kept with this alert and shown masked.
+                        </p>
+                      </PasswordInput>
+                    </div>
+
+                    <div class="mt-3 flex flex-wrap items-center gap-3">
+                      <button
+                        type="button"
+                        class="btn btn-outline btn-sm h-9 border-base-300 bg-base-100"
+                        :disabled="larkTrying || (!larkOn && !savedLark) || !!larkProblem"
+                        @click="tryLark"
+                      >
+                        <span v-if="larkTrying" class="loading loading-spinner loading-xs" />
+                        Send a test message
+                      </button>
+                      <span v-if="!larkAnswer" class="text-xs text-base-content/45">
+                        A message goes to this group now, saved or not.
+                      </span>
+                    </div>
+
+                    <div
+                      v-if="larkAnswer"
+                      class="mt-3 rounded-xl border border-base-300/80 bg-base-200/50 p-3"
+                    >
+                      <p class="flex flex-wrap items-center gap-2 text-sm">
+                        <span class="font-medium">What Lark answered</span>
+                        <span
+                          class="badge badge-soft badge-sm"
+                          :class="larkAnswer.ok ? 'badge-success' : 'badge-error'"
+                        >
+                          {{ larkAnswer.ok ? 'delivered' : 'refused' }}
+                        </span>
+                        <span v-if="larkAnswer.code" class="badge badge-soft badge-secondary badge-sm">
+                          code {{ larkAnswer.code }}
+                        </span>
+                      </p>
+                      <p v-if="larkAnswer.error" class="mt-2 text-xs text-error">
+                        {{ errorSentence(larkAnswer.error) }}
+                      </p>
+                      <p v-else class="mt-1 text-xs text-base-content/55">
+                        The message arrived in that group.
+                      </p>
+                    </div>
+
+                    <div
+                      v-if="larkDelivery?.attemptAt"
+                      class="mt-3 rounded-xl border border-base-300/80 bg-base-200/50 p-3"
+                    >
+                      <template v-if="larkDelivery.error">
+                        <p class="text-sm font-medium text-error">
+                          Last delivery failed <LiveAgo :at="larkDelivery.attemptAt" />
+                        </p>
+                        <p class="mt-1 text-xs break-words text-error">
+                          {{ errorSentence(larkDelivery.error) }}
+                        </p>
+                      </template>
+                      <p v-else class="flex items-center gap-1 text-sm">
+                        <span class="font-medium text-success">Last delivered</span>
+                        <LiveAgo :at="larkDelivery.successAt ?? larkDelivery.attemptAt" />
+                      </p>
+                    </div>
+
+                    <AlertSaveBar
+                      :busy="busy"
+                      :saved="saved"
+                      :disabled="saveDisabled"
+                      :hint="saveHint"
+                      @save="save"
+                    />
+                  </div>
+
+                  <!-- NTFY -->
+                  <div
+                    id="way-ntfy"
+                    v-show="way === 'ntfy'"
+                    class="alert-panel"
+                    role="tabpanel"
+                    aria-labelledby="tab-ntfy"
+                  >
+                    <AlertWayHead
+                      title="ntfy"
+                      :on="savedNtfy !== ''"
+                      :paused="ntfyPaused"
+                      :busy="pausing === 'ntfy'"
+                      @pause="setPaused('ntfy', $event)"
+                    >
+                      A push notification on your phone whenever one of the things you pick changes,
+                      in either direction. No chat account is needed.
+                    </AlertWayHead>
+
+                    <details class="mt-3 rounded-xl border border-base-300/80">
+                      <summary class="cursor-pointer px-4 py-3 text-sm font-medium">
+                        How to set up ntfy
+                      </summary>
+                      <div class="border-t border-base-300/70 px-4 py-3">
+                        <ol
+                          class="list-decimal space-y-1 pl-5 text-xs leading-relaxed text-base-content/55"
+                        >
+                          <li>Install the ntfy app on your phone, or open it in a browser.</li>
+                          <li>Subscribe to a topic, or make one with a name only you know.</li>
+                          <li>
+                            Add a topic name after the address below. A name only you know is best.
+                          </li>
+                          <li>If the topic is protected, paste its access token too.</li>
+                        </ol>
+                      </div>
+                    </details>
+
+                    <div class="mt-3 grid gap-3 sm:grid-cols-2">
+                      <div>
+                        <label for="ntfy-url" class="mb-1.5 block text-sm font-medium">
+                          Topic URL
+                        </label>
+                        <input
+                          id="ntfy-url"
+                          v-model="ntfyURL"
+                          type="url"
+                          inputmode="url"
+                          autocomplete="off"
+                          spellcheck="false"
+                          class="input input-bordered h-10 w-full text-sm"
+                          placeholder="https://ntfy.sh/your-topic"
+                          @focus="placeNtfyCursor"
+                          @blur="normalizeNtfyURL"
+                        >
+                        <p v-if="ntfyProblem" class="mt-1.5 text-xs text-error">{{ ntfyProblem }}</p>
+                        <p class="mt-1.5 text-[11px] text-base-content/45">
+                          Add the topic at the end. Leave empty to stop notifications.
+                        </p>
+                      </div>
+                      <PasswordInput
+                        v-model="ntfyToken"
+                        label="Access token"
+                        secret="access token"
+                        autocomplete="off"
+                        placeholder="Only if the topic is protected"
+                      >
+                        <p class="mt-1.5 text-[11px] text-base-content/45">
+                          Optional. Kept with this alert and shown masked.
+                        </p>
+                      </PasswordInput>
+                    </div>
+
+                    <div class="mt-3 flex flex-wrap items-center gap-3">
+                      <button
+                        type="button"
+                        class="btn btn-outline btn-sm h-9 border-base-300 bg-base-100"
+                        :disabled="ntfyTrying || (!ntfyOn && !savedNtfy) || !!ntfyProblem"
+                        @click="tryNtfy"
+                      >
+                        <span v-if="ntfyTrying" class="loading loading-spinner loading-xs" />
+                        Send a test notification
+                      </button>
+                      <span v-if="!ntfyAnswer" class="text-xs text-base-content/45">
+                        A notification goes to this topic now, saved or not.
+                      </span>
+                    </div>
+
+                    <div
+                      v-if="ntfyAnswer"
+                      class="mt-3 rounded-xl border border-base-300/80 bg-base-200/50 p-3"
+                    >
+                      <p class="flex flex-wrap items-center gap-2 text-sm">
+                        <span class="font-medium">What ntfy answered</span>
+                        <span
+                          class="badge badge-soft badge-sm"
+                          :class="ntfyAnswer.ok ? 'badge-success' : 'badge-error'"
+                        >
+                          {{ ntfyAnswer.ok ? 'published' : 'refused' }}
+                        </span>
+                      </p>
+                      <p v-if="ntfyAnswer.error" class="mt-2 text-xs text-error">
+                        {{ errorSentence(ntfyAnswer.error) }}
+                      </p>
+                      <p v-else class="mt-1 text-xs text-base-content/55">
+                        The notification was published to that topic.
+                      </p>
+                    </div>
+
+                    <div
+                      v-if="ntfyDelivery?.attemptAt"
+                      class="mt-3 rounded-xl border border-base-300/80 bg-base-200/50 p-3"
+                    >
+                      <template v-if="ntfyDelivery.error">
+                        <p class="text-sm font-medium text-error">
+                          Last delivery failed <LiveAgo :at="ntfyDelivery.attemptAt" />
+                        </p>
+                        <p class="mt-1 text-xs break-words text-error">
+                          {{ errorSentence(ntfyDelivery.error) }}
+                        </p>
+                      </template>
+                      <p v-else class="flex items-center gap-1 text-sm">
+                        <span class="font-medium text-success">Last delivered</span>
+                        <LiveAgo :at="ntfyDelivery.successAt ?? ntfyDelivery.attemptAt" />
+                      </p>
+                    </div>
+
+                    <AlertSaveBar
+                      :busy="busy"
+                      :saved="saved"
+                      :disabled="saveDisabled"
+                      :hint="saveHint"
+                      @save="save"
+                    />
+                  </div>
+
+                  <!-- RSS -->
+                  <div
+                    id="way-rss"
+                    v-show="way === 'rss'"
+                    class="alert-panel w-full"
+                    role="tabpanel"
+                    aria-labelledby="tab-rss"
+                  >
+                    <h3 class="text-base font-bold tracking-tight">RSS / JSON feed</h3>
+                    <AlertFeed class="mt-1 w-full" :slug="slug" :name="vendor.name" />
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            <!-- How alerts work -->
+            <section class="mt-5 grid gap-4 sm:grid-cols-3" aria-label="How alerts work">
+              <div class="card border border-base-300 bg-base-100 shadow-sm">
+                <div class="card-body p-4">
+                  <span class="grid size-9 place-items-center rounded-xl bg-primary/10 text-primary">
+                    <AppIcon name="activity" class="size-[18px]" />
+                  </span>
+                  <h3 class="mt-3 text-sm font-bold tracking-tight">1 · Status changes</h3>
+                  <p class="mt-1 text-xs leading-relaxed text-base-content/50">
+                    We check {{ isMonitor ? 'this monitor' : vendor.name }} every
+                    {{ pollMinutes }} minutes by default{{ isMonitor ? '' : ', and every 5 minutes while an incident is open' }}.
+                    The interval can be changed per service or profile; a change in either
+                    direction triggers the alert.
+                  </p>
+                </div>
+              </div>
+              <div class="card border border-base-300 bg-base-100 shadow-sm">
+                <div class="card-body p-4">
+                  <span class="grid size-9 place-items-center rounded-xl bg-primary/10 text-primary">
+                    <AppIcon name="bell-ring" class="size-[18px]" />
+                  </span>
+                  <h3 class="mt-3 text-sm font-bold tracking-tight">2 · One clear message</h3>
+                  <p class="mt-1 text-xs leading-relaxed text-base-content/50">
+                    The alert names the service, what changed and links to the detail page and
+                    incident. No duplicate emails for the same state.
+                  </p>
+                </div>
+              </div>
+              <div class="card border border-base-300 bg-base-100 shadow-sm">
+                <div class="card-body p-4">
+                  <span class="grid size-9 place-items-center rounded-xl bg-primary/10 text-primary">
+                    <AppIcon name="shield" class="size-[18px]" />
+                  </span>
+                  <h3 class="mt-3 text-sm font-bold tracking-tight">3 · You stay in control</h3>
+                  <p class="mt-1 text-xs leading-relaxed text-base-content/50">
+                    Every email carries a one-click unsubscribe link. Clear an address or webhook
+                    URL to stop that channel for good.
+                  </p>
+                </div>
+              </div>
+            </section>
+          </div>
+
+          <!-- Sidebar -->
+          <aside class="space-y-5 lg:sticky lg:top-24" aria-label="Alert details and service context">
+            <div class="card border border-base-300 bg-base-100 shadow-sm">
+              <div class="card-body p-5">
+                <h2 class="text-sm font-bold tracking-tight">Alert context</h2>
+                <div class="mt-3">
+                  <div class="glance-row">
+                    <span class="text-base-content/45">Service</span>
+                    <span class="text-right font-medium">{{ vendor.name }}</span>
+                  </div>
+                  <div class="glance-row">
+                    <span class="text-base-content/45">Current status</span>
+                    <StatusBadge :status="vendor.status" />
+                  </div>
+                  <div class="glance-row">
+                    <span class="text-base-content/45">Active incident</span>
+                    <span class="text-right font-medium">
+                      <template v-if="openIncidents.length">
+                        {{ openIncidents.length }} · {{ latestOpenIncident?.status ?? 'open' }}
+                      </template>
+                      <template v-else>None</template>
+                    </span>
+                  </div>
+                  <div class="glance-row">
+                    <span class="text-base-content/45">Components</span>
+                    <span class="text-right font-medium">
+                      <template v-if="componentTotal">
+                        {{ operationalCount }} of {{ componentTotal }} operational
+                      </template>
+                      <template v-else>None reported</template>
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="alerts-card card border border-base-300 shadow-sm">
+              <div class="card-body p-5">
+                <div class="flex items-center gap-3">
+                  <span class="grid size-9 place-items-center rounded-xl bg-primary/10 text-primary">
+                    <AppIcon name="info" class="size-[18px]" />
+                  </span>
+                  <div>
+                    <h2 class="text-sm font-bold tracking-tight">Manage or unsubscribe</h2>
+                    <p class="mt-0.5 text-xs text-base-content/45">
+                      Everything here is saved to your account.
+                    </p>
+                  </div>
+                </div>
+                <ul class="mt-3 space-y-2.5 text-xs leading-relaxed text-base-content/55">
+                  <li class="flex items-start gap-2">
+                    <AppIcon name="check" class="mt-0.5 size-3.5 shrink-0 text-success" />
+                    <span>
+                      <strong class="font-semibold text-base-content/70">One-click stop:</strong>
+                      every email has a link that pauses or ends the alert.
+                    </span>
+                  </li>
+                  <li class="flex items-start gap-2">
+                    <AppIcon name="check" class="mt-0.5 size-3.5 shrink-0 text-success" />
+                    <span>
+                      <strong class="font-semibold text-base-content/70">Edit anytime:</strong>
+                      come back to this page to change the address, channels or what you watch.
+                    </span>
+                  </li>
+                  <li class="flex items-start gap-2">
+                    <AppIcon name="check" class="mt-0.5 size-3.5 shrink-0 text-success" />
+                    <span>
+                      <strong class="font-semibold text-base-content/70">Nothing shared:</strong>
+                      your address is used only to deliver alerts for this service.
+                    </span>
+                  </li>
+                </ul>
+                <NuxtLink
+                  to="/alerts"
+                  class="btn btn-outline btn-sm mt-4 w-full gap-1.5 border-base-300 bg-base-100"
+                >
+                  <AppIcon name="bell" class="size-3.5" />Manage your alerts
+                </NuxtLink>
+              </div>
+            </div>
+
+            <div v-if="siblings.length" class="card border border-base-300 bg-base-100 shadow-sm">
+              <div class="card-body p-5">
+                <h2 class="text-sm font-bold tracking-tight">Alerts for other services</h2>
+                <p class="mt-1 text-xs text-base-content/45">
+                  Each service has its own alert and its own settings.
+                </p>
+                <div class="mt-2">
+                  <NuxtLink
+                    v-for="service in siblings"
+                    :key="service.slug"
+                    :to="`/alerts/${service.slug}#email`"
+                    class="sidebar-link-row"
+                  >
+                    <span class="min-w-0">
+                      <span class="block text-sm font-semibold">{{ service.name }}</span>
+                      <span
+                        v-if="regionCode(service.name)"
+                        class="mt-0.5 block font-mono text-[10px] text-base-content/35"
+                      >
+                        {{ regionCode(service.name) }}
+                      </span>
+                    </span>
+                    <StatusBadge :status="service.status" size="xs" />
+                  </NuxtLink>
+                </div>
+              </div>
+            </div>
+
+            <div
+              class="rounded-xl border border-base-300/70 bg-base-100/50 p-4 text-[11px] leading-relaxed text-base-content/45"
+            >
+              <p class="flex items-start gap-2">
+                <AppIcon name="info" class="mt-0.5 size-3.5 shrink-0" />
+                <span>
+                  Your alert settings live on your account. Open
+                  <NuxtLink to="/alerts" class="text-primary hover:underline">Your alerts</NuxtLink>
+                  to pause, resume or remove them at any time.
+                </span>
+              </p>
+            </div>
+          </aside>
+        </div>
+      </template>
+
+      <p v-else-if="loading" class="mt-6 flex items-center gap-2 text-sm text-base-content/55">
+        <span class="loading loading-spinner loading-xs" />Loading…
+      </p>
+    </div>
 
     <WebhookSecretDialog
       v-if="secretOpen"
