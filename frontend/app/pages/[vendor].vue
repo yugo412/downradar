@@ -4,6 +4,7 @@ import type { AdminService, VendorDetail } from '~/types/api'
 const { user, loaded, canManageServices, isAdmin } = useAuth()
 
 const route = useRoute()
+const router = useRouter()
 const slug = computed(() => String(route.params.vendor ?? ''))
 
 const { data: vendor, error, refresh } = await useFetch<VendorDetail>(
@@ -60,6 +61,65 @@ watch(
   },
   { immediate: true },
 )
+
+const openIncidents = computed(() =>
+  (vendor.value?.incidents ?? []).filter((incident) => !incident.resolvedAt),
+)
+const latestOpenIncident = computed(() => openIncidents.value[0] ?? null)
+
+const region = computed(() => regionCode(vendor.value?.name ?? ''))
+const displayName = computed(() => nameWithoutRegion(vendor.value?.name ?? ''))
+
+// The stats row says what the header does not: how the components divide, and
+// when the page was last read. The header already carries the total and the
+// status, so neither is repeated here.
+const componentList = computed(() => vendor.value?.componentsList ?? [])
+const componentTotal = computed(
+  () => componentList.value.length || vendor.value?.components || 0,
+)
+const operationalCount = computed(
+  () => componentList.value.filter((component) => component.status === 'ok').length,
+)
+const maintenanceCount = computed(
+  () => componentList.value.filter((component) => component.status === 'maintenance').length,
+)
+const degradedCount = computed(() =>
+  Math.max(0, componentTotal.value - operationalCount.value - maintenanceCount.value),
+)
+const componentBreakdown = computed(() => {
+  const parts: string[] = []
+  if (degradedCount.value) parts.push(`${degradedCount.value} degraded`)
+  if (maintenanceCount.value) parts.push(`${maintenanceCount.value} maintenance`)
+  if (!parts.length) parts.push('All components operational')
+  return parts.join(' · ')
+})
+
+const pollMinutes = computed(() => {
+  const seconds = vendor.value?.pollIntervalSeconds ?? 900
+  return Math.max(1, Math.round(seconds / 60))
+})
+const pollNote = computed(() => {
+  if (vendor.value?.paused) return isMonitor.value ? 'Checks paused' : 'Polling paused'
+  if (isMonitor.value) return `Every ${pollMinutes.value} min`
+  return 'Every 15 min, 5 min during an incident'
+})
+
+// The source is shown the way a person says it: the protocol is what the link
+// carries, not what the label has to repeat.
+const sourceLabel = computed(() => {
+  const raw = vendor.value?.url ?? ''
+  if (!raw) return ''
+  try {
+    const parsed = new URL(raw)
+    return parsed.host + (parsed.pathname === '/' ? '' : parsed.pathname)
+  } catch {
+    return raw.replace(/^https?:\/\//i, '').replace(/\/+$/, '')
+  }
+})
+
+function showIncidents() {
+  void router.replace({ query: { ...route.query, tab: 'incidents' } })
+}
 
 const editing = ref(false)
 
@@ -214,113 +274,300 @@ if (vendor.value) {
     )
   }
 }
-
 </script>
 
 <template>
-  <div class="mx-auto max-w-6xl px-4 py-8">
-    <div class="breadcrumbs text-sm" aria-label="Breadcrumb">
-      <ul>
-        <li><NuxtLink to="/services">All services</NuxtLink></li>
-        <li v-if="vendor.group">
-          <NuxtLink :to="`/groups/${vendor.group.slug}`">{{ vendor.group.name }}</NuxtLink>
-        </li>
-        <li>{{ vendor.name }}</li>
-      </ul>
+  <div>
+    <div class="border-b border-base-300/70 bg-base-100/65">
+      <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+        <nav
+          class="breadcrumbs overflow-x-auto py-2.5 text-xs text-base-content/45"
+          aria-label="Breadcrumb"
+        >
+          <ul class="flex items-center gap-1 whitespace-nowrap">
+            <li>
+              <NuxtLink
+                to="/"
+                class="inline-flex items-center gap-1.5 transition-colors hover:text-primary"
+              >
+                <AppIcon name="activity" class="size-3.5" />Overview
+              </NuxtLink>
+            </li>
+            <li class="text-base-content/20">
+              <AppIcon name="chevron-right" class="size-3.5" />
+            </li>
+            <li v-if="vendor?.group">
+              <NuxtLink
+                :to="`/groups/${vendor.group.slug}`"
+                class="transition-colors hover:text-primary"
+              >
+                {{ vendor.group.name }}
+              </NuxtLink>
+            </li>
+            <li v-else>
+              <NuxtLink to="/services" class="transition-colors hover:text-primary">
+                Services
+              </NuxtLink>
+            </li>
+            <li class="text-base-content/20">
+              <AppIcon name="chevron-right" class="size-3.5" />
+            </li>
+            <li aria-current="page" class="font-medium text-base-content/70">
+              {{ vendor?.name ?? 'Service' }}
+            </li>
+          </ul>
+        </nav>
+      </div>
     </div>
 
-    <div v-if="error" role="alert" class="alert alert-error mt-6">
-      <span>This service could not be loaded right now. The API may be restarting.</span>
-    </div>
-
-    <template v-else-if="vendor">
-      <header class="mt-4 mb-8 flex flex-wrap items-start justify-between gap-4">
-        <div class="min-w-0">
-          <div class="flex items-center gap-3">
-            <VendorLogo :src="vendor.logoUrl" :name="vendor.name" :size="36" />
-            <h1 class="text-2xl font-bold tracking-tight sm:text-3xl">
-              Is {{ vendor.name }} down right now?
-            </h1>
-          </div>
-        </div>
-        <div class="flex w-full items-center justify-between gap-2 sm:w-auto sm:justify-end">
-          <AlertBell
-            :slug="vendor.slug"
-            :name="vendor.name"
-            :status="vendor.status"
-            :components="vendor.componentsList ?? []"
-          />
-          <!-- The status is what the page is about, so on a narrow screen where
-               this row drops below the title it reads first, before the actions.
-               From md up the whole row sits to the right and the badge goes back
-               to the end of it. -->
-          <StatusBadge :status="vendor.status" class="order-first md:order-none" />
-          <ClientOnly>
-            <DetailMenu
-              :name="vendor.name"
-              :paused="Boolean(vendor.paused)"
-              :pinned="Boolean(vendor.pinned)"
-              :can-edit="canEdit"
-              :can-pause="canPause"
-              :can-pin="canPin"
-              :can-remove="canRemove"
-              :pause-label="pauseLabel"
-              :pausing="pausing"
-              :pinning="pinning"
-              @edit="editing = true"
-              @pause="togglePolling"
-              @pin="togglePin"
-              @remove="removing = true"
-            />
-          </ClientOnly>
-        </div>
-      </header>
-
-      <p v-if="pauseError || pinError" role="alert" class="alert alert-error mb-4">
-        {{ pauseError || pinError }}
-      </p>
-
-      <div v-if="vendor.paused" role="status" class="alert alert-warning mb-8">
-        <span>
-          <template v-if="vendor.kind === 'monitor'">
-            Checks are paused for this monitor. The status below is the last known state and may
-            be out of date.
-          </template>
-          <template v-else>
-            Polling is paused for this service. The status below is the last known state and may
-            be out of date.
-          </template>
-        </span>
+    <div class="mx-auto max-w-7xl px-4 pt-6 pb-16 sm:px-6 lg:px-8">
+      <div v-if="error" role="alert" class="alert alert-error">
+        <span>This service could not be loaded right now. The API may be restarting.</span>
       </div>
 
-      <VendorStatus :vendor="vendor" :owner-id="ownerId" />
+      <template v-else-if="vendor">
+        <!-- The logo sits above the title on a narrow screen and beside it from sm
+             up, so the name keeps the width it needs on a phone. -->
+        <header class="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
+          <div class="min-w-0">
+            <div class="flex flex-col gap-3.5 sm:flex-row sm:items-start sm:gap-4">
+              <VendorLogo :src="vendor.logoUrl" :name="vendor.name" :size="56" />
+              <div class="min-w-0 flex-1">
+                <h1
+                  class="text-[1.85rem] leading-[1.12] font-bold tracking-[-0.03em] sm:text-4xl"
+                >
+                  {{ displayName }}
+                  <span
+                    v-if="region"
+                    class="whitespace-nowrap font-semibold text-base-content/35"
+                  >
+                    ({{ region }})
+                  </span>
+                </h1>
+                <p
+                  class="mt-2 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm text-base-content/50"
+                >
+                  <template v-if="vendor.group">
+                    <span>
+                      by
+                      <NuxtLink
+                        :to="`/groups/${vendor.group.slug}`"
+                        class="font-medium text-base-content/75 hover:text-primary"
+                      >
+                        {{ vendor.group.name }}
+                      </NuxtLink>
+                    </span>
+                    <span class="size-1 rounded-full bg-base-content/20" />
+                  </template>
+                  <template v-else-if="isMonitor">
+                    <span>User monitor</span>
+                    <span class="size-1 rounded-full bg-base-content/20" />
+                  </template>
+                  <template v-else-if="vendor.category">
+                    <span class="capitalize">{{ vendor.category }}</span>
+                    <span class="size-1 rounded-full bg-base-content/20" />
+                  </template>
+                  <span>{{ componentTotal }} components</span>
+                  <template v-if="sourceLabel && !isMonitor">
+                    <span class="size-1 rounded-full bg-base-content/20" />
+                    <span>
+                      Source:
+                      <a
+                        :href="vendor.url"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        class="inline-flex items-center gap-1 font-medium text-base-content/70 hover:text-primary"
+                      >
+                        {{ sourceLabel }}
+                        <AppIcon name="external" class="size-3" />
+                      </a>
+                    </span>
+                  </template>
+                </p>
+              </div>
+            </div>
+          </div>
 
-      <ClientOnly>
-        <ServiceEditor
-          v-if="editing && canEdit"
-          :slug="vendor.slug"
-          @close="editing = false"
-          @saved="onSaved"
-        />
-      </ClientOnly>
+          <div
+            class="flex w-full flex-wrap items-center justify-between gap-2.5 sm:w-auto sm:justify-start lg:justify-end lg:pt-1"
+          >
+            <StatusBadge :status="vendor.status" class="badge-lg" />
+            <NuxtLink
+              :to="`/alerts/${vendor.slug}#email`"
+              class="btn btn-primary btn-sm h-10 gap-1.5 px-4"
+              :title="`Choose how to be alerted about ${vendor.name}`"
+            >
+              <AppIcon name="bell" class="size-4" />
+              <span>Get alerts</span>
+            </NuxtLink>
+            <ClientOnly>
+              <DetailMenu
+                :name="vendor.name"
+                :paused="Boolean(vendor.paused)"
+                :pinned="Boolean(vendor.pinned)"
+                :can-edit="canEdit"
+                :can-pause="canPause"
+                :can-pin="canPin"
+                :can-remove="canRemove"
+                :pause-label="pauseLabel"
+                :pausing="pausing"
+                :pinning="pinning"
+                @edit="editing = true"
+                @pause="togglePolling"
+                @pin="togglePin"
+                @remove="removing = true"
+              />
+            </ClientOnly>
+          </div>
+        </header>
 
-      <ClientOnly>
-        <ConfirmDialog
-          v-if="removing"
-          heading="Delete this service?"
-          :message="removeMessage"
-          confirm-label="Delete"
-          :busy="removeBusy"
-          :error="removeError"
-          @cancel="removing = false"
-          @confirm="confirmRemove"
-        />
-      </ClientOnly>
-    </template>
+        <p v-if="pauseError || pinError" role="alert" class="alert alert-error mt-4">
+          {{ pauseError || pinError }}
+        </p>
 
-    <div v-else class="flex items-center gap-3 py-16 justify-center opacity-70">
-      <span class="loading loading-spinner" />
-      <span>Loading…</span>
+        <div v-if="vendor.paused" role="status" class="alert alert-warning mt-5">
+          <span>
+            <template v-if="isMonitor">
+              Checks are paused for this monitor. The status below is the last known state and may
+              be out of date.
+            </template>
+            <template v-else>
+              Polling is paused for this service. The status below is the last known state and may
+              be out of date.
+            </template>
+          </span>
+        </div>
+
+        <div
+          v-if="latestOpenIncident"
+          class="detail-banner mt-6 flex flex-col gap-4 rounded-2xl p-4 sm:flex-row sm:items-center sm:p-5"
+          role="status"
+        >
+          <span
+            class="grid size-10 shrink-0 place-items-center rounded-xl bg-warn-soft text-warn-strong"
+          >
+            <AppIcon name="alert-triangle" class="size-5" />
+          </span>
+          <div class="min-w-0 flex-1">
+            <div
+              class="flex flex-wrap items-center gap-2 text-[10px] font-bold tracking-[0.1em] uppercase text-warn-strong"
+            >
+              <span>{{ openIncidents.length > 1 ? `${openIncidents.length} active incidents` : 'Active incident' }}</span>
+              <span class="size-1 rounded-full bg-current opacity-40" />
+              <span>{{ latestOpenIncident.status }}</span>
+              <span class="size-1 rounded-full bg-current opacity-40" />
+              <span class="normal-case tracking-normal text-base-content/45">
+                Started <LiveAgo :at="latestOpenIncident.startedAt" />
+              </span>
+            </div>
+            <h2 class="mt-1.5 text-base leading-snug font-bold tracking-tight text-base-content sm:text-lg">
+              {{ latestOpenIncident.name }}
+            </h2>
+            <p v-if="latestOpenIncident.impact" class="mt-1 text-sm leading-relaxed text-base-content/55">
+              Impact: {{ latestOpenIncident.impact }}
+            </p>
+          </div>
+          <a
+            v-if="latestOpenIncident.url"
+            :href="latestOpenIncident.url"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="btn btn-outline btn-sm h-9 shrink-0 gap-1.5 border-warning/30 bg-base-100/65 text-warn-strong hover:bg-warning/10"
+          >
+            View incident <AppIcon name="arrow-right" class="size-3.5" />
+          </a>
+          <button
+            v-else
+            type="button"
+            class="btn btn-outline btn-sm h-9 shrink-0 gap-1.5 border-warning/30 bg-base-100/65 text-warn-strong hover:bg-warning/10"
+            @click="showIncidents"
+          >
+            View incident <AppIcon name="arrow-right" class="size-3.5" />
+          </button>
+        </div>
+
+        <section
+          class="mt-5 grid overflow-hidden rounded-2xl border border-base-300 bg-base-100 shadow-sm sm:grid-cols-3"
+          aria-label="Service summary"
+        >
+          <div class="border-b border-base-300/70 px-5 py-4 sm:border-r sm:border-b-0">
+            <div
+              class="flex items-center gap-1.5 text-[10px] font-bold tracking-[0.1em] uppercase text-base-content/40"
+            >
+              <AppIcon
+                name="alert-triangle"
+                class="size-3.5"
+                :class="openIncidents.length ? 'text-warn-strong' : 'text-base-content/45'"
+              />
+              Active incidents
+            </div>
+            <div class="mt-1 text-2xl font-bold tracking-tight">{{ openIncidents.length }}</div>
+            <div class="mt-0.5 text-xs" :class="openIncidents.length ? 'text-warn-strong' : 'text-base-content/45'">
+              <template v-if="latestOpenIncident">
+                {{ latestOpenIncident.status }} <LiveAgo :at="latestOpenIncident.startedAt" />
+              </template>
+              <template v-else>Nothing is open</template>
+            </div>
+          </div>
+          <div class="border-b border-base-300/70 px-5 py-4 sm:border-r sm:border-b-0">
+            <div
+              class="flex items-center gap-1.5 text-[10px] font-bold tracking-[0.1em] uppercase text-base-content/40"
+            >
+              <AppIcon name="server" class="size-3.5 text-base-content/45" />Components
+            </div>
+            <div class="mt-1 text-2xl font-bold tracking-tight">
+              {{ operationalCount }}
+              <span class="text-base font-semibold text-base-content/30">/ {{ componentTotal }}</span>
+            </div>
+            <div
+              class="mt-0.5 text-xs"
+              :class="degradedCount ? 'text-warn-strong' : 'text-base-content/45'"
+            >
+              {{ componentBreakdown }}
+            </div>
+          </div>
+          <div class="px-5 py-4">
+            <div
+              class="flex items-center gap-1.5 text-[10px] font-bold tracking-[0.1em] uppercase text-base-content/40"
+            >
+              <AppIcon name="refresh" class="size-3.5 text-primary" />Last checked
+            </div>
+            <div class="mt-1 text-2xl font-bold tracking-tight">
+              <LiveAgo :at="vendor.lastPolledAt" />
+            </div>
+            <div class="mt-0.5 text-xs text-base-content/45">{{ pollNote }}</div>
+          </div>
+        </section>
+
+        <VendorStatus :vendor="vendor" :owner-id="ownerId" />
+
+        <ClientOnly>
+          <ServiceEditor
+            v-if="editing && canEdit"
+            :slug="vendor.slug"
+            @close="editing = false"
+            @saved="onSaved"
+          />
+        </ClientOnly>
+
+        <ClientOnly>
+          <ConfirmDialog
+            v-if="removing"
+            heading="Delete this service?"
+            :message="removeMessage"
+            confirm-label="Delete"
+            :busy="removeBusy"
+            :error="removeError"
+            @cancel="removing = false"
+            @confirm="confirmRemove"
+          />
+        </ClientOnly>
+      </template>
+
+      <div v-else class="flex items-center justify-center gap-3 py-16 opacity-70">
+        <span class="loading loading-spinner" />
+        <span>Loading…</span>
+      </div>
     </div>
   </div>
 </template>

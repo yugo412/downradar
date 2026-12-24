@@ -826,6 +826,189 @@ kbd.suggestion-kbd {
   }
 }
 
+/* ---------- Service detail ---------- */
+
+.detail-tabs {
+  --tab-p: 1rem;
+  scrollbar-width: none;
+}
+.detail-tabs::-webkit-scrollbar,
+.breadcrumbs::-webkit-scrollbar {
+  display: none;
+}
+.breadcrumbs {
+  scrollbar-width: none;
+}
+.detail-tabs .tab {
+  gap: 0.45rem;
+  color: color-mix(in oklab, var(--color-base-content) 56%, transparent);
+  font-size: 0.875rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.detail-tabs .tab.tab-active {
+  color: var(--color-primary);
+}
+.tab-count-badge {
+  display: inline-grid;
+  place-items: center;
+  height: 1.25rem;
+  min-width: 1.25rem;
+  padding-inline: 0.35rem;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--color-base-content) 8%, transparent);
+  color: color-mix(in oklab, var(--color-base-content) 68%, transparent);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  line-height: 1;
+}
+.tab.tab-active .tab-count-badge {
+  background: color-mix(in oklab, var(--color-primary) 12%, transparent);
+  color: var(--color-primary);
+}
+.tab-count-badge.is-alert {
+  background: color-mix(in oklab, var(--color-warning) 18%, transparent);
+  color: oklch(48% 0.12 65);
+}
+.tab.tab-active .tab-count-badge.is-alert {
+  background: color-mix(in oklab, var(--color-warning) 22%, transparent);
+  color: oklch(44% 0.12 65);
+}
+html[data-theme="dark"] .tab-count-badge.is-alert {
+  color: oklch(83% 0.13 76);
+}
+
+.component-group {
+  overflow: hidden;
+}
+.components-table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+}
+/* Fixed widths keep State, Since and 60-day history aligned across every group table. */
+.components-table th:nth-child(2),
+.components-table td:nth-child(2) { width: 9rem; }
+/* The Since and history columns are hidden below sm and md; their widths are
+   only applied while they are laid out, so an expanded history row still spans
+   the two columns a phone shows. */
+@media (min-width: 640px) {
+  .components-table th:nth-child(3),
+  .components-table td:nth-child(3) { width: 6.5rem; }
+}
+@media (min-width: 768px) {
+  .components-table th:nth-child(4),
+  .components-table td:nth-child(4) { width: 8.25rem; }
+}
+.components-table td:nth-child(1) { overflow-wrap: anywhere; }
+.components-table th {
+  padding: 0.55rem 1rem;
+  background: color-mix(in oklab, var(--color-base-200) 65%, var(--color-base-100));
+  border-block: 1px solid color-mix(in oklab, var(--color-base-300) 70%, transparent);
+  font-size: 0.6875rem;
+  font-weight: 650;
+  letter-spacing: 0.045em;
+  text-transform: uppercase;
+  color: color-mix(in oklab, var(--color-base-content) 52%, transparent);
+  text-align: left;
+  white-space: nowrap;
+}
+.components-table td {
+  padding: 0.62rem 1rem;
+  border-top: 1px solid color-mix(in oklab, var(--color-base-300) 52%, transparent);
+  vertical-align: middle;
+}
+.components-table tbody tr:first-child td {
+  border-top: 0;
+}
+.components-table tbody tr:hover td {
+  background: color-mix(in oklab, var(--color-base-200) 45%, transparent);
+}
+
+.sidebar-link-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  padding: 0.6rem 0.65rem;
+  margin-inline: -0.25rem;
+  border-radius: 0.6rem;
+  transition: background-color 140ms ease;
+}
+.sidebar-link-row:hover {
+  background: color-mix(in oklab, var(--color-base-200) 80%, transparent);
+}
+.sidebar-link-row.is-current {
+  background: color-mix(in oklab, var(--color-primary) 6%, transparent);
+}
+
+.incident-update-box {
+  padding: 0.9rem 1rem;
+  border: 1px solid color-mix(in oklab, var(--color-base-300) 72%, transparent);
+  border-radius: 0.8rem;
+  background: color-mix(in oklab, var(--color-base-200) 42%, var(--color-base-100));
+}
+.incident-update-box.is-latest {
+  border-color: color-mix(in oklab, var(--color-warning) 30%, var(--color-base-100));
+  background: color-mix(in oklab, var(--color-warning) 6%, var(--color-base-100));
+}
+
+.incident-timeline {
+  padding-inline: 0;
+}
+.incident-timeline > li {
+  --timeline-row-start: 0;
+  --timeline-row-end: 1fr;
+  --timeline-col-start: 0;
+  align-items: start;
+}
+.incident-timeline .timeline-middle {
+  align-self: start;
+  align-items: flex-start;
+  justify-content: center;
+  height: auto;
+  margin-top: 0.55rem;
+}
+.incident-timeline .timeline-end {
+  width: 100%;
+  margin: 0;
+  padding-left: 0.85rem;
+  padding-bottom: 1.15rem;
+}
+.incident-timeline > li:last-child .timeline-end {
+  padding-bottom: 0;
+}
+
+.uptime-bar {
+  display: inline-flex;
+  align-items: stretch;
+  gap: 1.5px;
+  width: 100%;
+  height: 1.5rem;
+  overflow: hidden;
+  border-radius: 0.35rem;
+}
+.uptime-bar > span {
+  flex: 1 1 0;
+  min-width: 0;
+  border-radius: 1.5px;
+  background: var(--color-base-300);
+}
+.uptime-bar > span.u-ok { background: color-mix(in oklab, var(--color-success) 76%, var(--color-base-100)); }
+.uptime-bar > span.u-warn { background: var(--color-warning); }
+.uptime-bar > span.u-bad { background: var(--color-error); }
+.uptime-bar > span.u-maint { background: var(--color-info); }
+.uptime-bar > span.u-none { background: color-mix(in oklab, var(--color-base-content) 12%, transparent); }
+.uptime-cell {
+  width: 5.25rem;
+}
+.uptime-cell .uptime-mini,
+.uptime-bar.uptime-mini {
+  width: 3.75rem;
+  height: 0.7rem;
+}
+
 /* ---------- Compatibility for pages awaiting their redesign ---------- */
 
 /* These class names came from daisyUI and are still used by pages that the page
