@@ -26,6 +26,7 @@ export default defineEventHandler(async (event) => {
 
   const entries: string[] = [
     `  <url><loc>${escapeXml(siteUrl)}/</loc><changefreq>daily</changefreq><priority>1.0</priority></url>`,
+    `  <url><loc>${escapeXml(siteUrl)}/all-services</loc><changefreq>daily</changefreq><priority>0.9</priority></url>`,
     `  <url><loc>${escapeXml(siteUrl)}/about</loc><changefreq>monthly</changefreq><priority>0.5</priority></url>`,
   ]
 

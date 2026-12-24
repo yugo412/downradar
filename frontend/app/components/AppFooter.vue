@@ -3,7 +3,7 @@ const { siteName, githubRepo } = useRuntimeConfig().public
 const year = new Date().getFullYear()
 
 const productLinks = [
-  { label: 'All services', to: '/' },
+  { label: 'All services', to: '/all-services' },
   { label: 'Monitors', to: '/monitors' },
   { label: 'Groups', to: '/groups' },
   { label: 'Alerts', to: '/alerts' },

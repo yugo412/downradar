@@ -86,6 +86,8 @@ async function onSignOut() {
                     Alerts
                   </NuxtLink>
 
+                  <NuxtLink to="/all-services" class="nav-link">All services</NuxtLink>
+
                   <!-- Self-monitored sites live apart from the status-page services
                        and are public to read. -->
                   <NuxtLink to="/monitors" class="nav-link">Monitor</NuxtLink>
@@ -282,6 +284,13 @@ async function onSignOut() {
               class="block rounded-field px-3 py-2 text-sm font-medium text-base-content/75 hover:bg-base-200 hover:text-base-content"
             >
               Alerts
+            </NuxtLink>
+
+            <NuxtLink
+              to="/all-services"
+              class="block rounded-field px-3 py-2 text-sm font-medium text-base-content/75 hover:bg-base-200 hover:text-base-content"
+            >
+              All services
             </NuxtLink>
 
             <NuxtLink
