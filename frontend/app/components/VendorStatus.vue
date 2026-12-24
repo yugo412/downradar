@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import type {
-  AlertState,
-  ChannelDeliveryStatus,
   ComponentHistory,
   ComponentHistoryDay,
   ComponentStatus,
   ComponentStatusDay,
+  GroupDetail,
+  Vendor,
   VendorDetail,
 } from '~/types/api'
 
@@ -28,6 +28,8 @@ const openIncidents = computed(() => incidents.value.filter((i) => !i.resolvedAt
 // list is already here, so the filter runs in the browser: it is instant, and the
 // page stays one cached fetch that everybody gets the same copy of.
 const search = ref('')
+const issuesOnly = ref(false)
+const hiddenOnly = ref(false)
 
 function localDateString(date = new Date()): string {
   const year = date.getFullYear()
@@ -73,6 +75,7 @@ const selectedDateLabel = computed(() => {
     year: 'numeric',
   })
 })
+
 const needle = computed(() => search.value.trim().toLowerCase())
 const matched = computed(() => {
   if (!needle.value) return components.value
@@ -84,35 +87,34 @@ const matched = computed(() => {
   )
 })
 
-// The badge counts are counted after the search, so the number next to a state
-// always agrees with the rows underneath it.
-const statusFilter = ref<string[]>([])
-const hiddenOnly = ref(false)
+function isIssue(component: ComponentStatus): boolean {
+  return component.status !== 'ok' && component.status !== 'maintenance'
+}
+
 const hiddenCount = computed(() => matched.value.filter((c) => c.hidden).length)
-const visibilityMatched = computed(() =>
-  canManageServices.value && hiddenOnly.value
-    ? matched.value.filter((c) => c.hidden)
-    : matched.value,
+
+const filteredComponents = computed(() => {
+  let list = matched.value
+  if (issuesOnly.value) list = list.filter(isIssue)
+  if (canManageServices.value && hiddenOnly.value) {
+    list = list.filter((c) => c.hidden)
+  }
+  return list
+})
+
+const shownComponents = computed(() => filteredComponents.value)
+
+const filteringComponents = computed(
+  () =>
+    Boolean(needle.value) ||
+    issuesOnly.value ||
+    (canManageServices.value && hiddenOnly.value),
 )
-const statusOptions = computed(() =>
-  statusCounts(visibilityMatched.value, (c) => c.status, statusFilter.value),
-)
 
-// A header sorts itself first in its own natural direction: names A to Z,
-// states worst first, and the newest change first. The query carries the sort so
-// a copied link opens the same view.
-type SortKey = 'name' | 'state' | 'since'
-
-const sortColumns: { key: SortKey; label: string }[] = [
-  { key: 'name', label: 'Component' },
-  { key: 'state', label: 'State' },
-  { key: 'since', label: 'Since' },
-]
-
-const naturalAsc: Record<SortKey, boolean> = {
-  name: true,
-  state: false,
-  since: false,
+function clearComponentFilters() {
+  search.value = ''
+  issuesOnly.value = false
+  hiddenOnly.value = false
 }
 
 // The parts of the page are tabs rather than one long scroll, and the open tab
@@ -120,23 +122,7 @@ const naturalAsc: Record<SortKey, boolean> = {
 // server; the log is staff and owner only, so it joins after the session is
 // known and is never part of the cached page.
 type PublicTab = 'components' | 'incidents' | 'recent'
-type Tab = PublicTab | 'alert' | 'logs'
-
-const tabGroup = useId()
-
-// Staff manage what the public page shows from this same list. The public read
-// never carries a hidden component, so staff need the list that includes them;
-// it is fetched in the browser so the cached page stays the same for everyone.
-const adminComponents = ref<ComponentStatus[] | null>(null)
-const liveComponents = computed(() =>
-  canManageServices.value && adminComponents.value
-    ? adminComponents.value
-    : props.vendor.componentsList ?? [],
-)
-const components = computed(() => {
-  if (viewingPast.value) return pastComponents.value ?? []
-  return liveComponents.value
-})
+type Tab = PublicTab | 'logs'
 
 const publicTabs = computed<{ value: PublicTab; label: string }[]>(() => {
   const tabs: { value: PublicTab; label: string }[] = [
@@ -158,6 +144,12 @@ function requestedTab(): Tab {
 
 const tab = ref<Tab>(requestedTab())
 
+// Group headers toggle their rows. Every group starts open; the state is kept
+// by group key and only applied when the group has matching rows, so a filter
+// that yields rows for a previously collapsed group still shows them.
+const collapsedGroups = ref<Record<string, boolean>>({})
+
+
 function selectTab(next: Tab) {
   tab.value = next
   const query = { ...route.query }
@@ -168,6 +160,81 @@ function selectTab(next: Tab) {
   }
   router.replace({ query })
 }
+
+// Staff manage what the public page shows from this same list. The public read
+// never carries a hidden component, so staff need the list that includes them;
+// it is fetched in the browser so the cached page stays the same for everyone.
+const adminComponents = ref<ComponentStatus[] | null>(null)
+const liveComponents = computed(() =>
+  canManageServices.value && adminComponents.value
+    ? adminComponents.value
+    : props.vendor.componentsList ?? [],
+)
+const components = computed(() => {
+  if (viewingPast.value) return pastComponents.value ?? []
+  return liveComponents.value
+})
+
+// The sidebar repeats the group the header names, so it reads the group once and
+// only when the service belongs to one. A failed read leaves the sidebar out
+// rather than failing the page it decorates.
+const groupSlug = computed(() => props.vendor.group?.slug ?? '')
+const { data: group } = useAsyncData<GroupDetail | null>(
+  () => `service-group:${groupSlug.value || 'none'}`,
+  async () => {
+    if (!groupSlug.value) return null
+    try {
+      const res = await $fetch<{ group: GroupDetail }>(
+        `/api/v1/groups/${encodeURIComponent(groupSlug.value)}`,
+      )
+      return res.group ?? null
+    } catch {
+      return null
+    }
+  },
+)
+
+type SidebarRow = { service: Vendor; current: boolean }
+
+const sidebarRows = computed<SidebarRow[]>(() => {
+  const detail = group.value
+  if (!detail || !detail.services.length) return []
+  const others = detail.services
+    .filter((service) => service.slug !== props.vendor.slug)
+    .slice(0, 4)
+  return [
+    { service: props.vendor as Vendor, current: true },
+    ...others.map((service) => ({ service, current: false })),
+  ]
+})
+
+function sidebarName(service: Vendor): string {
+  const short = nameWithoutRegion(service.name).replace(/[\s\-–—]+$/, '')
+  return short || service.name
+}
+
+function sidebarMeta(row: SidebarRow): string {
+  const service = row.service
+  const meta =
+    regionCode(service.name) ||
+    service.category ||
+    (service.kind === 'monitor' ? 'User monitor' : 'Service')
+  return row.current ? `${meta} · viewing` : meta
+}
+
+const pollMinutes = computed(() =>
+  Math.max(1, Math.round((props.vendor.pollIntervalSeconds ?? 900) / 60)),
+)
+
+const infoNote = computed(() => {
+  const history = 'Component history covers the last 60 days; no private telemetry is collected.'
+  if (isMonitor.value) {
+    const paused = props.vendor.paused ? ' Checks are currently paused.' : ''
+    return `DownRadar runs this monitor's HTTP checks every ${pollMinutes.value} min by default; the interval can be changed per service or profile.${paused} ${history}`
+  }
+  const paused = props.vendor.paused ? ' Polling is currently paused.' : ''
+  return `DownRadar reads the public status page every ${pollMinutes.value} min by default (5 minutes while an incident is open); the interval can be changed per service or profile.${paused} ${history}`
+})
 
 // The component list with the hidden rows included is a staff read. It is asked
 // for in the browser, so the cached page never carries it, and it replaces the
@@ -198,29 +265,6 @@ watch(canManageServices, (allowed) => {
   }
 })
 
-watch(
-  () => props.vendor.slug,
-  () => {
-    openHistory.value = null
-    historyByComponent.value = {}
-    historyError.value = ''
-    historyBusy.value = ''
-    // A different service starts live unless its own URL carries a valid date.
-    const nextDate = requestedHistoryDate(route.query.date)
-    historyDate.value = nextDate
-    pastComponents.value = null
-    historyDateError.value = ''
-    historyLoading.value = Boolean(nextDate)
-    datePickerOpen.value = false
-    collapsedGroups.value = {}
-    if (isMonitor.value && tab.value === 'incidents') {
-      selectTab('components')
-    }
-    void loadAdminComponents()
-    if (nextDate) void loadPastComponents()
-  },
-)
-
 const currentOffset = () => -new Date().getTimezoneOffset()
 
 let pastRequest = 0
@@ -250,6 +294,68 @@ async function loadPastComponents() {
   } finally {
     if (request === pastRequest) historyLoading.value = false
   }
+}
+
+// A component's 60-day bar is read only when its row is opened, so a vendor
+// with hundreds of components does not carry every bar in its page payload.
+const openHistory = ref<string | null>(null)
+const historyByComponent = ref<Record<string, ComponentHistory>>({})
+const historyBusy = ref('')
+const historyError = ref('')
+
+function loadedHistory(sourceId: string): ComponentHistory | null {
+  return historyByComponent.value[sourceId] ?? null
+}
+
+// Same colours as the state badges, with the unknown state kept grey as its
+// badge is, and a day with no recorded state faded out.
+const HISTORY_BAR_CLASS: Record<string, string> = {
+  ok: 'u-ok',
+  maintenance: 'u-maint',
+  degraded: 'u-warn',
+  partial: 'u-warn',
+  major: 'u-bad',
+  unknown: 'u-none',
+  '': 'u-none',
+}
+
+function historyBarClass(status: string): string {
+  return HISTORY_BAR_CLASS[status] ?? 'u-none'
+}
+
+function statusDot(status: string): string {
+  switch (status) {
+    case 'ok':
+      return 'bg-success'
+    case 'maintenance':
+      return 'bg-info'
+    case 'degraded':
+    case 'partial':
+      return 'bg-warning'
+    case 'major':
+      return 'bg-error'
+    default:
+      return 'bg-base-content/30'
+  }
+}
+
+function dayLabel(day: string): string {
+  const parsed = new Date(`${day}T00:00:00Z`)
+  if (Number.isNaN(parsed.getTime())) return day
+  return parsed.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' })
+}
+
+function dayTooltip(day: ComponentHistoryDay): string {
+  return `${dayLabel(day.date)} · ${day.status ? statusMeta(day.status).label : 'No data'}`
+}
+
+function historyAria(name: string, history: ComponentHistory | null): string {
+  if (!history) return `Status history of ${name}`
+  const days = history.days
+  if (!days.length) return `Status history of ${name}`
+  const first = days[0]!.date
+  const last = days[days.length - 1]!.date
+  return `Status history of ${name} from ${dayLabel(first)} to ${dayLabel(last)}`
 }
 
 // The open history bar is part of the view, so its window follows the chosen
@@ -341,6 +447,29 @@ watch(
   },
 )
 
+watch(
+  () => props.vendor.slug,
+  () => {
+    openHistory.value = null
+    historyByComponent.value = {}
+    historyError.value = ''
+    historyBusy.value = ''
+    // A different service starts live unless its own URL carries a valid date.
+    const nextDate = requestedHistoryDate(route.query.date)
+    historyDate.value = nextDate
+    pastComponents.value = null
+    historyDateError.value = ''
+    historyLoading.value = Boolean(nextDate)
+    datePickerOpen.value = false
+    collapsedGroups.value = {}
+    if (isMonitor.value && tab.value === 'incidents') {
+      selectTab('components')
+    }
+    void loadAdminComponents()
+    if (nextDate) void loadPastComponents()
+  },
+)
+
 onMounted(() => {
   const clientToday = localDateString()
   if (todayDate.value !== clientToday) {
@@ -386,53 +515,6 @@ async function setComponentHidden(component: ComponentStatus, hidden: boolean) {
   }
 }
 
-// A component's 60-day bar is read only when its row is opened, so a vendor
-// with hundreds of components does not carry every bar in its page payload.
-const openHistory = ref<string | null>(null)
-const historyByComponent = ref<Record<string, ComponentHistory>>({})
-const historyBusy = ref('')
-const historyError = ref('')
-
-const openHistoryData = computed(() =>
-  openHistory.value ? (historyByComponent.value[openHistory.value] ?? null) : null,
-)
-const openHistoryEmpty = computed(
-  () => !openHistoryData.value?.days.some((day) => day.status),
-)
-
-// Same colours as the state badges, with the unknown state kept grey as its
-// badge is, and a day with no recorded state faded out.
-const HISTORY_CLASS: Record<string, string> = {
-  ok: 'bg-success',
-  maintenance: 'bg-info',
-  degraded: 'bg-warning',
-  partial: 'bg-warning',
-  major: 'bg-error',
-  unknown: 'bg-base-content/25',
-}
-
-function historyClass(status: string): string {
-  return HISTORY_CLASS[status] ?? 'bg-base-content/10'
-}
-
-function dayLabel(day: string): string {
-  const parsed = new Date(`${day}T00:00:00Z`)
-  if (Number.isNaN(parsed.getTime())) return day
-  return parsed.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' })
-}
-
-function dayTooltip(day: ComponentHistoryDay): string {
-  return `${dayLabel(day.date)} · ${day.status ? statusMeta(day.status).label : 'No data'}`
-}
-
-function historyAria(name: string, history: ComponentHistory): string {
-  const days = history.days
-  if (!days.length) return `Status history of ${name}`
-  const first = days[0]!.date
-  const last = days[days.length - 1]!.date
-  return `Status history of ${name} from ${dayLabel(first)} to ${dayLabel(last)}`
-}
-
 async function toggleHistory(component: ComponentStatus) {
   if (openHistory.value === component.sourceId) {
     openHistory.value = null
@@ -468,145 +550,6 @@ async function toggleHistory(component: ComponentStatus) {
   }
 }
 
-// The alert belongs to the visitor, so its state is read in the browser and the
-// cached page never carries it. The bell in the header asks the same endpoint
-// when the page opens; this asks when the tab is opened.
-const alertState = ref<AlertState | null>(null)
-const alertLoading = ref(false)
-const alertError = ref('')
-
-watch(
-  [tab, user],
-  () => {
-    if (tab.value !== 'alert' || !user.value) {
-      alertState.value = null
-      alertError.value = ''
-      return
-    }
-    void loadAlert()
-  },
-  { immediate: true },
-)
-
-async function loadAlert() {
-  alertLoading.value = true
-  alertError.value = ''
-  try {
-    alertState.value = await $fetch<AlertState>(`/api/v1/vendors/${props.vendor.slug}/alerts`)
-  } catch (err) {
-    alertError.value = apiError(err, 'Could not read your alert.')
-  } finally {
-    alertLoading.value = false
-  }
-}
-
-const watchedComponents = computed(() => {
-  const ids = alertState.value?.components ?? []
-  return ids.map((id) => components.value.find((c) => c.sourceId === id)?.name ?? id)
-})
-
-type AlertChannelRow = {
-  kind: string
-  label: string
-  detail: string
-  reportsOn: string
-  paused: boolean
-  lastSuccessAt: string | null
-  lastAttemptAt: string | null
-  lastError: string
-}
-
-function deliveryOf(kind: string): ChannelDeliveryStatus | undefined {
-  return alertState.value?.channelStatus?.find((status) => status.kind === kind)
-}
-
-const targetsText = computed(() => {
-  const state = alertState.value
-  const whole = Boolean(state?.wholeService)
-  const names = watchedComponents.value
-  if (whole && names.length) return `The whole service and the components ${names.join(', ')}`
-  if (whole) return 'The whole service'
-  if (names.length) return `The components ${names.join(', ')}`
-  return 'No target is set'
-})
-
-function channelRow(
-  kind: string,
-  label: string,
-  detail: string,
-  paused: boolean,
-  reportsOn = targetsText.value,
-): AlertChannelRow {
-  const delivery = deliveryOf(kind)
-  return {
-    kind,
-    label,
-    detail,
-    reportsOn,
-    paused,
-    lastSuccessAt: delivery?.successAt ?? null,
-    lastAttemptAt: delivery?.attemptAt ?? null,
-    lastError: delivery?.error ?? '',
-  }
-}
-
-const alertChannels = computed<AlertChannelRow[]>(() => {
-  const state = alertState.value
-  if (!state?.subscribed) return []
-
-  const rows: AlertChannelRow[] = []
-  if (state.email) {
-    rows.push(channelRow('email', 'Email', state.email, Boolean(state.emailPaused)))
-  }
-  if (state.webhook) {
-    const auth = state.webhook.auth === 'standard' ? 'Standard Webhooks' : 'Custom headers'
-    rows.push(
-      channelRow(
-        'webhook',
-        'Webhook',
-        [state.webhook.method, state.webhook.url, auth].filter(Boolean).join(' · '),
-        Boolean(state.webhookPaused),
-        'The whole service and every component',
-      ),
-    )
-  }
-  if (state.telegram) {
-    rows.push(channelRow('telegram', 'Telegram', state.telegram, Boolean(state.telegramPaused)))
-  }
-  if (state.slack) {
-    rows.push(
-      channelRow(
-        'slack',
-        'Slack',
-        state.slackChannel || 'Connected channel',
-        Boolean(state.slackPaused),
-      ),
-    )
-  }
-  if (state.discord) {
-    rows.push(
-      channelRow(
-        'discord',
-        'Discord',
-        state.discordChannel || 'Connected channel',
-        Boolean(state.discordPaused),
-      ),
-    )
-  }
-  if (state.lark) {
-    rows.push(channelRow('lark', 'Lark', state.lark || 'Group webhook', Boolean(state.larkPaused)))
-  }
-  if (state.teams) {
-    rows.push(
-      channelRow('teams', 'Teams', 'Workflow webhook', Boolean(state.teamsPaused)),
-    )
-  }
-  if (state.ntfy) {
-    rows.push(channelRow('ntfy', 'ntfy', state.ntfy || 'Topic', Boolean(state.ntfyPaused)))
-  }
-  return rows
-})
-
 const showLogs = computed(
   () => canManageServices.value || (props.ownerId != null && props.ownerId === user.value?.id),
 )
@@ -615,10 +558,6 @@ function syncTabFromQuery() {
   const wanted = String(route.query.tab ?? '')
   if (wanted === 'logs') {
     tab.value = showLogs.value ? 'logs' : 'components'
-    return
-  }
-  if (wanted === 'alert') {
-    tab.value = user.value ? 'alert' : 'components'
     return
   }
   tab.value = isPublicTab(wanted) ? wanted : 'components'
@@ -634,109 +573,17 @@ watch(showLogs, (allowed) => {
   }
 })
 
-// The alert tab cannot be opened while signed out, so the query is followed back
-// to the public tabs when the session ends, and restored when it arrives.
-watch(user, (current) => {
-  if (!current && tab.value === 'alert') {
-    selectTab('components')
-  } else if (current && String(route.query.tab ?? '') === 'alert') {
-    tab.value = 'alert'
-  }
-})
-
 onMounted(() => {
   if (showLogs.value && String(route.query.tab ?? '') === 'logs') {
     tab.value = 'logs'
   }
-  if (user.value && String(route.query.tab ?? '') === 'alert') {
-    tab.value = 'alert'
-  }
 })
-
-function isSortKey(value: string): value is SortKey {
-  return sortColumns.some((column) => column.key === value)
-}
-
-function requestedSort(): { key: SortKey; asc: boolean } {
-  const requested = String(route.query.sort ?? '')
-  const key = isSortKey(requested) ? requested : 'name'
-  return { key, asc: String(route.query.dir ?? '') !== 'desc' }
-}
-
-const initialSort = requestedSort()
-const sortKey = ref<SortKey>(initialSort.key)
-const sortAsc = ref(initialSort.asc)
-
-function sortBy(key: SortKey) {
-  if (sortKey.value === key) {
-    sortAsc.value = !sortAsc.value
-  } else {
-    sortKey.value = key
-    sortAsc.value = naturalAsc[key]
-  }
-  syncSortUrl()
-}
-
-function syncSortUrl() {
-  const query = { ...route.query, sort: sortKey.value }
-  if (sortAsc.value) {
-    delete query.dir
-  } else {
-    query.dir = 'desc'
-  }
-  router.replace({ query })
-}
-
-watch(
-  () => [route.query.sort, route.query.dir],
-  () => {
-    const next = requestedSort()
-    sortKey.value = next.key
-    sortAsc.value = next.asc
-  },
-)
-
-function sortState(key: SortKey): 'none' | 'ascending' | 'descending' {
-  if (sortKey.value !== key) return 'none'
-  return sortAsc.value ? 'ascending' : 'descending'
-}
-
-function changedAt(component: ComponentStatus): number | null {
-  if (!component.changedAt) return null
-  const time = Date.parse(component.changedAt)
-  return Number.isNaN(time) ? null : time
-}
-
-function compareComponents(a: ComponentStatus, b: ComponentStatus): number {
-  if (sortKey.value === 'name') {
-    return a.name.localeCompare(b.name) * (sortAsc.value ? 1 : -1)
-  }
-  if (sortKey.value === 'state') {
-    const rank = severity(a.status) - severity(b.status)
-    if (rank !== 0) return rank * (sortAsc.value ? 1 : -1)
-    return a.name.localeCompare(b.name)
-  }
-
-  const left = changedAt(a)
-  const right = changedAt(b)
-  if (left === null && right === null) return a.name.localeCompare(b.name)
-  if (left === null) return 1
-  if (right === null) return -1
-  if (left === right) return a.name.localeCompare(b.name)
-  return (left - right) * (sortAsc.value ? 1 : -1)
-}
-
-const filteredComponents = computed(() => {
-  if (!statusFilter.value.length) return visibilityMatched.value
-  return visibilityMatched.value.filter((c) => statusFilter.value.includes(c.status))
-})
-
-const shownComponents = computed(() => [...filteredComponents.value].sort(compareComponents))
 
 type ComponentGroup = {
   key: string
   name: string
   components: ComponentStatus[]
+  worst: string
 }
 
 function groupKey(component: ComponentStatus): string {
@@ -744,17 +591,9 @@ function groupKey(component: ComponentStatus): string {
   return name ? `group:${name}` : 'ungrouped'
 }
 
-// Group headers toggle their rows. Every group starts open; the state is kept
-// by group key and only applied when the group has matching rows, so a filter
-// that yields rows for a previously collapsed group still shows them.
-const collapsedGroups = ref<Record<string, boolean>>({})
-
-const filteringComponents = computed(
-  () =>
-    Boolean(needle.value) ||
-    statusFilter.value.length > 0 ||
-    (canManageServices.value && hiddenOnly.value),
-)
+function groupPanelId(key: string): string {
+  return `component-section-${key.replace(/[^a-z0-9]+/gi, '-')}`
+}
 
 function groupIsOpen(key: string): boolean {
   if (filteringComponents.value) return true
@@ -762,19 +601,48 @@ function groupIsOpen(key: string): boolean {
 }
 
 function toggleGroup(key: string) {
+  if (filteringComponents.value) return
   collapsedGroups.value = {
     ...collapsedGroups.value,
     [key]: !collapsedGroups.value[key],
   }
 }
 
+function groupBreakdown(section: ComponentGroup): string {
+  const total = section.components.length
+  const counts = new Map<string, number>()
+  for (const component of section.components) {
+    if (component.status === 'ok') continue
+    counts.set(component.status, (counts.get(component.status) ?? 0) + 1)
+  }
+  const parts = [...counts].map(
+    ([status, count]) => `${count} ${statusMeta(status).label.toLowerCase()}`,
+  )
+  const noun = total === 1 ? 'component' : 'components'
+  return parts.length ? `${total} ${noun} · ${parts.join(' · ')}` : `${total} ${noun} · all operational`
+}
+
+function groupIcon(name: string): string {
+  const value = name.toLowerCase()
+  if (/comput|ec2|server|container|function|kubernetes|lambda|vm|instance|worker/.test(value)) {
+    return 'server'
+  }
+  if (/stor|block|object|file|backup|disk|bucket/.test(value)) return 'layers'
+  if (/data|sql|db|cache|warehouse|search|analytic/.test(value)) return 'database'
+  if (/net|dns|vpc|cdn|route|gateway|load|deliver|traffic/.test(value)) return 'network'
+  if (/sec|iam|auth|key|guard|ident|access/.test(value)) return 'shield'
+  if (/mgmt|management|monitor|observ|log|metric|billing|account/.test(value)) return 'sliders'
+  return 'server'
+}
+
 // A vendor that reports component groups gets a heading row per group, in the
-// order the API sent them. Rows sort within each group, and a vendor with no
-// groups keeps one unheaded flat list.
+// order the API sent them. Rows stay in the provider's order within each group,
+// and a vendor with no groups keeps one unheaded flat list.
 const shownGroups = computed<ComponentGroup[]>(() => {
   const hasGroups = filteredComponents.value.some((c) => (c.group ?? '').trim() !== '')
   if (!hasGroups) {
-    return [{ key: 'ungrouped', name: '', components: shownComponents.value }]
+    const worst = worstStatus(filteredComponents.value)
+    return [{ key: 'ungrouped', name: '', components: shownComponents.value, worst }]
   }
 
   const sections = new Map<string, ComponentGroup>()
@@ -786,6 +654,7 @@ const shownGroups = computed<ComponentGroup[]>(() => {
         key,
         name: key === 'ungrouped' ? '' : (component.group ?? '').trim(),
         components: [],
+        worst: 'ok',
       }
       sections.set(key, section)
     }
@@ -799,656 +668,693 @@ const shownGroups = computed<ComponentGroup[]>(() => {
     const section = sections.get(key)
     if (!section || seen.has(key)) continue
     seen.add(key)
+    section.worst = worstStatus(section.components)
     ordered.push(section)
   }
   for (const [key, section] of sections) {
-    if (!seen.has(key)) ordered.push(section)
+    if (!seen.has(key)) {
+      section.worst = worstStatus(section.components)
+      ordered.push(section)
+    }
   }
 
   return ordered
 })
+
+function worstStatus(list: ComponentStatus[]): string {
+  let worst = 'ok'
+  for (const component of list) {
+    if (severity(component.status) > severity(worst)) worst = component.status
+  }
+  return worst
+}
+
+const filterSummary = computed(() => {
+  if (filteringComponents.value) {
+    return `${shownComponents.value.length} of ${components.value.length} components`
+  }
+  const groupsShown = shownGroups.value.filter((section) => section.name).length
+  if (!groupsShown) return `${components.value.length} components`
+  return `${components.value.length} components across ${groupsShown} ${
+    groupsShown === 1 ? 'category' : 'categories'
+  }`
+})
+
+function eventTone(status: string): string {
+  switch (status) {
+    case 'ok':
+      return 'bg-success-soft text-success'
+    case 'maintenance':
+      return 'bg-base-200 text-info'
+    case 'degraded':
+    case 'partial':
+      return 'bg-warn-soft text-warn-strong'
+    case 'major':
+      return 'bg-error/15 text-error'
+    default:
+      return 'bg-base-200 text-base-content/50'
+  }
+}
+
+function eventIcon(status: string): string {
+  if (status === 'ok') return 'circle-check'
+  if (status === 'maintenance') return 'clock'
+  if (status === 'degraded' || status === 'partial' || status === 'major') {
+    return 'alert-triangle'
+  }
+  return 'info'
+}
 </script>
 
 <template>
-  <div>
-    <section
-      v-if="vendor.generatedSummary?.text"
-      class="mb-8 rounded-box border border-primary/20 border-l-4 border-l-primary bg-base-100 p-5 shadow-sm"
-    >
-      <div class="flex flex-wrap items-start justify-between gap-3">
-        <div class="flex items-center gap-3">
-          <span
-            class="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary text-primary-content shadow-sm"
-          >
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              class="size-4"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.5"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              aria-hidden="true"
+  <div
+    class="mt-8 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_320px] xl:grid-cols-[minmax(0,1fr)_336px]"
+  >
+    <div class="min-w-0 space-y-6">
+      <section
+        v-if="vendor.generatedSummary?.text"
+        class="rounded-2xl border border-primary/20 border-l-4 border-l-primary bg-base-100 p-5 shadow-sm"
+      >
+        <div class="flex flex-wrap items-start justify-between gap-3">
+          <div class="flex items-center gap-3">
+            <span
+              class="grid size-8 shrink-0 place-items-center rounded-lg bg-primary-soft text-primary"
             >
-              <path
-                d="M9.813 15.904 9 18.75l-.813-2.846a4.5 4.5 0 0 0-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 0 0 3.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 0 0 3.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 0 0-3.09 3.09ZM18.259 8.715 18 9.75l-.259-1.035a3.375 3.375 0 0 0-2.455-2.456L14.25 6l1.036-.259a3.375 3.375 0 0 0 2.455-2.456L18 2.25l.259 1.035a3.375 3.375 0 0 0 2.456 2.456L21.75 6l-1.035.259a3.375 3.375 0 0 0-2.456 2.456Z"
-              />
-            </svg>
-          </span>
-          <div>
-            <h2 class="text-sm font-semibold">Generated summary</h2>
-            <p class="text-xs opacity-60">Written from the official status data</p>
-          </div>
-        </div>
-        <span class="text-xs tabular-nums opacity-50">
-          Generated <LocalTime :at="vendor.generatedSummary.generatedAt" />
-        </span>
-      </div>
-      <p class="mt-4 text-[15px] leading-7 text-base-content/85">
-        {{ vendor.generatedSummary.text }}
-      </p>
-    </section>
-
-    <details
-      v-if="openIncidents.length"
-      class="collapse collapse-arrow mb-6 rounded-box border border-base-300 bg-base-100 shadow-sm"
-      open
-    >
-      <summary class="collapse-title flex items-center gap-2 font-semibold">
-        <span class="badge badge-warning badge-sm">{{ openIncidents.length }}</span>
-        <span>Open incident{{ openIncidents.length > 1 ? 's' : '' }}</span>
-      </summary>
-      <div class="collapse-content">
-        <ul class="list-disc list-inside text-sm">
-          <li v-for="i in openIncidents" :key="i.sourceId">{{ i.name }}</li>
-        </ul>
-      </div>
-    </details>
-
-    <LiftedTabs label="Service details">
-      <template #tabs>
-        <label
-          v-for="t in publicTabs"
-          :key="t.value"
-          class="tab flex-none cursor-pointer whitespace-nowrap"
-          :class="{ 'tab-active': tab === t.value }"
-        >
-          <input
-            type="radio"
-            class="sr-only"
-            :name="tabGroup"
-            :checked="tab === t.value"
-            @change="selectTab(t.value)"
-          />
-          {{ t.label }}
-        </label>
-
-        <ClientOnly>
-          <label
-            class="tab flex-none whitespace-nowrap"
-            :class="{
-              'tab-active': tab === 'alert',
-              'tab-disabled': !user,
-              'cursor-pointer': user,
-            }"
-            :aria-disabled="!user"
-            :title="user ? undefined : 'Sign in to set an alert'"
-          >
-            <input
-              type="radio"
-              class="sr-only"
-              :name="tabGroup"
-              :checked="tab === 'alert'"
-              :disabled="!user"
-              @change="selectTab('alert')"
-            />
-            Alert
-          </label>
-          <template #fallback>
-            <label class="tab tab-disabled flex-none whitespace-nowrap" title="Sign in to set an alert">
-              Alert
-            </label>
-          </template>
-        </ClientOnly>
-
-        <ClientOnly>
-          <template v-if="showLogs">
-            <label
-              class="tab flex-none cursor-pointer whitespace-nowrap"
-              :class="{ 'tab-active': tab === 'logs' }"
-            >
-              <input
-                type="radio"
-                class="sr-only"
-                :name="tabGroup"
-                :checked="tab === 'logs'"
-                @change="selectTab('logs')"
-              />
-              Logs
-            </label>
-          </template>
-        </ClientOnly>
-      </template>
-
-      <section v-if="tab === 'components'">
-        <div class="mb-3 flex items-center gap-1.5">
-          <h2 class="text-lg font-semibold">Components</h2>
-          <div class="relative" @keydown.esc="datePickerOpen = false">
-            <button
-              type="button"
-              class="btn btn-ghost btn-sm btn-square"
-              :class="viewingPast ? 'btn-active' : ''"
-              :aria-label="
-                viewingPast
-                  ? `Viewing ${selectedDateLabel}. Change the date`
-                  : 'View component statuses on a past date'
-              "
-              :aria-expanded="datePickerOpen"
-              aria-haspopup="dialog"
-              aria-controls="component-date-picker"
-              @click="datePickerOpen = !datePickerOpen"
-            >
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                class="h-4 w-4"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="1.5"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                aria-hidden="true"
-              >
-                <rect x="3" y="5" width="18" height="16" rx="2" />
-                <path d="M16 3v4M8 3v4M3 11h18" />
-              </svg>
-            </button>
-            <div
-              v-if="datePickerOpen"
-              id="component-date-picker"
-              role="dialog"
-              aria-label="Choose a date to view component statuses"
-              class="absolute left-0 z-20 mt-2 w-56 max-w-[calc(100vw-2rem)] rounded-box border border-base-300 bg-base-100 p-3 shadow-lg sm:w-64"
-            >
-              <label class="flex flex-col gap-1 text-xs font-medium opacity-70">
-                View statuses on
-                <input
-                  type="date"
-                  class="input input-bordered input-sm mt-1 w-full font-normal opacity-100"
-                  :value="historyDate || todayDate"
-                  :max="todayDate"
-                  aria-label="Choose a past date"
-                  @change="onDateChosen"
-                />
-              </label>
-              <div class="mt-3 flex items-center justify-between gap-2">
-                <button
-                  v-if="viewingPast"
-                  type="button"
-                  class="btn btn-ghost btn-xs"
-                  @click="returnToToday()"
-                >
-                  Back to today
-                </button>
-                <span v-else class="text-xs opacity-60">Showing live statuses</span>
-                <button
-                  type="button"
-                  class="btn btn-ghost btn-xs"
-                  @click="datePickerOpen = false"
-                >
-                  Close
-                </button>
-              </div>
+              <AppIcon name="activity" class="size-4" />
+            </span>
+            <div>
+              <h2 class="text-sm font-bold tracking-tight">Generated summary</h2>
+              <p class="text-xs text-base-content/45">Written from the official status data</p>
             </div>
           </div>
-        </div>
-
-        <div
-          v-if="viewingPast"
-          role="status"
-          class="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-box border border-base-300 bg-base-200/50 px-3 py-2 text-sm"
-        >
-          <span>
-            Viewing <strong>{{ selectedDateLabel }}</strong>
+          <span class="text-xs text-base-content/40">
+            Generated <LocalTime :at="vendor.generatedSummary.generatedAt" />
           </span>
-          <button type="button" class="btn btn-ghost btn-xs" @click="returnToToday()">
-            Back to today
-          </button>
         </div>
-        <p v-if="historyDateError" role="alert" class="mb-3 text-sm text-error">
-          {{ historyDateError }}
+        <p class="mt-4 text-[15px] leading-7 text-base-content/85">
+          {{ vendor.generatedSummary.text }}
         </p>
+      </section>
 
-        <input
-          v-if="components.length"
-          v-model="search"
-          type="search"
-          class="input input-bordered mb-3 w-full"
-          placeholder="Search components"
-          aria-label="Search components"
-        />
-
-        <StatusFilter
-          v-model="statusFilter"
-          :statuses="statusOptions"
-          label="Filter components by state"
-          class="mb-3"
-          @clear="hiddenOnly = false"
+      <div class="card min-w-0 overflow-hidden border border-base-300 bg-base-100 shadow-sm">
+        <nav
+          class="tabs tabs-bordered detail-tabs overflow-x-auto px-3 sm:px-5"
+          role="tablist"
+          aria-label="Service details"
         >
-          <FilterChip
-            v-if="canManageServices && (hiddenCount || hiddenOnly)"
-            v-model="hiddenOnly"
-            label="Hidden"
-            :count="hiddenCount"
-          />
-        </StatusFilter>
+          <button
+            v-for="t in publicTabs"
+            :key="t.value"
+            type="button"
+            role="tab"
+            class="tab gap-2"
+            :class="tab === t.value ? 'tab-active' : ''"
+            :aria-selected="tab === t.value"
+            @click="selectTab(t.value)"
+          >
+            {{ t.label }}
+            <span v-if="t.value === 'components'" class="tab-count-badge">
+              {{ components.length }}
+            </span>
+            <span
+              v-else-if="t.value === 'incidents'"
+              class="tab-count-badge"
+              :class="{ 'is-alert': openIncidents.length > 0 }"
+            >
+              {{ incidents.length }}
+            </span>
+          </button>
+          <ClientOnly>
+            <button
+              v-if="showLogs"
+              type="button"
+              role="tab"
+              class="tab gap-2"
+              :class="tab === 'logs' ? 'tab-active' : ''"
+              :aria-selected="tab === 'logs'"
+              @click="selectTab('logs')"
+            >
+              Logs
+            </button>
+          </ClientOnly>
+        </nav>
 
-        <p v-if="hideError" role="alert" class="mb-3 text-sm text-error">{{ hideError }}</p>
-
-        <div class="overflow-x-auto bg-base-100 border border-base-300 rounded-box shadow-sm">
-          <table class="table">
-            <thead>
-              <tr>
-                <th
-                  v-for="col in sortColumns"
-                  :key="col.key"
-                  :aria-sort="sortState(col.key)"
-                  :class="col.key === 'since' ? 'text-right' : ''"
-                >
+        <!-- Components -->
+        <div v-if="tab === 'components'" role="tabpanel">
+          <div
+            v-if="components.length"
+            class="border-b border-base-300/70 px-4 py-4 sm:px-5"
+          >
+            <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+              <div class="flex w-full items-center gap-2 lg:max-w-sm">
+                <div class="relative w-full">
+                  <span
+                    class="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-base-content/35"
+                  >
+                    <AppIcon name="search" class="size-4" />
+                  </span>
+                  <input
+                    v-model="search"
+                    type="search"
+                    class="input h-10 w-full pl-9 text-sm"
+                    :placeholder="`Search ${components.length} components…`"
+                    aria-label="Search components"
+                    autocomplete="off"
+                  />
+                </div>
+                <div class="relative" @keydown.esc="datePickerOpen = false">
                   <button
                     type="button"
-                    class="inline-flex cursor-pointer select-none items-center gap-1 whitespace-nowrap"
-                    @click="sortBy(col.key)"
+                    class="btn btn-outline btn-sm btn-square h-10 w-10 border-base-300 bg-base-100"
+                    :class="viewingPast ? 'btn-active' : ''"
+                    :aria-label="
+                      viewingPast
+                        ? `Viewing ${selectedDateLabel}. Change the date`
+                        : 'View component statuses on a past date'
+                    "
+                    :aria-expanded="datePickerOpen"
+                    aria-haspopup="dialog"
+                    aria-controls="component-date-picker"
+                    @click="datePickerOpen = !datePickerOpen"
                   >
-                    {{ col.label }}
-                    <span
-                      aria-hidden="true"
-                      :class="sortKey === col.key ? '' : 'opacity-40'"
-                    >
-                      {{ sortKey === col.key ? (sortAsc ? '↑' : '↓') : '↕' }}
-                    </span>
+                    <AppIcon name="calendar" class="size-4" />
                   </button>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              <template v-for="section in shownGroups" :key="section.key">
-                <tr v-if="section.name" class="bg-base-200/40">
-                  <th colspan="3" scope="colgroup" class="py-1.5 text-base-content/70">
-                    <button
-                      type="button"
-                      class="inline-flex w-full cursor-pointer items-center gap-2 text-left text-xs font-medium tracking-wide uppercase select-none"
-                      :aria-expanded="groupIsOpen(section.key)"
-                      @click="toggleGroup(section.key)"
-                    >
-                      <svg
-                        class="h-3.5 w-3.5 shrink-0 transition-transform"
-                        :class="groupIsOpen(section.key) ? 'rotate-90' : ''"
-                        viewBox="0 0 20 20"
-                        fill="currentColor"
-                        aria-hidden="true"
+                  <div
+                    v-if="datePickerOpen"
+                    id="component-date-picker"
+                    role="dialog"
+                    aria-label="Choose a date to view component statuses"
+                    class="absolute right-0 z-20 mt-2 w-56 max-w-[calc(100vw-2rem)] rounded-xl border border-base-300 bg-base-100 p-3 shadow-lg sm:w-64"
+                  >
+                    <label class="flex flex-col gap-1 text-xs font-medium text-base-content/70">
+                      View statuses on
+                      <input
+                        type="date"
+                        class="input mt-1 w-full text-sm font-normal"
+                        :value="historyDate || todayDate"
+                        :max="todayDate"
+                        aria-label="Choose a past date"
+                        @change="onDateChosen"
+                      />
+                    </label>
+                    <div class="mt-3 flex items-center justify-between gap-2">
+                      <button
+                        v-if="viewingPast"
+                        type="button"
+                        class="link link-hover link-primary text-xs font-semibold"
+                        @click="returnToToday()"
                       >
-                        <path
-                          fill-rule="evenodd"
-                          d="M7.21 14.77a.75.75 0 01.02-1.06L11.168 10 7.23 6.29a.75.75 0 111.04-1.08l4.5 4.25a.75.75 0 010 1.08l-4.5 4.25a.75.75 0 01-1.06-.02z"
-                          clip-rule="evenodd"
-                        />
-                      </svg>
-                      <span>{{ section.name }}</span>
-                      <span class="font-normal normal-case tabular-nums text-base-content/50">
-                        {{ section.components.length }}
-                      </span>
-                    </button>
-                  </th>
-                </tr>
-                <template v-if="!section.name || groupIsOpen(section.key)">
-                <template v-for="c in section.components" :key="c.sourceId">
-                  <tr>
-                    <td class="font-medium">
+                        Back to today
+                      </button>
+                      <span v-else class="text-xs text-base-content/45">Showing live statuses</span>
                       <button
                         type="button"
-                        class="link inline-flex items-center gap-1 text-left"
-                        :aria-expanded="openHistory === c.sourceId"
-                        :aria-controls="`component-history-${c.sourceId}`"
-                        @click="toggleHistory(c)"
+                        class="link link-hover text-xs font-semibold text-base-content/50"
+                        @click="datePickerOpen = false"
                       >
-                        <svg
-                          class="h-3.5 w-3.5 shrink-0 transition-transform"
-                          :class="openHistory === c.sourceId ? 'rotate-90' : ''"
-                          viewBox="0 0 20 20"
-                          fill="currentColor"
-                          aria-hidden="true"
-                        >
-                          <path
-                            fill-rule="evenodd"
-                            d="M7.21 14.77a.75.75 0 01.02-1.06L11.168 10 7.23 6.29a.75.75 0 111.04-1.08l4.5 4.25a.75.75 0 010 1.08l-4.5 4.25a.75.75 0 01-1.06-.02z"
-                            clip-rule="evenodd"
-                          />
-                        </svg>
-                        {{ c.name }}
+                        Close
                       </button>
-                      <span v-if="c.hidden" class="badge badge-ghost badge-sm ml-1">Hidden</span>
-                      <div
-                        v-if="c.url && isOwner"
-                        class="mt-0.5 break-all font-mono text-xs font-normal opacity-50"
-                      >
-                        {{ c.url }}
-                        <span class="ml-1 badge badge-ghost badge-xs">Visible only to you</span>
-                      </div>
-                    </td>
-                    <td><StatusBadge :status="c.status" size="sm" /></td>
-                    <td class="whitespace-nowrap text-right text-sm opacity-60">
-                      <LiveAgo :at="c.changedAt" />
-                    </td>
-                  </tr>
-                  <tr v-if="openHistory === c.sourceId" :id="`component-history-${c.sourceId}`">
-                    <td colspan="3" class="bg-base-200/30">
-                      <div class="rounded-box border border-base-300 bg-base-100 p-4">
-                        <div class="flex flex-wrap items-center justify-between gap-2 text-sm">
-                          <div class="flex flex-wrap items-center gap-2">
-                            <span class="font-medium">{{ c.name }}</span>
-                            <span :class="statusMeta(c.status).ink">
-                              {{ statusMeta(c.status).label }}
-                            </span>
-                          </div>
-                          <button
-                            v-if="canManageServices"
-                            type="button"
-                            class="btn btn-ghost btn-xs"
-                            :disabled="hideBusy === c.sourceId"
-                            @click="setComponentHidden(c, !c.hidden)"
-                          >
-                            <span
-                              v-if="hideBusy === c.sourceId"
-                              class="loading loading-spinner loading-xs"
-                            />
-                            {{ c.hidden ? 'Show on the page' : 'Hide from the page' }}
-                          </button>
-                        </div>
-
-                        <div
-                          v-if="historyBusy === c.sourceId"
-                          class="flex justify-center py-6"
-                        >
-                          <span class="loading loading-spinner loading-sm" />
-                        </div>
-                        <p
-                          v-else-if="historyError"
-                          role="alert"
-                          class="py-4 text-sm text-error"
-                        >
-                          {{ historyError }}
-                        </p>
-                        <template v-else-if="openHistoryData">
-                          <div
-                            class="mt-3 flex h-8 items-stretch gap-[2px]"
-                            role="img"
-                            :aria-label="historyAria(c.name, openHistoryData)"
-                          >
-                            <div
-                              v-for="day in openHistoryData.days"
-                              :key="day.date"
-                              class="tooltip tooltip-top min-w-0 flex-1"
-                              :data-tip="dayTooltip(day)"
-                            >
-                              <span
-                                class="block h-full w-full rounded-[2px]"
-                                :class="historyClass(day.status)"
-                              />
-                            </div>
-                          </div>
-                          <div class="mt-2 flex items-center justify-between text-xs opacity-60">
-                            <span>{{ dayLabel(openHistoryData.days[0]?.date ?? '') }}</span>
-                            <span>{{ viewingPast ? dayLabel(historyDate) : 'Today' }}</span>
-                          </div>
-                          <p v-if="openHistoryEmpty" class="mt-2 text-xs opacity-60">
-                            No status has been recorded for this component in this period.
-                          </p>
-                        </template>
-                      </div>
-                    </td>
-                  </tr>
-                </template>
-                </template>
-              </template>
-              <tr v-if="historyLoading">
-                <td colspan="3" class="py-6 text-center">
-                  <span class="loading loading-spinner loading-sm" />
-                </td>
-              </tr>
-              <tr v-else-if="!shownComponents.length">
-                <td colspan="3" class="text-center opacity-60">
-                  <template v-if="!components.length">No components reported yet.</template>
-                  <template v-else-if="hiddenOnly && !hiddenCount">
-                    <template v-if="needle">
-                      No hidden component matches “{{ search.trim() }}”.
-                    </template>
-                    <template v-else>No hidden components.</template>
-                  </template>
-                  <template v-else-if="!matched.length">
-                    No component matches “{{ search.trim() }}”.
-                  </template>
-                  <template v-else>No component is in the states you picked.</template>
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      </section>
-
-      <section v-else-if="!isMonitor && tab === 'incidents'">
-        <h2 class="mb-3 text-lg font-semibold">Incidents</h2>
-
-        <ul
-          v-if="incidents.length"
-          class="timeline timeline-vertical timeline-shared"
-        >
-          <li v-for="(i, idx) in incidents" :key="i.sourceId">
-            <hr v-if="idx > 0" />
-            <div class="timeline-start hidden justify-self-start whitespace-nowrap text-xs opacity-60 md:block">
-              <LiveAgo :at="i.startedAt" long />
-            </div>
-            <div class="timeline-middle">
-              <svg
-                v-if="i.resolvedAt"
-                xmlns="http://www.w3.org/2000/svg"
-                viewBox="0 0 20 20"
-                fill="currentColor"
-                class="h-5 w-5 text-success"
-                aria-hidden="true"
-              >
-                <path
-                  fill-rule="evenodd"
-                  d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.857-9.809a.75.75 0 00-1.214-.882l-3.483 4.79-1.88-1.88a.75.75 0 10-1.06 1.061l2.5 2.5a.75.75 0 001.137-.089l4-5.5z"
-                  clip-rule="evenodd"
-                />
-              </svg>
-              <svg
-                v-else
-                xmlns="http://www.w3.org/2000/svg"
-                viewBox="0 0 20 20"
-                fill="currentColor"
-                class="h-5 w-5 text-error"
-                aria-hidden="true"
-              >
-                <path
-                  fill-rule="evenodd"
-                  d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-8-5a.75.75 0 01.75.75v4.5a.75.75 0 01-1.5 0v-4.5A.75.75 0 0110 5zm0 10a1 1 0 100-2 1 1 0 000 2z"
-                  clip-rule="evenodd"
-                />
-              </svg>
-            </div>
-            <div class="timeline-end timeline-box mb-3 w-full">
-              <p class="mb-1 text-xs opacity-60 md:hidden">
-                Started <LiveAgo :at="i.startedAt" long />
-              </p>
-              <div class="flex flex-wrap items-center gap-2">
-                <span class="font-medium">{{ i.name }}</span>
-                <span class="badge badge-ghost badge-sm">{{ i.status }}</span>
-                <span v-if="i.impact" class="badge badge-sm">{{ i.impact }}</span>
+                    </div>
+                  </div>
+                </div>
               </div>
-              <p class="mt-1 text-xs opacity-60">
-                <template v-if="i.resolvedAt">
-                  Resolved <LiveAgo :at="i.resolvedAt" long />
-                </template>
-                <template v-else>Ongoing</template>
-              </p>
-              <a
-                v-if="i.url"
-                :href="i.url"
-                target="_blank"
-                rel="noopener noreferrer"
-                class="link text-xs"
-              >
-                Official notice
-              </a>
-            </div>
-            <hr />
-          </li>
-        </ul>
-        <p v-else class="text-sm opacity-60">No incidents reported.</p>
-      </section>
 
-      <section v-else-if="tab === 'recent'">
-        <h2 class="mb-3 text-lg font-semibold">Recent status changes</h2>
-        <ul
-          v-if="events.length"
-          class="timeline timeline-vertical timeline-shared"
-        >
-          <li v-for="(e, idx) in events" :key="idx">
-            <hr v-if="idx > 0" />
-            <div class="timeline-start hidden justify-self-start whitespace-nowrap text-xs opacity-60 md:block">
-              <LiveAgo :at="e.changedAt" long />
-            </div>
-            <div class="timeline-middle">
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                viewBox="0 0 20 20"
-                fill="currentColor"
-                class="h-5 w-5 text-base-content/30"
-                aria-hidden="true"
-              >
-                <path
-                  fill-rule="evenodd"
-                  d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.857-9.809a.75.75 0 00-1.214-.882l-3.483 4.79-1.88-1.88a.75.75 0 10-1.06 1.061l2.5 2.5a.75.75 0 001.137-.089l4-5.5z"
-                  clip-rule="evenodd"
-                />
-              </svg>
-            </div>
-            <div class="timeline-end timeline-box mb-2 w-full">
-              <div class="flex flex-wrap items-center gap-2">
-                <StatusBadge :status="e.status" size="sm" />
-                <span v-if="e.component" class="text-sm opacity-80">{{ e.component }}</span>
+              <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
+                <label class="flex cursor-pointer items-center gap-2 text-sm text-base-content/65">
+                  <input
+                    v-model="issuesOnly"
+                    type="checkbox"
+                    class="checkbox checkbox-sm checkbox-primary"
+                  />
+                  <span>Issues only</span>
+                </label>
+                <label
+                  v-if="canManageServices && (hiddenCount || hiddenOnly)"
+                  class="flex cursor-pointer items-center gap-2 text-sm text-base-content/65"
+                >
+                  <input
+                    v-model="hiddenOnly"
+                    type="checkbox"
+                    class="checkbox checkbox-sm checkbox-primary"
+                  />
+                  <span>Hidden only</span>
+                </label>
+                <span class="hidden h-4 w-px bg-base-300 sm:block" />
+                <span class="text-xs font-medium text-base-content/40" aria-live="polite">
+                  {{ filterSummary }}
+                </span>
+                <button
+                  v-if="filteringComponents"
+                  type="button"
+                  class="link link-hover link-primary text-xs font-semibold"
+                  @click="clearComponentFilters"
+                >
+                  Clear
+                </button>
               </div>
-              <p class="mt-1 text-xs opacity-60 md:hidden">
-                <LiveAgo :at="e.changedAt" long />
-              </p>
             </div>
-            <hr />
-          </li>
-        </ul>
-        <p v-else class="text-sm opacity-60">No status changes recorded yet.</p>
-      </section>
-      <section v-if="user && tab === 'alert'">
-        <h2 class="mb-3 text-lg font-semibold">Alert</h2>
-
-        <div v-if="alertLoading" class="flex justify-center py-6">
-          <span class="loading loading-spinner loading-sm" />
-        </div>
-        <p v-else-if="alertError" role="alert" class="alert alert-error">{{ alertError }}</p>
-        <template v-else-if="alertState?.subscribed">
-          <div class="flex flex-wrap items-center gap-2">
-            <p class="text-sm">You have an alert for this service.</p>
-            <span
-              class="badge badge-sm"
-              :class="alertState?.paused ? 'badge-warning' : 'badge-success'"
-            >
-              {{ alertState?.paused ? 'Paused' : 'Active' }}
-            </span>
           </div>
 
-          <h3 class="mt-4 text-sm font-medium">Channels</h3>
-          <ul class="mt-2 divide-y divide-base-300 rounded-box border border-base-300">
-            <li v-for="channel in alertChannels" :key="channel.kind" class="px-4 py-3">
-              <div class="flex flex-wrap items-center gap-2">
-                <span class="font-medium">{{ channel.label }}</span>
-                <span
-                  class="badge badge-sm"
-                  :class="channel.paused ? 'badge-warning' : 'badge-success'"
-                >
-                  {{ channel.paused ? 'Paused' : 'Active' }}
-                </span>
-              </div>
-              <p class="mt-1 text-xs break-all opacity-70">
-                <span class="font-medium">Sends to:</span> {{ channel.detail }}
-              </p>
-              <p class="mt-0.5 text-xs opacity-60">
-                <span class="font-medium">Reports on:</span> {{ channel.reportsOn }}
-              </p>
-              <template v-if="channel.lastError">
-                <p class="mt-1 text-xs text-error">
-                  Last delivery failed
-                  <LiveAgo v-if="channel.lastAttemptAt" :at="channel.lastAttemptAt" />
-                </p>
-                <p class="mt-0.5 break-words text-xs text-error">{{ errorSentence(channel.lastError) }}</p>
-              </template>
-              <p
-                v-else-if="channel.lastSuccessAt || channel.lastAttemptAt"
-                class="mt-1 text-xs opacity-50"
-              >
-                Last delivered
-                <LiveAgo :at="channel.lastSuccessAt ?? channel.lastAttemptAt" />
-              </p>
-            </li>
-          </ul>
-          <p v-if="!alertChannels.length" class="mt-2 text-sm opacity-70">
-            It has no way to reach you right now.
+          <div
+            v-if="viewingPast"
+            role="status"
+            class="flex flex-wrap items-center justify-between gap-2 border-b border-base-300/70 bg-base-200/40 px-4 py-2.5 text-sm sm:px-5"
+          >
+            <span>
+              Viewing <strong>{{ selectedDateLabel }}</strong>
+            </span>
+            <button
+              type="button"
+              class="link link-hover link-primary text-xs font-semibold"
+              @click="returnToToday()"
+            >
+              Back to today
+            </button>
+          </div>
+          <p v-if="historyDateError" role="alert" class="px-4 pt-3 text-sm text-error sm:px-5">
+            {{ historyDateError }}
+          </p>
+          <p v-if="hideError" role="alert" class="px-4 pt-3 text-sm text-error sm:px-5">
+            {{ hideError }}
           </p>
 
-          <NuxtLink :to="`/alerts/${vendor.slug}`" class="btn btn-sm mt-4">
-            Manage alert
-          </NuxtLink>
-        </template>
-        <template v-else>
-          <p class="text-sm">You do not have an alert for this service yet.</p>
-          <NuxtLink :to="`/alerts/${vendor.slug}`" class="btn btn-sm mt-4">
-            Set up an alert
-          </NuxtLink>
-        </template>
-      </section>
+          <div v-if="historyLoading" class="flex justify-center py-10">
+            <span class="loading loading-spinner loading-sm" />
+          </div>
+          <div
+            v-else-if="!components.length"
+            class="empty-state m-4 rounded-xl px-6 py-10 text-center text-sm text-base-content/50"
+          >
+            <template v-if="viewingPast">No components were reported on this date.</template>
+            <template v-else>No components reported yet.</template>
+          </div>
+          <div
+            v-else-if="!shownComponents.length"
+            class="empty-state m-4 rounded-xl px-6 py-10 text-center"
+          >
+            <p class="text-sm font-medium">
+              <template v-if="needle">No component matches “{{ search.trim() }}”.</template>
+              <template v-else-if="hiddenOnly">No hidden components match your filters.</template>
+              <template v-else>No component has an open issue.</template>
+            </p>
+            <p class="mt-1 text-xs leading-relaxed text-base-content/45">
+              Try another component name, or clear the search and issues filter.
+            </p>
+            <button
+              type="button"
+              class="btn btn-outline btn-sm mt-4 border-base-300 bg-base-100"
+              @click="clearComponentFilters"
+            >
+              Clear filters
+            </button>
+          </div>
 
-      <section v-if="tab === 'logs'">
-        <FetchLog :slug="vendor.slug" :owner-id="ownerId" :monitor="isMonitor" flush />
-      </section>
-    </LiftedTabs>
+          <template v-else>
+            <section
+              v-for="(section, sectionIndex) in shownGroups"
+              :key="section.key"
+              class="component-group"
+              :class="{ 'border-t border-base-300/70': sectionIndex > 0 }"
+              :aria-labelledby="section.name ? `group-${section.key}-title` : undefined"
+            >
+              <div
+                v-if="section.name"
+                class="flex items-center justify-between gap-3 px-4 py-3.5 sm:px-5"
+              >
+                <button
+                  type="button"
+                  class="flex min-w-0 items-center gap-3 text-left"
+                  :class="{ 'cursor-default': filteringComponents }"
+                  :aria-expanded="groupIsOpen(section.key)"
+                  :aria-controls="groupPanelId(section.key)"
+                  @click="toggleGroup(section.key)"
+                >
+                  <span
+                    class="grid size-8 shrink-0 place-items-center rounded-lg"
+                    :class="
+                      severity(section.worst) > 2
+                        ? 'bg-warn-soft text-warn-strong'
+                        : 'bg-base-200 text-base-content/55'
+                    "
+                  >
+                    <AppIcon :name="groupIcon(section.name)" class="size-4" />
+                  </span>
+                  <span class="min-w-0">
+                    <span
+                      :id="`group-${section.key}-title`"
+                      class="block text-sm font-bold tracking-tight"
+                    >
+                      {{ section.name }}
+                    </span>
+                    <span class="mt-0.5 block text-[11px] text-base-content/40">
+                      {{ groupBreakdown(section) }}
+                    </span>
+                  </span>
+                  <AppIcon
+                    name="chevron-down"
+                    class="size-3.5 shrink-0 text-base-content/35 transition-transform"
+                    :class="{ 'rotate-180': !groupIsOpen(section.key) }"
+                  />
+                </button>
+                <div class="shrink-0">
+                  <StatusBadge
+                    v-if="severity(section.worst) > 0"
+                    :status="section.worst"
+                    size="sm"
+                  />
+                  <span
+                    v-else
+                    class="hidden items-center gap-1.5 text-xs font-semibold text-success sm:inline-flex"
+                  >
+                    <AppIcon name="circle-check" class="size-4" />All operational
+                  </span>
+                </div>
+              </div>
 
-    <p v-if="isMonitor" class="mt-8 text-xs opacity-50">
-      User monitor<template v-if="vendor.ownerName"> &middot; Monitored by {{ vendor.ownerName }}</template>
-    </p>
+              <div
+                v-if="!section.name || groupIsOpen(section.key)"
+                :id="groupPanelId(section.key)"
+                class="overflow-x-auto"
+              >
+                <table class="components-table">
+                  <thead>
+                    <tr>
+                      <th scope="col">Component</th>
+                      <th scope="col">State</th>
+                      <th scope="col" class="hidden sm:table-cell">Since</th>
+                      <th scope="col" class="hidden md:table-cell">60-day history</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <template v-for="c in section.components" :key="c.sourceId">
+                      <tr class="component-row">
+                        <td>
+                          <div class="flex items-center gap-2.5">
+                            <span
+                              class="size-2 shrink-0 rounded-full"
+                              :class="statusDot(c.status)"
+                            />
+                            <div class="min-w-0">
+                              <button
+                                type="button"
+                                class="text-left font-medium text-base-content hover:text-primary"
+                                :aria-expanded="openHistory === c.sourceId"
+                                :aria-controls="`component-history-${c.sourceId}`"
+                                @click="toggleHistory(c)"
+                              >
+                                {{ c.name }}
+                              </button>
+                              <span v-if="c.hidden" class="badge badge-ghost badge-xs ml-1">
+                                Hidden
+                              </span>
+                              <div
+                                v-if="c.url && isOwner"
+                                class="mt-0.5 font-mono text-[11px] break-all text-base-content/45"
+                              >
+                                {{ c.url }}
+                                <span class="badge badge-ghost badge-xs">
+                                  Visible only to you
+                                </span>
+                              </div>
+                            </div>
+                          </div>
+                        </td>
+                        <td>
+                          <StatusBadge :status="c.status" size="sm" />
+                        </td>
+                        <td class="hidden text-xs whitespace-nowrap text-base-content/45 sm:table-cell">
+                          <LiveAgo v-if="c.changedAt" :at="c.changedAt" />
+                          <template v-else>—</template>
+                        </td>
+                        <td class="hidden md:table-cell">
+                          <button
+                            type="button"
+                            class="inline-flex items-center gap-1.5 text-xs font-medium text-base-content/55 hover:text-primary"
+                            :aria-expanded="openHistory === c.sourceId"
+                            :aria-controls="`component-history-${c.sourceId}`"
+                            :aria-label="`View 60-day history for ${c.name}`"
+                            @click="toggleHistory(c)"
+                          >
+                            <span
+                              v-if="historyBusy === c.sourceId"
+                              class="loading loading-spinner loading-xs"
+                            />
+                            <span
+                              v-else-if="loadedHistory(c.sourceId)"
+                              class="uptime-bar uptime-mini"
+                              role="img"
+                              :aria-label="historyAria(c.name, loadedHistory(c.sourceId))"
+                            >
+                              <span
+                                v-for="day in loadedHistory(c.sourceId)?.days ?? []"
+                                :key="day.date"
+                                :class="historyBarClass(day.status)"
+                                :title="dayTooltip(day)"
+                              />
+                            </span>
+                            <template v-else>
+                              <AppIcon name="bar-chart" class="size-3.5" />
+                              <span>60 days</span>
+                            </template>
+                            <AppIcon
+                              name="chevron-down"
+                              class="size-3 transition-transform"
+                              :class="{ 'rotate-180': openHistory === c.sourceId }"
+                            />
+                          </button>
+                        </td>
+                      </tr>
+                      <tr v-if="openHistory === c.sourceId" :id="`component-history-${c.sourceId}`">
+                        <td colspan="2" class="bg-base-200/30 sm:hidden">
+                          <ComponentHistoryPanel
+                            :component="c"
+                            :history="loadedHistory(c.sourceId)"
+                            :busy="historyBusy === c.sourceId"
+                            :error="historyError"
+                            :end-label="viewingPast ? dayLabel(historyDate) : 'Today'"
+                            :can-manage="canManageServices"
+                            :hide-busy="hideBusy === c.sourceId"
+                            @toggle-hidden="setComponentHidden(c, $event)"
+                          />
+                        </td>
+                        <td colspan="3" class="hidden bg-base-200/30 sm:table-cell md:hidden">
+                          <ComponentHistoryPanel
+                            :component="c"
+                            :history="loadedHistory(c.sourceId)"
+                            :busy="historyBusy === c.sourceId"
+                            :error="historyError"
+                            :end-label="viewingPast ? dayLabel(historyDate) : 'Today'"
+                            :can-manage="canManageServices"
+                            :hide-busy="hideBusy === c.sourceId"
+                            @toggle-hidden="setComponentHidden(c, $event)"
+                          />
+                        </td>
+                        <td colspan="4" class="hidden bg-base-200/30 md:table-cell">
+                          <ComponentHistoryPanel
+                            :component="c"
+                            :history="loadedHistory(c.sourceId)"
+                            :busy="historyBusy === c.sourceId"
+                            :error="historyError"
+                            :end-label="viewingPast ? dayLabel(historyDate) : 'Today'"
+                            :can-manage="canManageServices"
+                            :hide-busy="hideBusy === c.sourceId"
+                            @toggle-hidden="setComponentHidden(c, $event)"
+                          />
+                        </td>
+                      </tr>
+                    </template>
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          </template>
+        </div>
 
-    <p v-if="!isMonitor && vendor.url" class="mt-8 text-xs opacity-50">
-      Source:
-      <a :href="vendor.url" target="_blank" rel="noopener noreferrer" class="link break-all">
-        {{ vendor.url }}
-      </a>
-    </p>
+        <!-- Incidents -->
+        <div
+          v-else-if="!isMonitor && tab === 'incidents'"
+          role="tabpanel"
+          class="p-4 sm:p-5"
+        >
+          <ul
+            v-if="incidents.length"
+            class="timeline timeline-vertical timeline-compact incident-timeline mt-2"
+          >
+            <li v-for="(i, idx) in incidents" :key="i.sourceId">
+              <hr v-if="idx > 0" class="bg-base-300" />
+              <div class="timeline-middle">
+                <span
+                  class="grid size-8 place-items-center rounded-full border-2 shadow-sm"
+                  :class="
+                    i.resolvedAt
+                      ? 'border-success bg-success-soft text-success'
+                      : 'border-warning bg-warn-soft text-warn-strong'
+                  "
+                >
+                  <AppIcon :name="i.resolvedAt ? 'check' : 'alert-triangle'" class="size-4" />
+                </span>
+              </div>
+              <div class="timeline-end">
+                <div class="incident-update-box" :class="{ 'is-latest': !i.resolvedAt }">
+                  <div class="flex flex-wrap items-center justify-between gap-2">
+                    <span
+                      class="badge badge-soft badge-status"
+                      :class="i.resolvedAt ? 'badge-success' : 'badge-warning'"
+                    >
+                      <span class="badge-dot" />
+                      {{ i.resolvedAt ? 'Resolved' : i.status }}
+                    </span>
+                    <time
+                      v-if="i.startedAt"
+                      class="font-mono text-[10px] text-base-content/35"
+                      :datetime="i.startedAt"
+                    >
+                      <LocalTime :at="i.startedAt" />
+                    </time>
+                  </div>
+                  <h3 class="mt-2 text-sm leading-snug font-bold text-base-content sm:text-base">
+                    {{ i.name }}
+                  </h3>
+                  <p
+                    class="mt-1.5 flex flex-wrap items-baseline gap-x-1.5 text-xs leading-relaxed text-base-content/50"
+                  >
+                    <template v-if="i.startedAt">
+                      <span>Started <LiveAgo :at="i.startedAt" long /></span>
+                      <span>·</span>
+                    </template>
+                    <template v-if="i.resolvedAt">
+                      <span>Resolved <LiveAgo :at="i.resolvedAt" long /></span>
+                    </template>
+                    <span v-else>Ongoing</span>
+                    <template v-if="i.impact">
+                      <span>·</span>
+                      <span>Impact: {{ i.impact }}</span>
+                    </template>
+                  </p>
+                  <a
+                    v-if="i.url"
+                    :href="i.url"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline"
+                  >
+                    Official notice <AppIcon name="external" class="size-3" />
+                  </a>
+                </div>
+              </div>
+              <hr v-if="idx < incidents.length - 1" class="bg-base-300" />
+            </li>
+          </ul>
+          <div v-else class="empty-state rounded-xl px-6 py-10 text-center">
+            <p class="text-sm font-medium">No incidents reported.</p>
+            <p class="mt-1 text-xs text-base-content/45">
+              Nothing has been posted for this service recently.
+            </p>
+          </div>
+        </div>
+
+        <!-- Recent status -->
+        <div v-else-if="tab === 'recent'" role="tabpanel" class="p-4 sm:p-5">
+          <div class="rounded-xl border border-base-300/70 bg-base-200/35 p-4">
+            <p class="text-sm font-semibold">Current state and recorded changes</p>
+            <p class="mt-1 text-xs leading-relaxed text-base-content/50">
+              DownRadar records each component's current state and its status-change events.
+              Aggregate uptime percentages and latency are not collected; a component's 60-day
+              history is read from its own recorded states in the Components tab.
+            </p>
+          </div>
+          <div class="mt-4 rounded-xl border border-base-300/70 p-4">
+            <div class="flex items-center justify-between gap-3">
+              <h3 class="text-sm font-semibold">Status changes</h3>
+              <span class="text-[10px] text-base-content/35">
+                {{ events.length }} recorded
+              </span>
+            </div>
+            <ul
+              v-if="events.length"
+              class="timeline timeline-vertical timeline-compact incident-timeline mt-4"
+            >
+              <li v-for="(e, idx) in events" :key="idx">
+                <hr v-if="idx > 0" class="bg-base-300" />
+                <div class="timeline-middle">
+                  <span
+                    class="grid size-6 place-items-center rounded-full ring-4 ring-base-100"
+                    :class="eventTone(e.status)"
+                  >
+                    <AppIcon :name="eventIcon(e.status)" class="size-3.5" />
+                  </span>
+                </div>
+                <div class="timeline-end">
+                  <div class="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+                    <p class="text-sm font-semibold">
+                      {{ e.component || 'Service' }} changed to
+                      {{ statusMeta(e.status).label }}
+                    </p>
+                  </div>
+                  <p class="mt-0.5 text-xs leading-relaxed text-base-content/45">
+                    Changed <LiveAgo :at="e.changedAt" long />
+                  </p>
+                </div>
+                <hr v-if="idx < events.length - 1" class="bg-base-300" />
+              </li>
+            </ul>
+            <p v-else class="mt-4 text-sm text-base-content/50">No status changes recorded yet.</p>
+          </div>
+        </div>
+
+        <!-- Logs, staff and owner only -->
+        <div v-if="tab === 'logs'" role="tabpanel" class="p-4 sm:p-5">
+          <FetchLog :slug="vendor.slug" :owner-id="ownerId" :monitor="isMonitor" flush />
+        </div>
+      </div>
+
+      <p v-if="isMonitor" class="text-xs text-base-content/45">
+        User monitor<template v-if="vendor.ownerName">
+          &middot; Monitored by {{ vendor.ownerName }}</template
+        >
+      </p>
+    </div>
+
+    <aside class="space-y-5 lg:sticky lg:top-24" aria-label="Service details and group">
+      <div v-if="group && sidebarRows.length" class="card border border-base-300 bg-base-100 shadow-sm">
+        <div class="card-body p-5">
+          <div class="flex items-center justify-between gap-2">
+            <h2 class="text-sm font-bold tracking-tight">More from {{ group.name }}</h2>
+            <NuxtLink
+              :to="`/groups/${group.slug}`"
+              class="text-[11px] font-semibold whitespace-nowrap text-primary hover:underline"
+            >
+              View all {{ group.services.length }}
+            </NuxtLink>
+          </div>
+          <div class="mt-2">
+            <NuxtLink
+              v-for="row in sidebarRows"
+              :key="row.service.slug"
+              :to="`/${row.service.slug}`"
+              class="sidebar-link-row"
+              :class="{ 'is-current': row.current }"
+              :aria-current="row.current ? 'page' : undefined"
+            >
+              <span class="min-w-0">
+                <span class="block text-sm font-semibold">{{ sidebarName(row.service) }}</span>
+                <span class="mt-0.5 block font-mono text-[10px] text-base-content/35">
+                  {{ sidebarMeta(row) }}
+                </span>
+              </span>
+              <StatusBadge :status="row.service.status" size="xs" />
+            </NuxtLink>
+          </div>
+        </div>
+      </div>
+      <div
+        class="rounded-xl border border-base-300/70 bg-base-100/50 p-4 text-[11px] leading-relaxed text-base-content/45"
+      >
+        <p class="flex items-start gap-2">
+          <AppIcon name="info" class="mt-0.5 size-3.5 shrink-0" />
+          <span>{{ infoNote }}</span>
+        </p>
+      </div>
+    </aside>
   </div>
 </template>
-
-<style scoped>
-/* FlyonUI gives every timeline row its own column widths, so a long relative
-   date either clips or pushes that row's rail out of line. Sharing the columns
-   through subgrid lets the date column size to the longest label while every
-   dot stays on the same rail. */
-.timeline.timeline-shared {
-  display: grid;
-  grid-template-columns: max-content auto minmax(0, 1fr);
-}
-
-.timeline.timeline-shared > li {
-  display: grid;
-  grid-template-columns: subgrid;
-  grid-column: 1 / -1;
-}
-</style>
