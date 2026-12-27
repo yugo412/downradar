@@ -1,0 +1,32 @@
+{
+  "status": "outage",
+  "components": {
+    "website": "operational",
+    "api": "outage",
+    "bulk": "degraded",
+    "sign_in": "operational",
+    "payments": "operational",
+    "support": "operational"
+  },
+  "updated_at": "2026-12-27T13:00:36.765Z",
+  "incidents": [
+    {
+      "id": "inc_api_timeouts",
+      "title": "API requests are timing out",
+      "status": "investigating",
+      "component": "api",
+      "started_at": "2026-12-27T12:55:00.000Z",
+      "resolved_at": null,
+      "body": "Some API requests are timing out while we investigate."
+    },
+    {
+      "id": "inc_bulk_delay",
+      "title": "Bulk jobs delayed",
+      "status": "resolved",
+      "component": "bulk",
+      "started_at": "2026-12-20T08:00:00.000Z",
+      "resolved_at": "2026-12-20T09:30:00.000Z",
+      "body": "Bulk jobs were delayed for about ninety minutes."
+    }
+  ]
+}
