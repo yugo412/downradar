@@ -4,9 +4,9 @@
 // asked the API who the visitor is, and useRequestHeaders does not carry the
 // session cookie there. Reading the h3 event directly does work, and failing
 // closed is the right behaviour when the API cannot be reached.
-const SESSION_PREFIXES = ['/account', '/alerts', '/notifications', '/services']
+const SESSION_PREFIXES = ['/account', '/alerts', '/notifications', '/manage/services']
 const ADMIN_PREFIXES = ['/users', '/tools']
-const STAFF_PREFIXES = ['/alerts/all', '/services/profiles']
+const STAFF_PREFIXES = ['/alerts/all', '/manage/services/profiles']
 // The group list and its add form are staff's. A group's own page is public,
 // because service pages link to it, so it is named exactly rather than by prefix.
 const STAFF_PATHS = ['/groups', '/groups/new']

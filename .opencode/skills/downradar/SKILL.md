@@ -55,8 +55,9 @@ app itself, not from fixtures.
 - Production deploys natively. There is no Docker in production.
 - The UI does not truncate text by hand, and the vendor index does not use infinite
   scroll.
-- `/services` is the service surface: any signed in account may add a service and
-  see the ones it added there, while admin and moderator see the whole catalogue.
+- `/services` is the public all-services directory. `/manage/services` is the
+  service surface: any signed in account may add a service and see the ones it
+  added there, while admin and moderator see the whole catalogue.
   A subscriber never picks an adapter, so their row is saved as no match and the
   detection pass publishes it once a profile reads its page. The owner edits the
   fields of their own row, while the address, the adapter, its endpoint, the

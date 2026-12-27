@@ -7,7 +7,7 @@ export default defineEventHandler((event) => {
   return [
     'User-agent: *',
     'Allow: /',
-    'Disallow: /services',
+    'Disallow: /manage',
     'Disallow: /account',
     'Disallow: /notifications',
     'Disallow: /users',

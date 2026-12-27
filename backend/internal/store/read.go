@@ -41,6 +41,11 @@ type VendorSummary struct {
 	// Pinned says staff put this row above the rest of the board while it is
 	// drawing attention. It clears itself when the service is operational.
 	Pinned bool `json:"pinned,omitempty"`
+	// GroupSlug and GroupName are the group the service belongs to, when staff
+	// have put it in one. The list carries them so an index card can name the
+	// provider without asking for every service's detail.
+	GroupSlug string `json:"groupSlug,omitempty"`
+	GroupName string `json:"groupName,omitempty"`
 }
 
 type ComponentView struct {
@@ -114,9 +119,12 @@ func (s *Store) ListVendors(ctx context.Context) ([]VendorSummary, error) {
 		       s.kind,
 		       case when s.kind = $1 then coalesce(u.name, '') else '' end,
 		       case when s.kind = $1 then s.poll_interval_seconds else 0 end,
-		       s.aliases
+		       s.aliases,
+		       coalesce(g.slug, ''),
+		       coalesce(g.name, '')
 		from services s
 		left join users u on u.id = s.owner_id
+		left join service_groups g on g.id = s.group_id
 		left join service_state ss on ss.service_id = s.id
 		left join lateral (
 			select count(*) as total,
@@ -141,7 +149,7 @@ func scanVendorSummaries(rows pgx.Rows) ([]VendorSummary, error) {
 		var v VendorSummary
 		if err := rows.Scan(&v.Slug, &v.Name, &v.URL, &v.Category, &v.LogoURL, &v.Status,
 			&v.ChangedAt, &v.LastPolledAt, &v.Components, &v.Degraded, &v.Pinned, &v.Kind,
-			&v.OwnerName, &v.PollIntervalSeconds, &v.Aliases); err != nil {
+			&v.OwnerName, &v.PollIntervalSeconds, &v.Aliases, &v.GroupSlug, &v.GroupName); err != nil {
 			return nil, fmt.Errorf("read: scan vendor: %w", err)
 		}
 		out = append(out, v)
@@ -168,9 +176,12 @@ func (s *Store) OwnedVendors(ctx context.Context, userID int64) ([]VendorSummary
 		       s.kind,
 		       case when s.kind = $2 then coalesce(u.name, '') else '' end,
 		       case when s.kind = $2 then s.poll_interval_seconds else 0 end,
-		       s.aliases
+		       s.aliases,
+		       coalesce(g.slug, ''),
+		       coalesce(g.name, '')
 		from services s
 		left join users u on u.id = s.owner_id
+		left join service_groups g on g.id = s.group_id
 		left join service_state ss on ss.service_id = s.id
 		left join lateral (
 			select count(*) as total,
