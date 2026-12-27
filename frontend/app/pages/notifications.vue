@@ -7,11 +7,11 @@ useSeoMeta({ title: 'Notifications', robots: 'noindex, nofollow' })
 
 const { canManageServices } = useAuth()
 const { unread, setUnread } = useNotifications()
+const { showToast } = useToast()
 
 const notifications = ref<FeedNotification[]>([])
 const loading = ref(true)
 const error = ref('')
-const notice = ref('')
 const markingAll = ref(false)
 const marking = ref<number | null>(null)
 const deleting = ref<number | null>(null)
@@ -36,6 +36,18 @@ const counts = computed(() => {
   return { all: total, unread: unreadCount, read: total - unreadCount }
 })
 
+// The bell in the navbar marks the same feed read from anywhere, including this
+// page. The count it shares is the signal: when it reaches zero, every row here
+// has been read too.
+watch(unread, (value) => {
+  if (value !== 0) return
+  const now = new Date().toISOString()
+  notifications.value = notifications.value.map((item) => ({
+    ...item,
+    readAt: item.readAt ?? now,
+  }))
+})
+
 const visible = computed(() => {
   if (filter.value === 'unread') return notifications.value.filter((item) => !item.readAt)
   if (filter.value === 'read') return notifications.value.filter((item) => item.readAt)
@@ -58,22 +70,32 @@ async function load() {
   }
 }
 
-async function markRead(item: FeedNotification) {
-  if (item.readAt || marking.value !== null) return
+async function setRead(item: FeedNotification, read: boolean) {
+  if (Boolean(item.readAt) === read || marking.value !== null) return
 
   marking.value = item.id
   try {
     await $fetch(`/api/v1/notifications/${item.id}`, {
       method: 'PATCH',
-      body: { read: true },
+      body: { read },
     })
-    item.readAt = new Date().toISOString()
-    setUnread(unread.value - 1)
+    item.readAt = read ? new Date().toISOString() : null
+    setUnread(unread.value + (read ? -1 : 1))
+    showToast(read ? 'Notification marked as read.' : 'Notification marked as unread.')
   } catch (err) {
-    error.value = apiError(err, 'Could not mark the notification as read.')
+    error.value = apiError(
+      err,
+      read ? 'Could not mark the notification as read.' : 'Could not mark the notification as unread.',
+    )
   } finally {
     marking.value = null
   }
+}
+
+// Following a link marks the notice read in the background; the page it leads to
+// is already the useful answer if the request fails.
+function markRead(item: FeedNotification) {
+  if (!item.readAt) void setRead(item, true)
 }
 
 async function remove(item: FeedNotification) {
@@ -81,11 +103,11 @@ async function remove(item: FeedNotification) {
 
   deleting.value = item.id
   error.value = ''
-  notice.value = ''
   try {
     await $fetch(`/api/v1/notifications/${item.id}`, { method: 'DELETE' })
     notifications.value = notifications.value.filter((entry) => entry.id !== item.id)
     if (!item.readAt) setUnread(unread.value - 1)
+    showToast('Notification dismissed.')
   } catch (err) {
     error.value = apiError(err, 'Could not delete the notification.')
   } finally {
@@ -96,7 +118,6 @@ async function remove(item: FeedNotification) {
 async function markAllRead() {
   markingAll.value = true
   error.value = ''
-  notice.value = ''
 
   try {
     const res = await $fetch<{ updated: number }>('/api/v1/notifications/read', {
@@ -108,12 +129,13 @@ async function markAllRead() {
       readAt: item.readAt ?? now,
     }))
     setUnread(0)
-    notice.value =
+    showToast(
       res.updated === 0
         ? 'There was nothing unread.'
         : res.updated === 1
           ? '1 notification marked as read.'
-          : `${res.updated} notifications marked as read.`
+          : `${res.updated} notifications marked as read.`,
+    )
   } catch (err) {
     error.value = apiError(err, 'Could not mark your notifications as read.')
   } finally {
@@ -130,7 +152,6 @@ async function clearAll() {
   clearing.value = true
   clearError.value = ''
   error.value = ''
-  notice.value = ''
 
   try {
     const res = await $fetch<{ deleted: number }>('/api/v1/notifications', {
@@ -139,12 +160,13 @@ async function clearAll() {
     notifications.value = []
     setUnread(0)
     confirmingClear.value = false
-    notice.value =
+    showToast(
       res.deleted === 0
         ? 'There was nothing to clear.'
         : res.deleted === 1
           ? '1 notification cleared.'
-          : `${res.deleted} notifications cleared.`
+          : `${res.deleted} notifications cleared.`,
+    )
   } catch (err) {
     clearError.value = apiError(err, 'Could not clear your notifications.')
   } finally {
@@ -232,16 +254,6 @@ function alertLink(item: FeedNotification) {
       <AlertBox v-if="error" tone="error" title="Could not load your notifications" class="mt-5">
         {{ error }}
       </AlertBox>
-      <AlertBox
-        v-if="notice"
-        tone="success"
-        role="status"
-        title="Notifications updated"
-        class="mt-5"
-      >
-        {{ notice }}
-      </AlertBox>
-
       <div
         class="mt-6 flex flex-col gap-3 rounded-2xl border border-base-300 bg-base-100 p-3 shadow-sm sm:flex-row sm:items-center sm:justify-between"
       >
@@ -327,7 +339,7 @@ function alertLink(item: FeedNotification) {
           <div class="min-w-0 flex-1">
             <div class="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
               <h2 class="notif-page-title">{{ item.title }}</h2>
-              <LocalTime
+              <LiveAgo
                 :at="item.createdAt"
                 class="shrink-0 pt-0.5 text-[11px] font-medium text-base-content/40"
               />
@@ -355,15 +367,19 @@ function alertLink(item: FeedNotification) {
                 View alert
               </NuxtLink>
               <button
-                v-if="!item.readAt"
                 type="button"
-                class="inline-flex items-center gap-1 font-semibold text-primary hover:underline disabled:opacity-50"
+                class="inline-flex items-center gap-1 font-semibold disabled:opacity-50"
+                :class="
+                  item.readAt
+                    ? 'text-base-content/45 hover:text-primary'
+                    : 'text-primary hover:underline'
+                "
                 :disabled="marking === item.id"
-                @click="markRead(item)"
+                @click="setRead(item, !item.readAt)"
               >
                 <span v-if="marking === item.id" class="loading loading-spinner loading-xs" />
-                <AppIcon v-else name="check" class="size-3" />
-                Mark as read
+                <AppIcon v-else :name="item.readAt ? 'refresh' : 'check'" class="size-3" />
+                {{ item.readAt ? 'Mark as unread' : 'Mark as read' }}
               </button>
               <span v-if="item.readAt" class="badge badge-soft badge-secondary badge-xs">Read</span>
               <span v-else class="badge badge-soft badge-primary badge-xs">Unread</span>

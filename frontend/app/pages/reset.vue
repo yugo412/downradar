@@ -67,7 +67,6 @@ async function submit() {
             class="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline"
           >
             Go to sign in
-            <AppIcon name="arrow-right" class="size-3.5" />
           </NuxtLink>
         </template>
       </AuthSuccess>

@@ -50,7 +50,7 @@ const matched = computed(() => {
         type="search"
         aria-label="Search components to watch"
         placeholder="Search components (try “EC2” or “Storage”)"
-        class="input input-bordered h-9 w-full pl-9 text-sm"
+        class="input h-9 w-full pl-9 text-sm"
       >
     </div>
 

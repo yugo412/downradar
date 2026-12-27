@@ -50,7 +50,7 @@ const switchTitle = computed(() => {
       :id="`tab-${icon}`"
       role="tab"
       :aria-selected="active"
-      :aria-controls="`way-${icon}`"
+      :aria-controls="icon"
       @click.stop="emit('select')"
     >
       <span

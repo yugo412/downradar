@@ -67,7 +67,7 @@ onBeforeUnmount(() => clearTimeout(copiedTimer))
         :value="feedUrl"
         readonly
         aria-label="Feed URL"
-        class="input input-bordered join-item h-10 w-full min-w-0 flex-1 bg-base-200/50 font-mono text-xs"
+        class="input join-item h-10 w-full min-w-0 flex-1 bg-base-200/50 font-mono text-xs"
       >
       <button
         type="button"

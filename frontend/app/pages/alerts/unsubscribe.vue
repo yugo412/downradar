@@ -189,7 +189,7 @@ async function unsubscribe() {
             <button type="button" class="btn btn-error btn-sm" :disabled="busy" @click="unsubscribe">
               Stop them for good
             </button>
-            <NuxtLink :to="`/${data.vendorSlug}`" class="btn btn-ghost btn-sm">
+            <NuxtLink :to="`/${data.vendorSlug}`" class="btn btn-outline btn-sm border-base-300 bg-base-100">
               Keep the alerts
             </NuxtLink>
           </div>

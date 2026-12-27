@@ -704,7 +704,6 @@ async function onSaved() {
           class="mt-1 inline-flex items-center gap-1 text-sm font-semibold text-primary hover:underline"
         >
           View detail
-          <AppIcon name="chevron-right" class="size-3.5" />
         </NuxtLink>
       </AlertBox>
 
@@ -731,7 +730,7 @@ async function onSaved() {
             <input
               v-model="searchInput"
               type="search"
-              class="input input-bordered h-10 w-full pl-9 text-sm"
+              class="input h-10 w-full pl-9 text-sm"
               placeholder="Search by name, slug, or url"
               aria-label="Search services by name, slug, or url"
               autocomplete="off"
@@ -956,7 +955,7 @@ async function onSaved() {
                       </span>
                       <span
                         v-if="s.ownerId && canManageServices"
-                        class="badge badge-ghost badge-xs"
+                        class="badge badge-soft badge-secondary badge-xs"
                         :title="s.ownerEmail"
                       >
                         {{
@@ -983,10 +982,10 @@ async function onSaved() {
                     >
                       <span class="badge-dot" />{{ statusMeta(s.state).label }}
                     </span>
-                    <span v-if="s.paused" class="badge badge-ghost badge-xs">Paused</span>
+                    <span v-if="s.paused" class="badge badge-soft badge-secondary badge-xs">Paused</span>
                     <span
                       v-if="s.visibility === 'private'"
-                      class="badge badge-ghost badge-xs"
+                      class="badge badge-soft badge-secondary badge-xs"
                       title="Only you and the staff can see it"
                     >
                       Private
@@ -1050,7 +1049,7 @@ async function onSaved() {
           v-if="sorted.length"
           class="flex flex-col gap-3 border-t border-base-300/70 px-4 py-3.5 text-xs text-base-content/45 sm:flex-row sm:items-center sm:justify-between sm:px-5"
         >
-          <p>Showing {{ firstRow }}–{{ lastRow }} of {{ sorted.length }}</p>
+          <p>Showing {{ firstRow }} to {{ lastRow }} of {{ sorted.length }}</p>
           <div v-if="pageCount > 1" class="flex items-center gap-1.5">
             <button
               type="button"

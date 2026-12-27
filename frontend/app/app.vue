@@ -99,5 +99,9 @@ async function resend() {
     </main>
 
     <AppFooter />
+
+    <ClientOnly>
+      <AppToast />
+    </ClientOnly>
   </div>
 </template>

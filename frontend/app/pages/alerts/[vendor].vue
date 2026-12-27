@@ -1482,7 +1482,7 @@ async function refreshCalls() {
                       :class="{ 'is-active': way === 'rss' }"
                       role="tab"
                       :aria-selected="way === 'rss'"
-                      aria-controls="way-rss"
+                      aria-controls="rss"
                       @click="selectWay('rss')"
                     >
                       <span
@@ -1509,7 +1509,7 @@ async function refreshCalls() {
                 <div class="min-w-0 p-4 sm:p-5">
                   <!-- EMAIL -->
                   <div
-                    id="way-email"
+                    id="email"
                     v-show="way === 'email'"
                     class="alert-panel"
                     role="tabpanel"
@@ -1533,7 +1533,7 @@ async function refreshCalls() {
                           id="alert-email"
                           v-model="email"
                           type="email"
-                          class="input input-bordered h-11 w-full"
+                          class="input h-11 w-full"
                           placeholder="you@example.com"
                           autocomplete="email"
                           aria-describedby="alert-email-hint"
@@ -1602,7 +1602,7 @@ async function refreshCalls() {
 
                   <!-- WEBHOOK -->
                   <div
-                    id="way-webhook"
+                    id="webhook"
                     v-show="way === 'webhook'"
                     class="alert-panel"
                     role="tabpanel"
@@ -1676,12 +1676,12 @@ async function refreshCalls() {
                             type="url"
                             placeholder="https://example.com/hooks/downradar"
                             aria-label="Webhook URL"
-                            class="input input-bordered join-item min-w-0 flex-1 text-sm"
+                            class="input join-item min-w-0 flex-1 text-sm"
                           >
                           <select
                             v-model="hook.method"
                             aria-label="Method"
-                            class="select select-bordered join-item w-24 text-sm sm:w-28"
+                            class="select join-item w-24 text-sm sm:w-28"
                           >
                             <option>POST</option>
                             <option>PUT</option>
@@ -2003,7 +2003,7 @@ webhook-signature: v1,g0hM9SsE+OTPJTGt/tmIKtSyZlE3uFJELVlNIOLJ1OE=</pre>
 
                   <!-- TELEGRAM -->
                   <div
-                    id="way-telegram"
+                    id="telegram"
                     v-show="way === 'telegram'"
                     class="alert-panel"
                     role="tabpanel"
@@ -2065,7 +2065,7 @@ webhook-signature: v1,g0hM9SsE+OTPJTGt/tmIKtSyZlE3uFJELVlNIOLJ1OE=</pre>
                             id="tg-chat"
                             v-model="chat"
                             type="text"
-                            class="input input-bordered h-10 w-full text-sm"
+                            class="input h-10 w-full text-sm"
                             placeholder="123456789 or -1001234567890"
                             autocomplete="off"
                           >
@@ -2128,7 +2128,7 @@ webhook-signature: v1,g0hM9SsE+OTPJTGt/tmIKtSyZlE3uFJELVlNIOLJ1OE=</pre>
 
                   <!-- SLACK -->
                   <div
-                    id="way-slack"
+                    id="slack"
                     v-show="way === 'slack'"
                     class="alert-panel"
                     role="tabpanel"
@@ -2179,7 +2179,7 @@ webhook-signature: v1,g0hM9SsE+OTPJTGt/tmIKtSyZlE3uFJELVlNIOLJ1OE=</pre>
                         <button
                           v-if="slackChannel"
                           type="button"
-                          class="btn btn-ghost btn-sm text-error"
+                          class="btn btn-text btn-sm text-error"
                           :disabled="disconnecting || busy"
                           @click="disconnectSlack"
                         >
@@ -2287,7 +2287,7 @@ webhook-signature: v1,g0hM9SsE+OTPJTGt/tmIKtSyZlE3uFJELVlNIOLJ1OE=</pre>
 
                   <!-- DISCORD -->
                   <div
-                    id="way-discord"
+                    id="discord"
                     v-show="way === 'discord'"
                     class="alert-panel"
                     role="tabpanel"
@@ -2337,7 +2337,7 @@ webhook-signature: v1,g0hM9SsE+OTPJTGt/tmIKtSyZlE3uFJELVlNIOLJ1OE=</pre>
                         <button
                           v-if="discordChannel"
                           type="button"
-                          class="btn btn-ghost btn-sm text-error"
+                          class="btn btn-text btn-sm text-error"
                           :disabled="discordDisconnecting || busy"
                           @click="disconnectDiscord"
                         >
@@ -2444,7 +2444,7 @@ webhook-signature: v1,g0hM9SsE+OTPJTGt/tmIKtSyZlE3uFJELVlNIOLJ1OE=</pre>
 
                   <!-- TEAMS -->
                   <div
-                    id="way-teams"
+                    id="teams"
                     v-show="way === 'teams'"
                     class="alert-panel"
                     role="tabpanel"
@@ -2538,7 +2538,7 @@ webhook-signature: v1,g0hM9SsE+OTPJTGt/tmIKtSyZlE3uFJELVlNIOLJ1OE=</pre>
 
                   <!-- LARK -->
                   <div
-                    id="way-lark"
+                    id="lark"
                     v-show="way === 'lark'"
                     class="alert-panel"
                     role="tabpanel"
@@ -2664,7 +2664,7 @@ webhook-signature: v1,g0hM9SsE+OTPJTGt/tmIKtSyZlE3uFJELVlNIOLJ1OE=</pre>
 
                   <!-- NTFY -->
                   <div
-                    id="way-ntfy"
+                    id="ntfy"
                     v-show="way === 'ntfy'"
                     class="alert-panel"
                     role="tabpanel"
@@ -2709,7 +2709,7 @@ webhook-signature: v1,g0hM9SsE+OTPJTGt/tmIKtSyZlE3uFJELVlNIOLJ1OE=</pre>
                           inputmode="url"
                           autocomplete="off"
                           spellcheck="false"
-                          class="input input-bordered h-10 w-full text-sm"
+                          class="input h-10 w-full text-sm"
                           placeholder="https://ntfy.sh/your-topic"
                           @focus="placeNtfyCursor"
                           @blur="normalizeNtfyURL"
@@ -2797,7 +2797,7 @@ webhook-signature: v1,g0hM9SsE+OTPJTGt/tmIKtSyZlE3uFJELVlNIOLJ1OE=</pre>
 
                   <!-- RSS -->
                   <div
-                    id="way-rss"
+                    id="rss"
                     v-show="way === 'rss'"
                     class="alert-panel w-full"
                     role="tabpanel"

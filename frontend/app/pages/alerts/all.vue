@@ -26,7 +26,7 @@ onMounted(async () => {
 const STATE: Record<StaffAlert['state'], { label: string; cls: string }> = {
   active: { label: 'Subscribed', cls: 'badge-success' },
   paused: { label: 'Paused', cls: 'badge-warning' },
-  unsubscribed: { label: 'Unsubscribed', cls: 'badge-ghost' },
+  unsubscribed: { label: 'Unsubscribed', cls: 'badge-secondary' },
 }
 
 function stateOf(alert: StaffAlert) {
@@ -596,7 +596,7 @@ watch(
               v-if="sorted.length"
               class="flex flex-col gap-3 border-t border-base-300/70 px-4 py-3.5 text-xs text-base-content/45 sm:flex-row sm:items-center sm:justify-between sm:px-5"
             >
-              <p>Showing {{ firstRow }}–{{ lastRow }} of {{ sorted.length }}</p>
+              <p>Showing {{ firstRow }} to {{ lastRow }} of {{ sorted.length }}</p>
               <div v-if="pageCount > 1" class="flex items-center gap-1.5">
                 <button
                   type="button"
@@ -630,7 +630,7 @@ watch(
         <Teleport to="body">
           <div
             v-if="filtersOpen"
-            class="fixed inset-0 z-50 flex items-end justify-center bg-black/50 md:items-stretch md:justify-end"
+            class="fixed inset-0 z-50 flex items-end justify-center bg-base-300/60 md:items-stretch md:justify-end"
             role="dialog"
             aria-modal="true"
             aria-labelledby="staff-alert-filter-title"

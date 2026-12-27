@@ -189,7 +189,7 @@ async function removeLogin() {
                       </div>
                     </td>
                     <td class="px-4 py-3.5 font-mono text-[11px] text-base-content/60">
-                      <template v-if="p.connected">{{ p.username || p.email || '—' }}</template>
+                      <template v-if="p.connected">{{ p.username || p.email || 'No username' }}</template>
                       <template v-else>Not connected</template>
                     </td>
                     <td class="px-4 py-3.5">
@@ -243,7 +243,7 @@ async function removeLogin() {
                     <div class="min-w-0">
                       <p class="text-sm font-semibold">{{ p.label }}</p>
                       <p class="mt-0.5 truncate font-mono text-[11px] text-base-content/50">
-                        <template v-if="p.connected">{{ p.username || p.email || '—' }}</template>
+                        <template v-if="p.connected">{{ p.username || p.email || 'No username' }}</template>
                         <template v-else>Not connected</template>
                       </p>
                     </div>

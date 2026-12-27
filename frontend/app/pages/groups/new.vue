@@ -122,7 +122,6 @@ async function save(payload: GroupPayload) {
               class="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline"
             >
               Open admin table
-              <AppIcon name="chevron-right" class="size-3.5" />
             </NuxtLink>
           </div>
         </aside>

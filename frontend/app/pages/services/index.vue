@@ -479,7 +479,6 @@ useSeoMeta({
               <AppIcon name="layers" class="size-3.5 shrink-0 text-base-content/35" />
               <span class="truncate">{{ groupLabel(vendor) }}</span>
             </NuxtLink>
-            <span v-else class="text-xs text-base-content/35">—</span>
           </div>
 
           <div class="sr-status">

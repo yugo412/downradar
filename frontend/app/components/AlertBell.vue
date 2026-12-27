@@ -127,19 +127,19 @@ async function subscribe() {
     <NuxtLink
       v-if="user"
       :to="`/alerts/${props.slug}`"
-      class="btn btn-ghost btn-sm gap-2"
+      class="btn btn-text btn-sm gap-2"
     >
       <BellIcon class="h-4 w-4" :class="bellClass" />
       {{ bellLabel }}
     </NuxtLink>
 
-    <button v-else type="button" class="btn btn-ghost btn-sm gap-2" @click="start">
+    <button v-else type="button" class="btn btn-text btn-sm gap-2" @click="start">
       <BellIcon class="h-4 w-4" :class="bellClass" />
       {{ bellLabel }}
     </button>
 
     <template #fallback>
-      <button type="button" class="btn btn-ghost btn-sm gap-2">
+      <button type="button" class="btn btn-text btn-sm gap-2">
         <BellIcon class="h-4 w-4" />
         Get alerts
       </button>
@@ -148,7 +148,7 @@ async function subscribe() {
 
   <div
     v-if="open"
-    class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+    class="fixed inset-0 z-50 flex items-center justify-center bg-base-300/60 p-4"
     role="dialog"
     aria-modal="true"
     @click.self="close"
@@ -158,7 +158,7 @@ async function subscribe() {
     >
       <div class="flex shrink-0 items-center justify-between border-b border-base-300 px-5 py-3">
         <h2 class="text-lg font-semibold">Alerts for {{ name }}</h2>
-        <button type="button" class="btn btn-ghost btn-sm" aria-label="Close" @click="close">
+        <button type="button" class="btn btn-text btn-sm" aria-label="Close" @click="close">
           ✕
         </button>
       </div>
@@ -171,7 +171,7 @@ async function subscribe() {
           <button
             type="button"
             role="tab"
-            class="shrink-0 cursor-pointer whitespace-nowrap rounded-btn px-3 py-2 text-sm font-medium"
+            class="shrink-0 cursor-pointer whitespace-nowrap rounded-field px-3 py-2 text-sm font-medium"
             :class="
               tab === 'email'
                 ? 'bg-base-100 text-base-content shadow-sm'
@@ -185,7 +185,7 @@ async function subscribe() {
           <button
             type="button"
             role="tab"
-            class="shrink-0 cursor-pointer whitespace-nowrap rounded-btn px-3 py-2 text-sm font-medium"
+            class="shrink-0 cursor-pointer whitespace-nowrap rounded-field px-3 py-2 text-sm font-medium"
             :class="
               tab === 'rss'
                 ? 'bg-base-100 text-base-content shadow-sm'
@@ -201,7 +201,7 @@ async function subscribe() {
             :key="channel.kind"
             type="button"
             role="tab"
-            class="shrink-0 cursor-not-allowed whitespace-nowrap rounded-btn px-3 py-2 text-sm font-medium text-base-content opacity-30"
+            class="shrink-0 cursor-not-allowed whitespace-nowrap rounded-field px-3 py-2 text-sm font-medium text-base-content opacity-30"
             disabled
             aria-disabled="true"
             :title="`Sign in to subscribe by ${channel.label}`"
@@ -248,7 +248,7 @@ async function subscribe() {
             required
             autocomplete="email"
             placeholder="you@example.com"
-            class="input input-bordered mt-3 w-full"
+            class="input mt-3 w-full"
           >
         </div>
 
@@ -271,7 +271,7 @@ async function subscribe() {
             Pick at least one thing to be emailed about.
           </p>
           <div class="flex flex-wrap items-center justify-end gap-2">
-            <button type="button" class="btn btn-ghost btn-sm" :disabled="busy" @click="close">
+            <button type="button" class="btn btn-text btn-sm" :disabled="busy" @click="close">
               Cancel
             </button>
             <button type="submit" class="btn btn-primary btn-sm" :disabled="busy || nothingPicked">

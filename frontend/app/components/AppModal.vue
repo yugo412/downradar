@@ -38,7 +38,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
   <Teleport to="body">
     <div
       v-if="open"
-      class="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-base-300/60 p-4"
+      class="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-base-300/60 p-4"
       role="dialog"
       aria-modal="true"
       :aria-labelledby="labelledBy"

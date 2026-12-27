@@ -51,7 +51,6 @@ async function confirm() {
             class="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline"
           >
             All services
-            <AppIcon name="arrow-right" class="size-3.5" />
           </NuxtLink>
         </template>
       </AuthSuccess>
@@ -81,7 +80,6 @@ async function confirm() {
           >
             <span v-if="busy" class="loading loading-spinner loading-xs" />
             Confirm this address
-            <AppIcon name="arrow-right" class="size-3.5" />
           </button>
           <NuxtLink
             to="/login"

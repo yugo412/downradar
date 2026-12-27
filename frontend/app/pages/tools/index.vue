@@ -130,7 +130,9 @@ async function send() {
             </label>
 
             <div class="flex flex-wrap items-center justify-between gap-3 border-t border-base-300/70 pt-4">
-              <p class="text-[11px] text-base-content/40">Sent to every registered account.</p>
+              <p class="text-[11px] text-base-content/40">
+                Every account gets a copy in its own feed.
+              </p>
               <button
                 type="submit"
                 class="btn btn-primary btn-sm h-10 gap-1.5 px-4"
@@ -173,7 +175,6 @@ async function send() {
               class="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline"
             >
               Open admin table
-              <AppIcon name="chevron-right" class="size-3.5" />
             </NuxtLink>
           </div>
         </aside>
