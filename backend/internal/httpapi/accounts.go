@@ -99,6 +99,9 @@ func (h *handlers) register(w http.ResponseWriter, r *http.Request) {
 
 	name := clean(sanitize(body.Name))
 	email := auth.NormalizeEmail(body.Email)
+	if !h.enforceEmailLimit(w, r, h.accountLimiter, email, "Too many accounts have been asked for, please try again later") {
+		return
+	}
 
 	if problem := validateDisplayName(name); problem != "" {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": problem})
@@ -249,6 +252,9 @@ func (h *handlers) forgotPassword(w http.ResponseWriter, r *http.Request) {
 		})
 		return
 	}
+	if !h.enforceEmailLimit(w, r, h.accountLimiter, email, "Too many attempts, please try again later") {
+		return
+	}
 
 	user, err := h.store.UserByEmail(r.Context(), email)
 	switch {
@@ -376,6 +382,9 @@ func (h *handlers) sendLoginLink(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, map[string]string{
 			"error": "That does not look like an email address",
 		})
+		return
+	}
+	if !h.enforceEmailLimit(w, r, h.linkLimiter, email, "Too many sign in links, please try again later") {
 		return
 	}
 

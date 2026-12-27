@@ -55,6 +55,36 @@ func TestSummaryEnabled(t *testing.T) {
 	}
 }
 
+func TestRateLimitWindowsComeFromEnv(t *testing.T) {
+	t.Setenv("RATE_LIMIT_WINDOW", "2m")
+	t.Setenv("LOGIN_RATE_LIMIT_WINDOW", "30m")
+	t.Setenv("ACCOUNT_RATE_LIMIT_WINDOW", "12h")
+
+	cfg := Load()
+	if cfg.RateLimitWindow != 2*time.Minute {
+		t.Errorf("RateLimitWindow = %v", cfg.RateLimitWindow)
+	}
+	if cfg.LoginWindow != 30*time.Minute {
+		t.Errorf("LoginWindow = %v", cfg.LoginWindow)
+	}
+	if cfg.AccountWindow != 12*time.Hour {
+		t.Errorf("AccountWindow = %v", cfg.AccountWindow)
+	}
+}
+
+func TestRateLimitWindowsFallBackWhenUnsetOrInvalid(t *testing.T) {
+	t.Setenv("RATE_LIMIT_WINDOW", "")
+	t.Setenv("LOGIN_RATE_LIMIT_WINDOW", "not-a-duration")
+
+	cfg := Load()
+	if cfg.RateLimitWindow != time.Minute {
+		t.Errorf("RateLimitWindow = %v, want the minute fallback", cfg.RateLimitWindow)
+	}
+	if cfg.LoginWindow != time.Hour {
+		t.Errorf("LoginWindow = %v, want the hour fallback", cfg.LoginWindow)
+	}
+}
+
 func TestFetchCadenceComesFromEnv(t *testing.T) {
 	t.Setenv("POLL_INTERVAL", "30m")
 	t.Setenv("ACTIVE_INTERVAL", "90s")

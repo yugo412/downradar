@@ -14,6 +14,8 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/redis/go-redis/v9"
+
 	"downradar.info/backend/internal/account"
 	"downradar.info/backend/internal/auth"
 	"downradar.info/backend/internal/catalog"
@@ -37,15 +39,16 @@ type handlers struct {
 	slack           SlackApp
 	discord         DiscordApp
 	publicURL       string
-	readLimiter     *ipLimiter
-	suggestLimiter  *ipLimiter
-	alertLimiter    *ipLimiter
-	testLimiter     *ipLimiter
-	accountLimiter  *ipLimiter
-	contactLimiter  *ipLimiter
-	loginLimiter    *ipLimiter
-	linkLimiter     *ipLimiter
-	passwordLimiter *ipLimiter
+	limiter         limiter
+	readLimiter     *limitSpec
+	suggestLimiter  *limitSpec
+	alertLimiter    *limitSpec
+	testLimiter     *limitSpec
+	accountLimiter  *limitSpec
+	contactLimiter  *limitSpec
+	loginLimiter    *limitSpec
+	linkLimiter     *limitSpec
+	passwordLimiter *limitSpec
 	internalToken   string
 	sessionCookie   string
 	sessionTTL      time.Duration
@@ -59,23 +62,32 @@ type handlers struct {
 type Options struct {
 	RateLimitPerMinute      int
 	RateLimitBurst          int
+	RateLimitWindow         time.Duration
 	SuggestPerHour          int
 	SuggestBurst            int
+	SuggestWindow           time.Duration
 	AlertPerHour            int
 	AlertBurst              int
+	AlertWindow             time.Duration
 	AlertTestPerHour        int
 	AlertTestBurst          int
+	AlertTestWindow         time.Duration
 	AlertLimitPerSubscriber int
 	AccountPerHour          int
 	AccountBurst            int
+	AccountWindow           time.Duration
 	ContactPerHour          int
 	ContactBurst            int
+	ContactWindow           time.Duration
 	LoginPerHour            int
 	LoginBurst              int
+	LoginWindow             time.Duration
 	LinkPerHour             int
 	LinkBurst               int
+	LinkWindow              time.Duration
 	PasswordPerHour         int
 	PasswordBurst           int
+	PasswordWindow          time.Duration
 	InternalToken           string
 	Catalog                 catalog.Catalog
 	AccountMailer           *account.Mailer
@@ -90,6 +102,9 @@ type Options struct {
 	// route name. An empty map is a site with no provider sign in, the default.
 	// PublicURL is the site's own address, what the provider sends the browser back to.
 	Providers map[string]oauth.Provider
+	// Redis is the shared store for rate limit counters. Nil or an unavailable
+	// server falls back to the in-memory limiter.
+	Redis redis.UniversalClient
 	// Slack and Discord are the site's own apps, which are what the one click
 	// installs use. Without them the page keeps the manual webhook path and does
 	// not offer the button.
@@ -99,56 +114,21 @@ type Options struct {
 }
 
 func NewRouter(st *store.Store, log *slog.Logger, opts Options) http.Handler {
-	readInterval := time.Minute
-	if opts.RateLimitPerMinute > 0 {
-		readInterval = time.Minute / time.Duration(opts.RateLimitPerMinute)
-	}
-
-	suggestInterval := time.Hour
-	if opts.SuggestPerHour > 0 {
-		suggestInterval = time.Hour / time.Duration(opts.SuggestPerHour)
-	}
-
-	alertInterval := time.Hour
-	if opts.AlertPerHour > 0 {
-		alertInterval = time.Hour / time.Duration(opts.AlertPerHour)
-	}
-
-	// A setup screen is expected to be tried more than once. Tests still have a
-	// budget of their own, so a receiver cannot be used as a free relay, but it is
-	// generous enough for a few corrections in a row.
-	testInterval := time.Minute
-	if opts.AlertTestPerHour > 0 {
-		testInterval = time.Hour / time.Duration(opts.AlertTestPerHour)
-	}
 	testBurst := opts.AlertTestBurst
 	if testBurst <= 0 {
 		testBurst = 10
 	}
 
-	accountInterval := time.Hour
-	if opts.AccountPerHour > 0 {
-		accountInterval = time.Hour / time.Duration(opts.AccountPerHour)
+	rateLimiter := limiter(newMemoryLimiter())
+	if opts.Redis != nil {
+		rateLimiter = newFallbackLimiter(&redisLimiter{client: opts.Redis}, newMemoryLimiter(), log)
 	}
 
-	contactInterval := time.Hour
-	if opts.ContactPerHour > 0 {
-		contactInterval = time.Hour / time.Duration(opts.ContactPerHour)
-	}
-
-	loginInterval := time.Hour
-	if opts.LoginPerHour > 0 {
-		loginInterval = time.Hour / time.Duration(opts.LoginPerHour)
-	}
-
-	linkInterval := time.Hour
-	if opts.LinkPerHour > 0 {
-		linkInterval = time.Hour / time.Duration(opts.LinkPerHour)
-	}
-
-	passwordInterval := time.Hour
-	if opts.PasswordPerHour > 0 {
-		passwordInterval = time.Hour / time.Duration(opts.PasswordPerHour)
+	window := func(value, fallback time.Duration) time.Duration {
+		if value <= 0 {
+			return fallback
+		}
+		return value
 	}
 
 	cookieName := opts.SessionCookie
@@ -188,15 +168,16 @@ func NewRouter(st *store.Store, log *slog.Logger, opts Options) http.Handler {
 		slack:           opts.Slack,
 		discord:         opts.Discord,
 		publicURL:       publicURL,
-		readLimiter:     newIPLimiter(readInterval, opts.RateLimitBurst),
-		suggestLimiter:  newIPLimiter(suggestInterval, opts.SuggestBurst),
-		alertLimiter:    newIPLimiter(alertInterval, opts.AlertBurst),
-		testLimiter:     newIPLimiter(testInterval, testBurst),
-		accountLimiter:  newIPLimiter(accountInterval, opts.AccountBurst),
-		contactLimiter:  newIPLimiter(contactInterval, opts.ContactBurst),
-		loginLimiter:    newIPLimiter(loginInterval, opts.LoginBurst),
-		linkLimiter:     newIPLimiter(linkInterval, opts.LinkBurst),
-		passwordLimiter: newIPLimiter(passwordInterval, opts.PasswordBurst),
+		limiter:         rateLimiter,
+		readLimiter:     newLimitSpec("read", opts.RateLimitPerMinute, opts.RateLimitBurst, window(opts.RateLimitWindow, time.Minute)),
+		suggestLimiter:  newLimitSpec("suggest", opts.SuggestPerHour, opts.SuggestBurst, window(opts.SuggestWindow, time.Hour)),
+		alertLimiter:    newLimitSpec("alert", opts.AlertPerHour, opts.AlertBurst, window(opts.AlertWindow, time.Hour)),
+		testLimiter:     newLimitSpec("alert-test", opts.AlertTestPerHour, testBurst, window(opts.AlertTestWindow, time.Hour)),
+		accountLimiter:  newLimitSpec("account", opts.AccountPerHour, opts.AccountBurst, window(opts.AccountWindow, time.Hour)),
+		contactLimiter:  newLimitSpec("contact", opts.ContactPerHour, opts.ContactBurst, window(opts.ContactWindow, time.Hour)),
+		loginLimiter:    newLimitSpec("login", opts.LoginPerHour, opts.LoginBurst, window(opts.LoginWindow, time.Hour)),
+		linkLimiter:     newLimitSpec("link", opts.LinkPerHour, opts.LinkBurst, window(opts.LinkWindow, time.Hour)),
+		passwordLimiter: newLimitSpec("password", opts.PasswordPerHour, opts.PasswordBurst, window(opts.PasswordWindow, time.Hour)),
 		internalToken:   opts.InternalToken,
 		sessionCookie:   cookieName,
 		sessionTTL:      sessionTTL,
@@ -252,45 +233,45 @@ func NewRouter(st *store.Store, log *slog.Logger, opts Options) http.Handler {
 	// the page holds rather than what was saved, and shows the answer. Tests have
 	// their own budget: a setup screen is expected to be tried more than once.
 	mux.HandleFunc("POST /api/v1/vendors/{slug}/alerts/test",
-		h.requireAuth(h.limited(h.testLimiter, false,
+		h.requireAuth(h.limitedAccount(h.testLimiter, false,
 			"You have tried that webhook several times already, please try again later",
 			h.testWebhook)))
 
 	// A message to a chat is tried the same way, against the same test budget: it
 	// is a message to somebody else's end either way.
 	mux.HandleFunc("POST /api/v1/vendors/{slug}/alerts/telegram/test",
-		h.requireAuth(h.limited(h.testLimiter, false,
+		h.requireAuth(h.limitedAccount(h.testLimiter, false,
 			"You have tried that chat several times already, please try again later",
 			h.testTelegram)))
 
 	// A message to a Slack channel is tried against the same test budget: it is a
 	// message to somebody else's end either way.
 	mux.HandleFunc("POST /api/v1/vendors/{slug}/alerts/slack/test",
-		h.requireAuth(h.limited(h.testLimiter, false,
+		h.requireAuth(h.limitedAccount(h.testLimiter, false,
 			"You have tried that Slack channel several times already, please try again later",
 			h.testSlack)))
 
 	// A message to a Discord channel is tried against the same test budget.
 	mux.HandleFunc("POST /api/v1/vendors/{slug}/alerts/discord/test",
-		h.requireAuth(h.limited(h.testLimiter, false,
+		h.requireAuth(h.limitedAccount(h.testLimiter, false,
 			"You have tried that Discord channel several times already, please try again later",
 			h.testDiscord)))
 
 	// A card to a Teams channel is tried against the same test budget.
 	mux.HandleFunc("POST /api/v1/vendors/{slug}/alerts/teams/test",
-		h.requireAuth(h.limited(h.testLimiter, false,
+		h.requireAuth(h.limitedAccount(h.testLimiter, false,
 			"You have tried that Teams channel several times already, please try again later",
 			h.testTeams)))
 
 	// A message to a Lark group is tried against the same test budget.
 	mux.HandleFunc("POST /api/v1/vendors/{slug}/alerts/lark/test",
-		h.requireAuth(h.limited(h.testLimiter, false,
+		h.requireAuth(h.limitedAccount(h.testLimiter, false,
 			"You have tried that Lark group several times already, please try again later",
 			h.testLark)))
 
 	// A notification to an ntfy topic is tried against the same test budget.
 	mux.HandleFunc("POST /api/v1/vendors/{slug}/alerts/ntfy/test",
-		h.requireAuth(h.limited(h.testLimiter, false,
+		h.requireAuth(h.limitedAccount(h.testLimiter, false,
 			"you have tried that ntfy topic several times already, please try again later",
 			h.testNtfy)))
 
@@ -405,10 +386,10 @@ func NewRouter(st *store.Store, log *slog.Logger, opts Options) http.Handler {
 	// The account screens are for every role, so they only ask for a session.
 	mux.HandleFunc("PATCH /api/v1/auth/profile", h.requireAuth(h.updateProfile))
 	mux.HandleFunc("POST /api/v1/auth/password",
-		h.requireAuth(h.limited(h.passwordLimiter, false,
+		h.requireAuth(h.limitedAccount(h.passwordLimiter, false,
 			"Too many attempts, please try again later", h.changePassword)))
 	mux.HandleFunc("DELETE /api/v1/auth/account",
-		h.requireAuth(h.limited(h.passwordLimiter, false,
+		h.requireAuth(h.limitedAccount(h.passwordLimiter, false,
 			"Too many attempts, please try again later", h.deleteAccount)))
 
 	mux.HandleFunc("GET /api/v1/profiles", h.requireAuth(h.listProfiles))
@@ -507,11 +488,12 @@ func (h *handlers) publicContact(next http.HandlerFunc) http.HandlerFunc {
 		"You have sent several messages already, please try again later", next)
 }
 
-func (h *handlers) publicEndpoint(limiter *ipLimiter, skipInternal bool, message string, next http.HandlerFunc) http.HandlerFunc {
+func (h *handlers) publicEndpoint(spec *limitSpec, skipInternal bool, message string, next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Access-Control-Allow-Origin", "*")
 		w.Header().Set("Access-Control-Allow-Methods", "GET, POST, DELETE, OPTIONS")
 		w.Header().Set("Access-Control-Allow-Headers", "Accept, Content-Type")
+		w.Header().Set("Access-Control-Expose-Headers", "Retry-After, RateLimit-Limit, RateLimit-Remaining, RateLimit-Reset")
 		w.Header().Set("Access-Control-Max-Age", "86400")
 
 		if r.Method == http.MethodOptions {
@@ -524,11 +506,7 @@ func (h *handlers) publicEndpoint(limiter *ipLimiter, skipInternal bool, message
 			return
 		}
 
-		ip := h.clientIP(r)
-		if !limiter.allow(ip) {
-			h.log.Warn("rate limit exceeded", "ip", ip, "path", r.URL.Path)
-			w.Header().Set("Retry-After", strconv.Itoa(limiter.retryAfterSeconds()))
-			writeJSON(w, http.StatusTooManyRequests, map[string]string{"error": message})
+		if !h.enforceLimit(w, r, spec, []limitTarget{ipTarget(h.clientIP(r))}, message) {
 			return
 		}
 

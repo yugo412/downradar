@@ -132,22 +132,80 @@ func (h *handlers) authEndpoint(next http.HandlerFunc) http.HandlerFunc {
 
 // limited throttles by client IP. skipInternal is for the endpoints the site's
 // own proxy calls on every page load.
-func (h *handlers) limited(limiter *ipLimiter, skipInternal bool, message string, next http.HandlerFunc) http.HandlerFunc {
+func (h *handlers) limited(spec *limitSpec, skipInternal bool, message string, next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if skipInternal && h.isInternal(r) {
 			next(w, r)
 			return
 		}
 
-		ip := h.clientIP(r)
-		if !limiter.allow(ip) {
-			h.log.Warn("rate limit exceeded", "ip", ip, "path", r.URL.Path)
-			w.Header().Set("Retry-After", strconv.Itoa(limiter.retryAfterSeconds()))
-			writeJSON(w, http.StatusTooManyRequests, map[string]string{"error": message})
+		if !h.enforceLimit(w, r, spec, []limitTarget{ipTarget(h.clientIP(r))}, message) {
 			return
 		}
 		next(w, r)
 	}
+}
+
+// limitedAccount throttles by client IP and, when the request is signed in, by
+// the account as well. Both buckets must allow the request.
+func (h *handlers) limitedAccount(spec *limitSpec, skipInternal bool, message string, next http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if skipInternal && h.isInternal(r) {
+			next(w, r)
+			return
+		}
+
+		targets := []limitTarget{ipTarget(h.clientIP(r))}
+		if user := h.user(r); user != nil {
+			targets = append(targets, accountTarget(user.ID))
+		}
+		if !h.enforceLimit(w, r, spec, targets, message) {
+			return
+		}
+		next(w, r)
+	}
+}
+
+// enforceLimit counts the request under every target and writes the 429 answer
+// when one of them is over its limit. It returns false when the caller must
+// stop.
+func (h *handlers) enforceLimit(w http.ResponseWriter, r *http.Request, spec *limitSpec, targets []limitTarget, message string) bool {
+	if spec == nil || h.limiter == nil {
+		return true
+	}
+
+	decision := h.limiter.allow(r.Context(), spec, targets)
+	if decision.Err != nil {
+		h.log.Error("rate limiter failed", "bucket", spec.Bucket, "path", r.URL.Path, "error", decision.Err)
+		return true
+	}
+
+	if decision.Limit > 0 {
+		w.Header().Set("RateLimit-Limit", strconv.Itoa(decision.Limit))
+		w.Header().Set("RateLimit-Remaining", strconv.Itoa(decision.Remaining))
+		w.Header().Set("RateLimit-Reset", strconv.Itoa(retryAfterSeconds(decision.ResetAfter)))
+	}
+	if decision.Allowed {
+		return true
+	}
+
+	kinds := make([]string, 0, len(targets))
+	for _, target := range targets {
+		kinds = append(kinds, target.kind)
+	}
+	retry := decision.RetryAfter
+	if retry < 1 {
+		retry = 1
+	}
+	h.log.Warn("rate limit exceeded",
+		"bucket", spec.Bucket,
+		"path", r.URL.Path,
+		"ip", h.clientIP(r),
+		"targets", strings.Join(kinds, ","),
+		"retry_after", retry)
+	w.Header().Set("Retry-After", strconv.Itoa(retry))
+	writeJSON(w, http.StatusTooManyRequests, map[string]string{"error": message})
+	return false
 }
 
 // requireAuth asks for a session, no matter the role, which is what the account
@@ -202,6 +260,9 @@ func (h *handlers) login(w http.ResponseWriter, r *http.Request) {
 	}
 
 	email := auth.NormalizeEmail(body.Email)
+	if !h.enforceEmailLimit(w, r, h.loginLimiter, email, "Too many sign in attempts, please try again later") {
+		return
+	}
 	user, err := h.store.UserByEmail(r.Context(), email)
 	if errors.Is(err, store.ErrNotFound) {
 		auth.CheckPassword(h.dummyHash, body.Password)

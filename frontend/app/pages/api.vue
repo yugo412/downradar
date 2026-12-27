@@ -192,15 +192,20 @@ useSeoMeta({
         <h2 class="text-lg font-semibold">Rate limits</h2>
         <ul class="mt-3 list-disc list-inside space-y-1 text-sm opacity-80">
           <li>
-            <strong>120 requests per minute per IP</strong>, with a burst of 30.
-            This is far more than a normal integration needs, and it exists to
-            stop abuse rather than to meter usage.
+            <strong>120 requests per minute per IP</strong>, with a burst of 30 per
+            second. This is far more than a normal integration needs, and it
+            exists to stop abuse rather than to meter usage.
           </li>
           <li>
             Exceeding it returns
-            <code class="font-mono">429 Too Many Requests</code> with a
-            <code class="font-mono">Retry-After: 60</code> header and a small JSON
-            body.
+            <code class="font-mono">429 Too Many Requests</code> with a small JSON
+            body and a <code class="font-mono">Retry-After</code> header carrying
+            the number of seconds until the window resets. The counters are fixed
+            windows that expire on their own, so the client is allowed again
+            automatically once the window ends. Responses also carry
+            <code class="font-mono">RateLimit-Limit</code>,
+            <code class="font-mono">RateLimit-Remaining</code> and
+            <code class="font-mono">RateLimit-Reset</code>.
           </li>
           <li>
             The MCP endpoint uses the same read budget, counted for each caller IP
