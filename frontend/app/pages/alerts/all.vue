@@ -344,14 +344,12 @@ watch(
             <span class="grid size-10 place-items-center rounded-xl bg-primary/10 text-primary">
               <AppIcon name="bell" class="size-5" />
             </span>
-            <div>
-              <h1 class="text-[1.75rem] leading-tight font-bold tracking-[-0.03em] sm:text-3xl">All alerts</h1>
-              <p class="mt-1 max-w-2xl text-sm leading-relaxed text-base-content/50">
-                Every alert, including the ones guests left without an account. This view is read
-                only: pausing, editing and deleting stay with the subscriber.
-              </p>
-            </div>
+            <h1 class="text-[1.75rem] leading-tight font-bold tracking-[-0.03em] sm:text-3xl">All alerts</h1>
           </div>
+          <p class="mt-1 max-w-2xl text-sm leading-relaxed text-base-content/50">
+            Every alert, including the ones guests left without an account. This view is read
+            only: pausing, editing and deleting stay with the subscriber.
+          </p>
         </div>
 
     <AlertBox v-if="error" tone="error" title="Could not load the alerts" class="mb-6">

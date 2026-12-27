@@ -21,44 +21,71 @@ async function submit() {
     busy.value = false
   }
 }
+
+function backToForm() {
+  sent.value = false
+  error.value = ''
+}
 </script>
 
 <template>
-  <div class="mx-auto max-w-md px-4 py-8">
-    <h1 class="text-2xl font-bold tracking-tight">Forgot your password?</h1>
-    <p class="mt-1 text-sm opacity-70">
-      Tell us the address on the account and we will send a link to choose a new password.
-    </p>
+  <AuthShell
+    title="Forgot your password?"
+    lead="Enter the email on your account and we will send a reset link. It expires in an hour."
+  >
+    <AuthCard>
+      <AuthSuccess v-if="sent" title="Check your inbox">
+        <template #body>
+          If an account uses that address, a reset link is on its way. It works once and expires
+          in an hour.
+        </template>
+        <template #action>
+          <button
+            type="button"
+            class="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline"
+            @click="backToForm"
+          >
+            Use a different address
+            <AppIcon name="arrow-right" class="size-3.5" />
+          </button>
+        </template>
+      </AuthSuccess>
 
-    <div class="mt-6 rounded-box border border-base-300 bg-base-100 p-5 shadow-sm">
-      <p v-if="sent" class="text-sm">
-        If that address has an account, a link is on its way. It works once and expires in an hour.
-      </p>
+      <template v-else>
+        <form class="space-y-3.5" @submit.prevent="submit">
+          <label class="block text-xs font-semibold text-base-content/65" for="forgot-email">
+            Email
+            <input
+              id="forgot-email"
+              v-model="email"
+              type="email"
+              class="input mt-1.5 h-10 w-full text-sm"
+              placeholder="you@example.com"
+              required
+              autocomplete="email"
+              autofocus
+            />
+          </label>
 
-      <form v-else class="flex flex-col gap-4" @submit.prevent="submit">
-        <label class="form-control w-full">
-          <span class="label-text mb-1 text-sm font-medium">Email</span>
-          <input
-            v-model="email"
-            type="email"
-            class="input input-bordered w-full"
-            autocomplete="username"
-            required
-            autofocus
-          />
-        </label>
+          <p v-if="error" role="alert" class="field-error">{{ error }}</p>
 
-        <p v-if="error" role="alert" class="text-sm text-error">{{ error }}</p>
+          <button type="submit" class="btn btn-primary h-10 w-full" :disabled="busy">
+            <span v-if="busy" class="loading loading-spinner loading-sm" />
+            Send reset link
+          </button>
+        </form>
 
-        <button type="submit" class="btn btn-primary" :disabled="busy">
-          <span v-if="busy" class="loading loading-spinner loading-sm" />
-          Send the link
-        </button>
-      </form>
+        <div class="mt-4 text-center text-xs">
+          <NuxtLink to="/login" class="font-semibold text-primary hover:underline">
+            Back to sign in
+          </NuxtLink>
+        </div>
+      </template>
+    </AuthCard>
 
-      <p class="mt-4 text-sm opacity-70">
-        <NuxtLink to="/login" class="link">Back to sign in</NuxtLink>
-      </p>
-    </div>
-  </div>
+    <template #footnote>
+      Remembered it?
+      <NuxtLink to="/login" class="underline hover:text-primary">Back to sign in</NuxtLink>.
+    </template>
+  </AuthShell>
 </template>
