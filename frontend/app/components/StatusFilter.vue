@@ -8,9 +8,9 @@ import type { StatusCount } from '~/utils/format'
 // one. The row is a div rather than the form the docs show, because the bell
 // already sits in one and a form cannot hold a form.
 //
-// clearable says the page has more to put back than these chips — a sort, a
-// stage, or a picker of its own — so Clear is offered even with nothing picked,
-// and clearing a chip also tells the page to drop the rest. A page with a chip
+// clearable says the page has more to put back than these chips: a sort, a
+// stage, or a picker of its own. Clear is offered even with nothing picked, and
+// clearing a chip also tells the page to drop the rest. A page with a chip
 // that is not a health state, such as the index's Subscribed, passes it through
 // the default slot so it stands beside the states instead of in a row of its own.
 const props = defineProps<{ statuses: StatusCount[]; label: string; clearable?: boolean }>()

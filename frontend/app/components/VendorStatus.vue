@@ -795,7 +795,7 @@ function eventIcon(status: string): string {
               <div class="flex w-full items-center gap-2 lg:max-w-sm">
                 <div class="relative w-full">
                   <span
-                    class="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-base-content/35"
+                    class="pointer-events-none absolute top-1/2 left-3 z-10 -translate-y-1/2 text-base-content/35"
                   >
                     <AppIcon name="search" class="size-4" />
                   </span>
@@ -1166,7 +1166,7 @@ function eventIcon(status: string): string {
                     rel="noopener noreferrer"
                     class="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline"
                   >
-                    Official notice <AppIcon name="external" class="size-3" />
+                    Official notice
                   </a>
                 </div>
               </div>

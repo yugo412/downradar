@@ -312,12 +312,14 @@ function initials(name: string): string {
           </div>
         </div>
 
-        <p v-if="actionError" role="alert" class="alert alert-error mt-5">{{ actionError }}</p>
+        <AlertBox v-if="actionError" tone="error" title="Could not change this account" class="mt-5">
+          {{ actionError }}
+        </AlertBox>
 
         <section class="relative mt-6 rounded-2xl border border-base-300 bg-base-100 shadow-sm" aria-label="Account filters">
           <div class="flex flex-col gap-3 p-3.5 sm:flex-row sm:items-center sm:justify-between sm:p-4">
             <label class="relative block min-w-0 flex-1">
-              <span class="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-base-content/35">
+              <span class="pointer-events-none absolute top-1/2 left-3 z-10 -translate-y-1/2 text-base-content/35">
                 <AppIcon name="search" class="size-4" />
               </span>
               <input
@@ -354,9 +356,9 @@ function initials(name: string): string {
           </div>
         </section>
 
-        <div v-if="error" role="alert" class="alert alert-error mt-4">
-          Could not load the accounts. Try again in a moment.
-        </div>
+        <AlertBox v-if="error" tone="error" title="Could not load the accounts" class="mt-4">
+          Try again in a moment.
+        </AlertBox>
 
         <section class="mt-4 overflow-hidden rounded-2xl border border-base-300 bg-base-100 shadow-sm" aria-labelledby="users-table-title">
           <div class="flex flex-wrap items-center justify-between gap-3 border-b border-base-300/70 px-4 py-3.5 sm:px-5">
@@ -412,7 +414,7 @@ function initials(name: string): string {
                       Status <span class="sort-indicator" aria-hidden="true">{{ sortKey === 'status' ? (sortAsc ? '↑' : '↓') : '↕' }}</span>
                     </button>
                   </th>
-                  <th scope="col" class="w-[6rem] text-right">Actions</th>
+                  <th scope="col" class="w-[7rem] text-right">Actions</th>
                 </tr>
               </thead>
               <tbody class="divide-y divide-base-300/55">

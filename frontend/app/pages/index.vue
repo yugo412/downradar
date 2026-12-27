@@ -605,7 +605,7 @@ useSeoMeta({
   title: 'Is it down right now? Live status of popular services',
   description:
     'Live status of popular services from official status pages and user-run HTTP monitors. See what is degraded before your users do.',
-  ogTitle: 'DownRadar — is it down right now?',
+  ogTitle: 'DownRadar: is it down right now?',
   ogDescription:
     'Live status of popular services, from official status pages and user-run HTTP monitors.',
   ogType: 'website',
@@ -654,7 +654,7 @@ useSeoMeta({
             </h1>
             <p class="mt-3 max-w-xl text-base leading-relaxed text-base-content/60 sm:text-lg">
               Real-time status from official status pages and user-run HTTP monitors. See what is
-              degraded before your users do — no crowdsourced guessing.
+              degraded before your users do. No crowdsourced guessing.
             </p>
 
             <div ref="searchRoot" class="relative mt-4">
@@ -701,9 +701,8 @@ useSeoMeta({
                 >
                   <AppIcon name="x" class="size-4" />
                 </button>
-                <button type="submit" class="btn btn-primary h-10 gap-1.5 rounded-xl px-4">
-                  <span class="hidden sm:inline">Search</span>
-                  <AppIcon name="arrow-right" class="size-4" />
+                <button type="submit" class="btn btn-primary h-10 rounded-xl px-4">
+                  <span>Search</span>
                 </button>
               </form>
 
@@ -761,10 +760,6 @@ useSeoMeta({
                     :status="suggestion.status"
                     size="xs"
                     class="shrink-0"
-                  />
-                  <AppIcon
-                    :name="suggestion.kind === 'all' ? 'arrow-right' : 'arrow-up-right'"
-                    class="size-3.5 shrink-0 text-base-content/20"
                   />
                 </button>
                 <div class="suggestion-footer">
@@ -940,13 +935,14 @@ useSeoMeta({
       </div>
     </section>
 
-    <div
+    <AlertBox
       v-if="error"
-      role="alert"
-      class="alert alert-error mx-auto mt-4 max-w-7xl px-4 sm:px-6 lg:px-8"
+      tone="error"
+      title="Could not load the status list"
+      class="mx-auto mt-4 max-w-7xl px-4 sm:px-6 lg:px-8"
     >
-      <span>Could not load the status list. The API may still be warming up.</span>
-    </div>
+      The API may still be warming up.
+    </AlertBox>
 
     <!-- Pinned services highlight (staff-curated; pins clear automatically when operational) -->
     <div
@@ -986,7 +982,6 @@ useSeoMeta({
               class="btn btn-outline btn-xs h-7 gap-1 border-warning/30 bg-base-100/70 px-2.5 text-[11px] font-semibold text-warn-strong hover:bg-warning/10"
             >
               View all services
-              <AppIcon name="arrow-right" class="size-3" />
             </NuxtLink>
             <a
               href="#active-incidents"
@@ -1044,7 +1039,7 @@ useSeoMeta({
           </div>
           <p class="mt-2 max-w-2xl text-sm leading-relaxed text-base-content/55">
             Services currently reporting an active incident or degraded status. This list changes
-            automatically as incidents open and resolve — nothing here is hand-picked or pinned.
+            automatically as incidents open and resolve. Nothing here is hand-picked or pinned.
           </p>
         </div>
         <NuxtLink
@@ -1052,7 +1047,6 @@ useSeoMeta({
           class="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline"
         >
           Browse all services
-          <AppIcon name="arrow-right" class="size-3.5" />
         </NuxtLink>
       </div>
 
@@ -1098,7 +1092,6 @@ useSeoMeta({
                 class="inline-flex items-center gap-1 font-medium text-base-content/55 group-hover:text-primary"
               >
                 View status
-                <AppIcon name="arrow-up-right" class="size-3" />
               </span>
             </div>
           </div>
@@ -1150,8 +1143,7 @@ useSeoMeta({
                 class="hidden items-center gap-1 text-xs font-semibold text-primary hover:underline sm:inline-flex"
               >
                 Status API
-                <AppIcon name="arrow-right" class="size-3.5" />
-              </NuxtLink>
+                    </NuxtLink>
             </div>
           </div>
 
@@ -1190,10 +1182,6 @@ useSeoMeta({
                 </p>
                 <p class="mt-0.5 text-xs text-base-content/45">{{ incidentMeta(incident) }}</p>
               </div>
-              <AppIcon
-                name="chevron-right"
-                class="mt-1 size-4 shrink-0 text-base-content/20 group-hover:text-primary"
-              />
             </NuxtLink>
           </div>
 

@@ -345,10 +345,7 @@ watch(
               <AppIcon name="bell" class="size-5" />
             </span>
             <div>
-              <div class="flex flex-wrap items-center gap-2">
-                <h1 class="text-[1.75rem] leading-tight font-bold tracking-[-0.03em] sm:text-3xl">All alerts</h1>
-                <span class="badge badge-soft badge-primary badge-sm">Admin</span>
-              </div>
+              <h1 class="text-[1.75rem] leading-tight font-bold tracking-[-0.03em] sm:text-3xl">All alerts</h1>
               <p class="mt-1 max-w-2xl text-sm leading-relaxed text-base-content/50">
                 Every alert, including the ones guests left without an account. This view is read
                 only: pausing, editing and deleting stay with the subscriber.
@@ -357,9 +354,9 @@ watch(
           </div>
         </div>
 
-    <p v-if="error" role="alert" class="alert alert-error mb-6">
-      <span>{{ error }}</span>
-    </p>
+    <AlertBox v-if="error" tone="error" title="Could not load the alerts" class="mb-6">
+      {{ error }}
+    </AlertBox>
 
     <div v-if="loading" class="flex justify-center py-16">
       <span class="loading loading-spinner" />
@@ -376,7 +373,7 @@ watch(
       <section class="mt-6 rounded-2xl border border-base-300 bg-base-100 shadow-sm" aria-label="Alert filters">
         <div class="flex flex-col gap-3 p-3.5 sm:flex-row sm:items-center sm:justify-between sm:p-4">
         <label class="relative block min-w-0 flex-1 sm:max-w-sm">
-          <span class="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-base-content/35">
+          <span class="pointer-events-none absolute top-1/2 left-3 z-10 -translate-y-1/2 text-base-content/35">
             <AppIcon name="search" class="size-4" />
           </span>
           <input

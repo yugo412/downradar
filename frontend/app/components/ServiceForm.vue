@@ -281,8 +281,8 @@ function onSubmit() {
     <label v-if="showVisibility" class="form-control w-full">
       <span class="label-text mb-1 text-sm font-medium">Visibility</span>
       <select v-model="visibility" class="select select-bordered w-full">
-        <option value="public">Public — listed on the site for everyone</option>
-        <option value="private">Private — polled, but only you can see it</option>
+        <option value="public">Public: listed on the site for everyone</option>
+        <option value="private">Private: polled, but only you can see it</option>
       </select>
       <span class="label-text-alt mt-1 opacity-60">
         A private service is still checked, it just stays out of the catalogue.
@@ -293,11 +293,11 @@ function onSubmit() {
       <span class="label-text mb-1 text-sm font-medium">Status</span>
       <select v-model="status" class="select select-bordered w-full">
         <option v-if="initial?.status === 'no_match'" value="no_match">
-          No match — no profile could read the page yet
+          No match: no profile could read the page yet
         </option>
-        <option value="proposed">Proposed — waiting for a review</option>
-        <option value="published">Published — live and polled</option>
-        <option value="rejected">Rejected — kept for the record, never polled</option>
+        <option value="proposed">Proposed: waiting for a review</option>
+        <option value="published">Published: live and polled</option>
+        <option value="rejected">Rejected: kept for the record, never polled</option>
       </select>
     </label>
 

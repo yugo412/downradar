@@ -681,30 +681,33 @@ async function onSaved() {
         </div>
       </div>
 
-      <div
+      <AlertBox
         v-if="created"
+        :tone="createdParked ? 'warning' : 'success'"
         role="status"
-        class="alert mt-5"
-        :class="createdParked ? 'alert-warning' : 'alert-success'"
+        :title="createdParked ? 'Service saved, not polled yet' : 'Service added'"
+        class="mt-5"
       >
-        <div>
-          <p v-if="createdParked && canManageServices">
-            {{ createdName }} was saved, but no adapter profile can read its page yet, so it is not
-            polled. A new profile has to be written for its platform before it can be; until then
-            the poller keeps trying it, and Retry on its row runs that check right away.
-          </p>
-          <p v-else-if="createdParked">
-            {{ createdName }} was saved. It is being checked against every adapter, and it is
-            published once one can read its page. If none can, staff look at it and you can still
-            find it here meanwhile.
-          </p>
-          <p v-else>{{ createdName }} was added and is live.</p>
-          <NuxtLink :to="`/manage/services/${created}`" class="link text-sm">View detail</NuxtLink>
-        </div>
-      </div>
+        <p v-if="createdParked && canManageServices">
+          {{ createdName }} was saved, but no adapter profile can read its page yet, so it is not
+          polled. A new profile has to be written for its platform before it can be; until then the
+          poller keeps trying it, and Retry on its row runs that check right away.
+        </p>
+        <p v-else-if="createdParked">
+          {{ createdName }} was saved. It is being checked against every adapter, and it is
+          published once one can read its page. If none can, staff look at it and you can still find
+          it here meanwhile.
+        </p>
+        <p v-else>{{ createdName }} was added and is live.</p>
+        <NuxtLink :to="`/manage/services/${created}`" class="link text-sm">View detail</NuxtLink>
+      </AlertBox>
 
-      <p v-if="actionNotice" role="status" class="alert alert-success mt-5">{{ actionNotice }}</p>
-      <p v-if="actionError" role="alert" class="alert alert-error mt-5">{{ actionError }}</p>
+      <AlertBox v-if="actionNotice" tone="success" role="status" title="Service updated" class="mt-5">
+        {{ actionNotice }}
+      </AlertBox>
+      <AlertBox v-if="actionError" tone="error" title="Could not change this service" class="mt-5">
+        {{ actionError }}
+      </AlertBox>
 
       <section
         class="relative mt-6 rounded-2xl border border-base-300 bg-base-100 shadow-sm"
@@ -715,7 +718,7 @@ async function onSaved() {
         >
           <label class="relative block min-w-0 flex-1">
             <span
-              class="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-base-content/35"
+              class="pointer-events-none absolute top-1/2 left-3 z-10 -translate-y-1/2 text-base-content/35"
             >
               <AppIcon name="search" class="size-4" />
             </span>
@@ -824,9 +827,9 @@ async function onSaved() {
         </div>
       </section>
 
-      <div v-if="error" role="alert" class="alert alert-error mt-4">
-        Could not load the services. Try again in a moment.
-      </div>
+      <AlertBox v-if="error" tone="error" title="Could not load the services" class="mt-4">
+        Try again in a moment.
+      </AlertBox>
 
       <section
         class="mt-4 overflow-hidden rounded-2xl border border-base-300 bg-base-100 shadow-sm"
@@ -921,7 +924,7 @@ async function onSaved() {
                   </button>
                 </th>
                 <th scope="col" class="hidden min-w-[10rem] xl:table-cell">Source</th>
-                <th scope="col" class="w-[8.5rem] text-right">Actions</th>
+                <th scope="col" class="w-[9.5rem] text-right">Actions</th>
               </tr>
             </thead>
             <tbody class="divide-y divide-base-300/55">
@@ -1003,7 +1006,6 @@ async function onSaved() {
                     class="inline-flex max-w-full items-center gap-1 text-xs font-medium text-primary hover:underline"
                   >
                     <span class="truncate">{{ adminHost(s.url) }}</span>
-                    <AppIcon name="external" class="size-3 shrink-0" />
                   </a>
                   <span v-else class="text-xs text-base-content/35">no url</span>
                 </td>

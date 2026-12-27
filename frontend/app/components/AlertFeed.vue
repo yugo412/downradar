@@ -32,7 +32,7 @@ async function copyUrl() {
       copied.value = false
     }, 2000)
   } catch {
-    error.value = 'The address could not be copied. Select it and copy it by hand.'
+    error.value = 'the address could not be copied. Select it and copy it by hand.'
   }
 }
 
@@ -41,20 +41,21 @@ onBeforeUnmount(() => clearTimeout(copiedTimer))
 
 <template>
   <div class="w-full">
-    <p class="text-sm opacity-70">
+    <p class="max-w-xl text-sm leading-relaxed text-base-content/55">
       A feed of every status change for {{ name }}, for a reader of your own. It
       needs no account and nothing is stored here, so there is nothing to switch
       off: the feed stops when you take it out of your reader.
     </p>
 
-    <div role="tablist" class="tabs tabs-box mt-3 w-fit">
+    <div role="tablist" class="tabs tabs-bordered mt-4 w-fit" aria-label="Feed format">
       <button
         v-for="option in formats"
         :key="option"
         type="button"
         role="tab"
-        class="tab"
+        class="tab whitespace-nowrap"
         :class="{ 'tab-active': format === option }"
+        :aria-selected="format === option"
         @click="format = option"
       >
         {{ option.toUpperCase() }}
@@ -66,20 +67,20 @@ onBeforeUnmount(() => clearTimeout(copiedTimer))
         :value="feedUrl"
         readonly
         aria-label="Feed URL"
-        class="input input-bordered join-item w-full min-w-0 flex-1"
+        class="input input-bordered join-item h-10 w-full min-w-0 flex-1 bg-base-200/50 font-mono text-xs"
       >
       <button
         type="button"
-        class="btn btn-outline join-item shrink-0 !border-base-content/20"
+        class="btn btn-outline join-item h-10 shrink-0 border-base-300 bg-base-100"
         @click="copyUrl"
       >
         {{ copied ? 'Copied' : 'Copy URL' }}
       </button>
     </div>
 
-    <p class="mt-2 text-sm opacity-70">
+    <p class="mt-2 text-xs text-base-content/45">
       XML is RSS and JSON is JSON Feed. Both carry the same changes.
     </p>
-    <p v-if="error" role="alert" class="mt-2 text-sm text-error">{{ error }}</p>
+    <p v-if="error" role="alert" class="mt-2 text-xs text-error">{{ error }}</p>
   </div>
 </template>

@@ -108,7 +108,9 @@ onMounted(async () => {
         </div>
       </div>
 
-      <p v-if="error" role="alert" class="alert alert-error mt-6">{{ error }}</p>
+      <AlertBox v-if="error" tone="error" title="Could not load the profiles" class="mt-6">
+        {{ error }}
+      </AlertBox>
       <p v-else-if="loading" class="flex justify-center py-16">
         <span class="loading loading-spinner" />
       </p>
@@ -116,7 +118,7 @@ onMounted(async () => {
       <template v-else>
         <section class="mt-6 rounded-2xl border border-base-300 bg-base-100 p-3.5 shadow-sm sm:p-4" aria-label="Profile filters">
           <label class="relative block sm:max-w-sm">
-            <span class="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-base-content/35">
+            <span class="pointer-events-none absolute top-1/2 left-3 z-10 -translate-y-1/2 text-base-content/35">
               <AppIcon name="search" class="size-4" />
             </span>
             <input

@@ -68,7 +68,9 @@ function onSubmit() {
       </span>
     </label>
 
-    <p v-if="error" role="alert" class="alert alert-error">{{ error }}</p>
+    <AlertBox v-if="error" tone="error" title="Could not save the group">
+      {{ error }}
+    </AlertBox>
 
     <div class="flex justify-end gap-2">
       <button type="button" class="btn btn-ghost" @click="emit('cancel')">Cancel</button>

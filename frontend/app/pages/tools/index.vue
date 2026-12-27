@@ -49,8 +49,12 @@ async function send() {
         staff. Signed-out visitors never see it.
       </p>
 
-      <p v-if="error" role="alert" class="alert alert-error mt-4">{{ error }}</p>
-      <p v-if="notice" role="status" class="alert alert-success mt-4">{{ notice }}</p>
+      <AlertBox v-if="error" tone="error" title="Could not complete that request" class="mt-4">
+        {{ error }}
+      </AlertBox>
+      <AlertBox v-if="notice" tone="success" role="status" title="Done" class="mt-4">
+        {{ notice }}
+      </AlertBox>
 
       <form class="mt-5 flex flex-col gap-4" @submit.prevent="send">
         <label class="form-control w-full">

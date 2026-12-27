@@ -253,7 +253,7 @@ useSeoMeta({
   title: 'All monitored services',
   description:
     'Every service DownRadar monitors, from official status pages and user-run HTTP monitors. Search by name, slug, group or region code, then open a service for its components and incidents.',
-  ogTitle: 'DownRadar — all monitored services',
+  ogTitle: 'DownRadar: all monitored services',
   ogDescription:
     'Search every service DownRadar monitors by name, group, slug or region code.',
   ogType: 'website',
@@ -347,13 +347,13 @@ useSeoMeta({
         <div class="relative min-w-0 flex-1">
           <AppIcon
             name="search"
-            class="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-base-content/35"
+            class="pointer-events-none absolute left-3 top-1/2 z-10 size-4 -translate-y-1/2 text-base-content/35"
           />
           <input
             v-model="queryInput"
             type="search"
             class="input h-10 w-full pl-9 pr-10 text-sm"
-            placeholder="Search name, slug, group or region code — try “us-east-1”"
+            placeholder="Search name, slug, group or region code (try “us-east-1”)"
             aria-label="Search all services"
             autocomplete="off"
             spellcheck="false"
@@ -361,7 +361,7 @@ useSeoMeta({
           <button
             v-if="queryInput"
             type="button"
-            class="btn btn-text btn-xs btn-circle absolute right-1.5 top-1/2 h-7 w-7 -translate-y-1/2 text-base-content/40"
+            class="btn btn-text btn-xs btn-circle absolute right-1.5 top-1/2 z-10 h-7 w-7 -translate-y-1/2 text-base-content/40"
             aria-label="Clear search"
             @click="queryInput = ''"
           >
@@ -408,7 +408,7 @@ useSeoMeta({
           <label class="flex items-center gap-1.5 text-xs text-base-content/45">
             <span class="shrink-0">Sort</span>
             <select v-model="sort" class="select select-sm w-full sm:w-40">
-              <option value="name">Name A–Z</option>
+              <option value="name">Name A-Z</option>
               <option value="problems">Problems first</option>
               <option value="checked">Recently checked</option>
             </select>
@@ -420,9 +420,9 @@ useSeoMeta({
       </div>
     </section>
 
-    <div v-if="error" role="alert" class="alert alert-error mt-4">
-      <span>Could not load the service directory. The API may still be warming up.</span>
-    </div>
+    <AlertBox v-if="error" tone="error" title="Could not load the service directory" class="mt-4">
+      The API may still be warming up.
+    </AlertBox>
 
     <div
       v-else-if="!vendors.length"
@@ -481,7 +481,6 @@ useSeoMeta({
             >
               <AppIcon name="layers" class="size-3.5 shrink-0 text-base-content/35" />
               <span class="truncate">{{ groupLabel(vendor) }}</span>
-              <AppIcon name="arrow-up-right" class="size-3 shrink-0" />
             </NuxtLink>
             <span v-else class="text-xs text-base-content/35">—</span>
           </div>
@@ -526,21 +525,26 @@ useSeoMeta({
             a look.
           </p>
 
-          <div v-if="suggestState === 'sent'" role="status" class="alert alert-success mt-3">
-            <div>
-              <p class="font-medium">Thanks, your suggestion was recorded.</p>
-              <p class="text-sm opacity-80">
-                A moderator will review it before it starts being monitored.
-              </p>
-            </div>
-          </div>
+          <AlertBox
+            v-if="suggestState === 'sent'"
+            tone="success"
+            role="status"
+            title="Suggestion received"
+            class="mt-3"
+          >
+            A moderator will review it before it starts being monitored.
+          </AlertBox>
 
-          <div v-else-if="suggestState === 'exists'" role="status" class="alert alert-warning mt-3">
-            <div>
-              <p class="font-medium">{{ suggestMessage }}</p>
-              <NuxtLink :to="suggestLink" class="link text-sm">Open its status page</NuxtLink>
-            </div>
-          </div>
+          <AlertBox
+            v-else-if="suggestState === 'exists'"
+            tone="warning"
+            role="status"
+            title="This service is already listed"
+            class="mt-3"
+          >
+            <p>{{ suggestMessage }}</p>
+            <NuxtLink :to="suggestLink" class="link text-sm">Open its status page</NuxtLink>
+          </AlertBox>
 
           <form v-else class="mt-3 flex flex-col gap-3" @submit.prevent="submitSuggestion">
             <div class="grid gap-3 sm:grid-cols-2">
