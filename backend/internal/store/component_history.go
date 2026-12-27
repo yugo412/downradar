@@ -85,10 +85,6 @@ func (s *Store) ComponentHistory(
 		return nil, fmt.Errorf("read: component history before window: %w", err)
 	}
 
-	type event struct {
-		status string
-		at     time.Time
-	}
 	rows, err := s.pool.Query(ctx, `
 		select status, changed_at
 		from status_events
@@ -97,10 +93,10 @@ func (s *Store) ComponentHistory(
 	if err != nil {
 		return nil, fmt.Errorf("read: component history events: %w", err)
 	}
-	var events []event
+	var events []historyEvent
 	for rows.Next() {
-		var e event
-		if err := rows.Scan(&e.status, &e.at); err != nil {
+		var e historyEvent
+		if err := rows.Scan(&e.Status, &e.At); err != nil {
 			rows.Close()
 			return nil, fmt.Errorf("read: scan component history event: %w", err)
 		}
@@ -111,21 +107,147 @@ func (s *Store) ComponentHistory(
 		return nil, err
 	}
 
+	return &ComponentHistory{
+		SourceID: sourceID,
+		Days:     historyDays(from, days, state, events),
+	}, nil
+}
+
+// ComponentHistories reads the same bars as ComponentHistory for every visible
+// component of a service in one call, so the detail page can draw a bar beside
+// every row without asking once per row. Hidden components are included only
+// for staff, matching the component list the page shows them.
+func (s *Store) ComponentHistories(
+	ctx context.Context, slug string, viewer Viewer, days, offsetMinutes int, endDate string,
+) ([]ComponentHistory, error) {
+	if days < 1 {
+		days = 1
+	}
+	loc := componentLocation(offsetMinutes)
+
+	serviceID, err := s.visibleServiceID(ctx, slug, viewer)
+	if err != nil {
+		return nil, err
+	}
+
+	today, err := componentDay(endDate, loc)
+	if err != nil {
+		return nil, err
+	}
+	from := today.AddDate(0, 0, -(days - 1))
+	until := today.AddDate(0, 0, 1)
+
+	rows, err := s.pool.Query(ctx, `
+		select c.id, c.source_id, c.hidden
+		from components c
+		where c.service_id = $1 and c.active
+		order by c.position, c.name`, serviceID)
+	if err != nil {
+		return nil, fmt.Errorf("read: component histories components: %w", err)
+	}
+	type componentRow struct {
+		id       int64
+		sourceID string
+		hidden   bool
+	}
+	var components []componentRow
+	ids := make([]int64, 0)
+	for rows.Next() {
+		var c componentRow
+		if err := rows.Scan(&c.id, &c.sourceID, &c.hidden); err != nil {
+			rows.Close()
+			return nil, fmt.Errorf("read: scan component history component: %w", err)
+		}
+		if c.hidden && !viewer.IsStaff {
+			continue
+		}
+		components = append(components, c)
+		ids = append(ids, c.id)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	if len(components) == 0 {
+		return []ComponentHistory{}, nil
+	}
+
+	priorStates := make(map[int64]string, len(components))
+	priorRows, err := s.pool.Query(ctx, `
+		select distinct on (component_id) component_id, status
+		from status_events
+		where component_id = any($1::bigint[]) and changed_at < $2
+		order by component_id, changed_at desc, id desc`, ids, from.UTC())
+	if err != nil {
+		return nil, fmt.Errorf("read: component histories before window: %w", err)
+	}
+	for priorRows.Next() {
+		var id int64
+		var status string
+		if err := priorRows.Scan(&id, &status); err != nil {
+			priorRows.Close()
+			return nil, fmt.Errorf("read: scan component history prior state: %w", err)
+		}
+		priorStates[id] = status
+	}
+	priorRows.Close()
+	if err := priorRows.Err(); err != nil {
+		return nil, err
+	}
+
+	eventsByComponent := make(map[int64][]historyEvent, len(components))
+	eventRows, err := s.pool.Query(ctx, `
+		select component_id, status, changed_at
+		from status_events
+		where component_id = any($1::bigint[]) and changed_at >= $2 and changed_at < $3
+		order by component_id, changed_at asc, id asc`, ids, from.UTC(), until.UTC())
+	if err != nil {
+		return nil, fmt.Errorf("read: component histories events: %w", err)
+	}
+	for eventRows.Next() {
+		var id int64
+		var e historyEvent
+		if err := eventRows.Scan(&id, &e.Status, &e.At); err != nil {
+			eventRows.Close()
+			return nil, fmt.Errorf("read: scan component history event: %w", err)
+		}
+		eventsByComponent[id] = append(eventsByComponent[id], e)
+	}
+	eventRows.Close()
+	if err := eventRows.Err(); err != nil {
+		return nil, err
+	}
+
+	out := make([]ComponentHistory, 0, len(components))
+	for _, c := range components {
+		out = append(out, ComponentHistory{
+			SourceID: c.sourceID,
+			Days:     historyDays(from, days, priorStates[c.id], eventsByComponent[c.id]),
+		})
+	}
+	return out, nil
+}
+
+type historyEvent struct {
+	Status string
+	At     time.Time
+}
+
+func historyDays(from time.Time, days int, state string, events []historyEvent) []ComponentDay {
 	out := make([]ComponentDay, 0, days)
 	next := 0
 	for i := 0; i < days; i++ {
 		start := from.AddDate(0, 0, i)
 		end := start.AddDate(0, 0, 1)
 		dayStatus := state
-		for next < len(events) && events[next].at.Before(end) {
-			dayStatus = worstStatus(dayStatus, events[next].status)
-			state = events[next].status
+		for next < len(events) && events[next].At.Before(end) {
+			dayStatus = worstStatus(dayStatus, events[next].Status)
+			state = events[next].Status
 			next++
 		}
 		out = append(out, ComponentDay{Date: start.Format("2006-01-02"), Status: dayStatus})
 	}
-
-	return &ComponentHistory{SourceID: sourceID, Days: out}, nil
+	return out
 }
 
 // ComponentStatusDay is one service's component states reconstructed for a

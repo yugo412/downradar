@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // One chip of a filter row: what it narrows a list to, and how many rows are in
-// that set. It is a checkbox wearing a button, which is the shape daisyUI's
+// that set. It is a checkbox wearing a button, which is the shape FlyonUI's
 // filter is built from, so a chip passed in through the slot and a state chip
 // look and behave the same.
 //
@@ -9,10 +9,10 @@
 // announces, is the label the input carries.
 //
 // ink is the state's own colour, worn by the label while the chip is off. A chip
-// that is on is painted by daisyUI, which is what says it is picked, and a
+// that is on is painted by FlyonUI, which is what says it is picked, and a
 // coloured label on that fill would be unreadable.
 //
-// A chip that is off takes the surface colour rather than daisyUI's base-200,
+// A chip that is off takes the surface colour rather than FlyonUI's base-200,
 // which is the colour of the page behind it: bare text would leave the row
 // floating beside the search box instead of sitting in it.
 const props = defineProps<{ label: string; count: number; ink?: string }>()

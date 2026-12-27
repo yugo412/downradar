@@ -1,47 +1,48 @@
+@import "@fontsource-variable/inter";
 @import "tailwindcss";
+@plugin "./flyonui-plugin.mjs";
+@import "../../../node_modules/flyonui/variants.css";
+@source "../../../node_modules/flyonui/dist/index.js";
 
-/* Both themes are registered below, so no built-in is pulled in here. */
-@plugin "daisyui" {
-  themes: false;
+@theme {
+  --font-sans: "Inter Variable", "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI",
+    Roboto, sans-serif;
 }
 
-/* The light theme is daisyUI's `cmyk`, with three departures. The corner radii are
-   a flat 0.5rem rather than the stock 1rem selector and box. `--color-success` is
-   green, where cmyk ships a magenta that reads badly as "all is well". And the
-   state colours carry a white on-colour rather than the near-black cmyk pairs them
-   with, since each one is only ever used as a solid fill.
+/* Both themes are custom FlyonUI theme blocks defined below, so no built-in theme
+   is pulled in by the plugin. They share one palette, and the state colours carry
+   white text. The names `light` and `dark` are the values the cookie, the inline
+   script in nuxt.config.ts and the theme toggle already use.
 
-   `default: true` is what the old `themes: light --default` did, and it matters for
-   the one visitor the inline script in nuxt.config.ts cannot help: the root has to
-   look right on its own before that script has run. */
-@plugin "daisyui/theme" {
-  name: "cmyk";
-  default: true;
-  prefersdark: false;
-  color-scheme: "light";
+   The light theme is the default. It stays on the root even before the inline
+   script runs, so the first paint is right even when the page is cached and
+   handed to a visitor with a different saved choice. */
+html,
+html[data-theme="light"] {
+  color-scheme: light;
   --color-base-100: oklch(100% 0 0);
-  --color-base-200: oklch(95% 0 0);
-  --color-base-300: oklch(90% 0 0);
-  --color-base-content: oklch(20% 0 0);
-  --color-primary: oklch(71.772% 0.133 239.443);
-  --color-primary-content: oklch(14.354% 0.026 239.443);
-  --color-secondary: oklch(64.476% 0.202 359.339);
-  --color-secondary-content: oklch(12.895% 0.04 359.339);
-  --color-accent: oklch(94.228% 0.189 105.306);
-  --color-accent-content: oklch(18.845% 0.037 105.306);
-  --color-neutral: oklch(21.778% 0 0);
-  --color-neutral-content: oklch(84.355% 0 0);
-  --color-info: oklch(68.475% 0.094 217.284);
+  --color-base-200: oklch(97.4% 0.006 255);
+  --color-base-300: oklch(91.5% 0.012 255);
+  --color-base-content: oklch(24% 0.025 260);
+  --color-primary: oklch(55.5% 0.21 259);
+  --color-primary-content: oklch(98.5% 0.008 255);
+  --color-secondary: oklch(33% 0.035 258);
+  --color-secondary-content: oklch(97% 0.005 255);
+  --color-accent: oklch(64% 0.215 24);
+  --color-accent-content: oklch(98% 0.01 25);
+  --color-neutral: oklch(25% 0.025 260);
+  --color-neutral-content: oklch(97% 0.005 255);
+  --color-info: oklch(60% 0.135 232);
   --color-info-content: oklch(100% 0 0);
-  --color-success: oklch(52% 0.14 155);
+  --color-success: oklch(58% 0.145 155);
   --color-success-content: oklch(100% 0 0);
-  --color-warning: oklch(71.236% 0.159 52.023);
+  --color-warning: oklch(68% 0.15 65);
   --color-warning-content: oklch(100% 0 0);
-  --color-error: oklch(62.013% 0.208 28.717);
+  --color-error: oklch(60.5% 0.215 25);
   --color-error-content: oklch(100% 0 0);
-  --radius-selector: 0.5rem;
+  --radius-selector: 0.375rem;
   --radius-field: 0.5rem;
-  --radius-box: 0.5rem;
+  --radius-box: 0.875rem;
   --size-selector: 0.25rem;
   --size-field: 0.25rem;
   --border: 1px;
@@ -49,40 +50,36 @@
   --noise: 0;
 }
 
-/* The dark counterpart, built from the same palette so a badge means the same thing
-   in either theme; only the surfaces differ. base-200 is the page and base-100 the
-   card on it, as in the light theme, so a card still reads as the raised surface,
-   and base-300 is the lightest of the three because that is what a border has to be
-   on a dark ground. The name stays `dark`, which is the value the cookie and the
-   toggle already carry. */
-@plugin "daisyui/theme" {
-  name: "dark";
-  default: false;
-  prefersdark: false;
-  color-scheme: "dark";
-  --color-base-100: oklch(24% 0 0);
-  --color-base-200: oklch(19% 0 0);
-  --color-base-300: oklch(31% 0 0);
-  --color-base-content: oklch(93% 0 0);
-  --color-primary: oklch(71.772% 0.133 239.443);
-  --color-primary-content: oklch(14.354% 0.026 239.443);
-  --color-secondary: oklch(64.476% 0.202 359.339);
-  --color-secondary-content: oklch(12.895% 0.04 359.339);
-  --color-accent: oklch(94.228% 0.189 105.306);
-  --color-accent-content: oklch(18.845% 0.037 105.306);
-  --color-neutral: oklch(87% 0 0);
-  --color-neutral-content: oklch(20% 0 0);
-  --color-info: oklch(68.475% 0.094 217.284);
+/* The dark counterpart, built from the same palette so a badge means the same
+   thing in either theme; only the surfaces differ. base-200 is the page and
+   base-100 the card on it, as in the light theme, so a card still reads as the
+   raised surface, and base-300 is the lightest of the three because that is what
+   a border has to be on a dark ground. */
+html[data-theme="dark"] {
+  color-scheme: dark;
+  --color-base-100: oklch(21.5% 0.02 260);
+  --color-base-200: oklch(17.2% 0.017 260);
+  --color-base-300: oklch(32% 0.024 260);
+  --color-base-content: oklch(93% 0.01 255);
+  --color-primary: oklch(68% 0.16 255);
+  --color-primary-content: oklch(17% 0.035 260);
+  --color-secondary: oklch(64% 0.03 258);
+  --color-secondary-content: oklch(16% 0.02 258);
+  --color-accent: oklch(68% 0.19 22);
+  --color-accent-content: oklch(16% 0.03 25);
+  --color-neutral: oklch(89% 0.01 255);
+  --color-neutral-content: oklch(20% 0.02 260);
+  --color-info: oklch(72% 0.12 230);
   --color-info-content: oklch(100% 0 0);
-  --color-success: oklch(52% 0.14 155);
+  --color-success: oklch(68% 0.15 155);
   --color-success-content: oklch(100% 0 0);
-  --color-warning: oklch(71.236% 0.159 52.023);
+  --color-warning: oklch(80% 0.145 74);
   --color-warning-content: oklch(100% 0 0);
-  --color-error: oklch(62.013% 0.208 28.717);
+  --color-error: oklch(67% 0.19 25);
   --color-error-content: oklch(100% 0 0);
-  --radius-selector: 0.5rem;
+  --radius-selector: 0.375rem;
   --radius-field: 0.5rem;
-  --radius-box: 0.5rem;
+  --radius-box: 0.875rem;
   --size-selector: 0.25rem;
   --size-field: 0.25rem;
   --border: 1px;
@@ -95,44 +92,1327 @@
      and keep the content from shifting when the bar appears or goes. */
   html {
     scrollbar-gutter: stable !important;
+    scroll-behavior: smooth;
+    scroll-padding-top: 5.5rem;
+    font-family: var(--font-sans);
   }
 
-  html[data-theme="cmyk"] {
-    color-scheme: light;
+  body {
+    background-color: var(--color-base-200);
+    font-feature-settings: "cv11", "ss01";
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
   }
 
-  html[data-theme="dark"] {
-    color-scheme: dark;
+  ::selection {
+    background: color-mix(in oklab, var(--color-primary) 22%, var(--color-base-100));
+  }
+
+  .icon {
+    width: 1.15em;
+    height: 1.15em;
+    flex-shrink: 0;
+  }
+
+  .card,
+  .card-body {
+    min-width: 0;
+  }
+
+  .card :is(h1, h2, h3, h4) {
+    overflow-wrap: anywhere;
   }
 }
 
-/* The way being shown in the menu on the alert page. daisyUI marks the picked
-   item by filling it with `neutral`, which on the light theme is near black: in
-   a column this small it reads as heavier than the choice is worth and competes
-   with the panel beside it. The fill is toned down to base-200, which is the
-   grey a row of the same colour already wears elsewhere, with the ordinary text
-   colour on top. Outside any layer, so it outranks daisyUI's own rule. */
+/* ---------- Shell ---------- */
+
+.site-header {
+  border-bottom: 1px solid color-mix(in oklab, var(--color-base-300) 85%, transparent);
+  background: color-mix(in oklab, var(--color-base-100) 90%, transparent);
+  backdrop-filter: blur(14px);
+}
+
+.site-navbar {
+  min-height: 4.25rem;
+  padding: 0;
+}
+
+.brand-mark {
+  display: inline-grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 0.7rem;
+  overflow: hidden;
+  flex-shrink: 0;
+  background: linear-gradient(145deg, #60a5fa 0%, #2563eb 55%, #1d4ed8 100%);
+  box-shadow:
+    0 8px 18px -8px color-mix(in oklab, #2563eb 65%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+
+@layer components {
+  .nav-link {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    height: 2.25rem;
+    padding: 0 0.7rem;
+    border-radius: 0.55rem;
+    font-size: 0.875rem;
+    font-weight: 500;
+    line-height: 1.2;
+    white-space: nowrap;
+    color: color-mix(in oklab, var(--color-base-content) 68%, transparent);
+    transition: color 160ms ease, background-color 160ms ease;
+  }
+  .nav-link:hover {
+    color: var(--color-base-content);
+    background: color-mix(in oklab, var(--color-base-200) 80%, transparent);
+  }
+  .nav-link[aria-current="page"],
+  .nav-link.router-link-active,
+  .nav-link.is-active {
+    color: var(--color-primary);
+    background: color-mix(in oklab, var(--color-primary) 8%, transparent);
+  }
+}
+
+.footer-link {
+  color: color-mix(in oklab, var(--color-base-content) 62%, transparent);
+  font-size: 0.875rem;
+  transition: color 140ms ease;
+}
+.footer-link:hover {
+  color: var(--color-primary);
+}
+
+.footer-sheen {
+  background:
+    radial-gradient(520px 200px at 12% 0%, color-mix(in oklab, var(--color-primary) 10%, transparent), transparent 70%),
+    var(--color-base-100);
+}
+
+/* ---------- Badges, dots & empty states ---------- */
+
+.badge-dot {
+  width: 0.4rem;
+  height: 0.4rem;
+  border-radius: 999px;
+  background: currentColor;
+  display: inline-block;
+  flex-shrink: 0;
+}
+.badge-dot-lg {
+  width: 0.5rem;
+  height: 0.5rem;
+}
+
+.live-dot {
+  position: relative;
+  display: inline-block;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 999px;
+  background: var(--color-success);
+}
+.live-dot-sm {
+  width: 0.375rem;
+  height: 0.375rem;
+}
+.live-dot::after {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  border-radius: inherit;
+  border: 2px solid color-mix(in oklab, var(--color-success) 45%, transparent);
+  animation: radar-ping 2.4s cubic-bezier(0, 0, 0.2, 1) infinite;
+}
+@keyframes radar-ping {
+  0% { transform: scale(0.5); opacity: 0.9; }
+  75%, 100% { transform: scale(1.55); opacity: 0; }
+}
+
+.badge-status {
+  height: 1.55rem;
+  padding-inline: 0.6rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: -0.005em;
+  white-space: nowrap;
+}
+.badge-status.badge-lg {
+  height: 2rem;
+  padding-inline: 0.8rem;
+  font-size: 0.875rem;
+}
+
+.empty-state {
+  border: 1px dashed color-mix(in oklab, var(--color-base-content) 20%, transparent);
+  background: color-mix(in oklab, var(--color-base-200) 45%, var(--color-base-100));
+}
+
+.text-warn-strong { color: oklch(46% 0.11 65); }
+.bg-warn-soft { background-color: color-mix(in oklab, var(--color-warning) 16%, var(--color-base-100)); }
+.bg-success-soft { background-color: color-mix(in oklab, var(--color-success) 13%, var(--color-base-100)); }
+.bg-primary-soft { background-color: color-mix(in oklab, var(--color-primary) 10%, var(--color-base-100)); }
+
+/* The inline message under a credentials field, as in the reviewed preview. */
+.field-error {
+  color: var(--color-error);
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+.input.input-error {
+  border-color: var(--color-error);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--color-error) 14%, transparent);
+}
+
+html[data-theme="dark"] .text-warn-strong { color: oklch(83% 0.13 76); }
+
+/* ---------- Theme toggle, notifications & account menu ---------- */
+
+.nav-icon-btn {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  flex-shrink: 0;
+  border-radius: 0.65rem;
+  border: 1px solid transparent;
+  background: transparent;
+  color: color-mix(in oklab, var(--color-base-content) 68%, transparent);
+  transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
+}
+.nav-icon-btn:hover {
+  background: var(--color-base-200);
+  color: var(--color-base-content);
+}
+.nav-theme { cursor: pointer; }
+.nav-theme .swap { color: inherit; }
+.nav-theme .swap > span { width: 1.12rem; height: 1.12rem; }
+.nav-theme .theme-controller {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.notif-badge {
+  position: absolute;
+  top: -0.22rem;
+  right: -0.22rem;
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.05rem;
+  height: 1.05rem;
+  padding-inline: 0.22rem;
+  border-radius: 999px;
+  border: 2px solid var(--color-base-100);
+  background: var(--color-error);
+  color: var(--color-error-content);
+  font-size: 0.58rem;
+  font-weight: 700;
+  line-height: 1;
+  box-shadow: 0 4px 10px -4px color-mix(in oklab, var(--color-error) 60%, transparent);
+}
+.notif-badge[hidden] { display: none; }
+
+.account-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  height: 2.25rem;
+  padding-inline: 0.35rem;
+  border-radius: 0.65rem;
+  border: 1px solid transparent;
+  background: transparent;
+  color: color-mix(in oklab, var(--color-base-content) 72%, transparent);
+  transition: background-color 140ms ease, color 140ms ease;
+}
+.account-toggle:hover {
+  background: var(--color-base-200);
+  color: var(--color-base-content);
+}
+.account-avatar {
+  display: inline-grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  flex-shrink: 0;
+  border-radius: 999px;
+  background: linear-gradient(145deg, #60a5fa 0%, #2563eb 60%, #1d4ed8 100%);
+  color: #fff;
+  font-size: 0.72rem;
+  font-weight: 700;
+  line-height: 1;
+  box-shadow: 0 6px 14px -7px color-mix(in oklab, #2563eb 65%, transparent);
+}
+.account-menu {
+  position: absolute;
+  right: 0;
+  top: 100%;
+  z-index: 75;
+  width: 19rem;
+  max-width: calc(100vw - 1.5rem);
+  padding: 0.4rem;
+  border: 1px solid color-mix(in oklab, var(--color-base-300) 85%, transparent);
+  border-radius: var(--radius-box);
+  background: var(--color-base-100);
+  box-shadow:
+    0 28px 55px -26px rgba(15, 23, 42, 0.38),
+    0 2px 8px -2px rgba(15, 23, 42, 0.12);
+}
+.account-menu .dropdown-header {
+  display: block;
+  margin: 0 0 0.35rem;
+  padding: 0.7rem 0.75rem;
+  border-bottom: 1px solid color-mix(in oklab, var(--color-base-300) 70%, transparent);
+  border-radius: 0.65rem 0.65rem 0 0;
+  white-space: normal;
+  text-align: left;
+}
+.account-menu .dropdown-item {
+  gap: 0.6rem;
+  width: 100%;
+  padding: 0.55rem 0.75rem;
+  border-radius: 0.55rem;
+  font-size: 0.82rem;
+  font-weight: 500;
+  white-space: nowrap;
+  text-align: left;
+  cursor: pointer;
+}
+.account-menu .dropdown-item:hover {
+  background: color-mix(in oklab, var(--color-primary) 7%, transparent);
+}
+.account-menu .dropdown-divider {
+  height: 1px;
+  margin: 0.35rem 0.35rem;
+  background: color-mix(in oklab, var(--color-base-300) 75%, transparent);
+}
+
+@media (max-width: 640px) {
+  .account-menu {
+    position: fixed;
+    top: 4.65rem;
+    left: 0.75rem;
+    right: 0.75rem;
+    width: auto;
+    max-width: none;
+    margin-top: 0;
+  }
+}
+
+/* The quick feed under the bell. It is the page's first five rows, so it opens
+   beside the icon rather than replacing the page, and closes on a click outside
+   or Escape. */
+.notif-menu {
+  position: absolute;
+  top: calc(100% + 0.65rem);
+  right: 0;
+  z-index: 70;
+  width: 22rem;
+  max-width: calc(100vw - 1.5rem);
+  overflow: hidden;
+  border: 1px solid color-mix(in oklab, var(--color-base-300) 85%, transparent);
+  border-radius: 1rem;
+  background: var(--color-base-100);
+  color: var(--color-base-content);
+  box-shadow:
+    0 28px 55px -26px rgba(15, 23, 42, 0.38),
+    0 2px 8px -2px rgba(15, 23, 42, 0.12);
+}
+.notif-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.7rem;
+  padding: 0.75rem 1rem;
+  transition: background-color 120ms ease;
+}
+.notif-item:hover {
+  background: color-mix(in oklab, var(--color-base-200) 75%, transparent);
+}
+.notif-dot {
+  width: 0.45rem;
+  height: 0.45rem;
+  margin-top: 0.35rem;
+  flex-shrink: 0;
+  border-radius: 999px;
+  background: var(--color-primary);
+}
+.notif-dot.is-read {
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px color-mix(in oklab, var(--color-base-content) 25%, transparent);
+}
+.notif-chevron {
+  display: inline-grid;
+  place-items: center;
+  width: 1.25rem;
+  height: 2rem;
+  margin-left: -0.45rem;
+  border: 0;
+  border-radius: 0 0.55rem 0.55rem 0;
+  background: transparent;
+  color: color-mix(in oklab, var(--color-base-content) 45%, transparent);
+  transition: background-color 140ms ease, color 140ms ease;
+}
+.notif-chevron:hover {
+  background: var(--color-base-200);
+  color: var(--color-base-content);
+}
+
+@media (max-width: 640px) {
+  .notif-menu {
+    position: fixed;
+    top: 4.65rem;
+    left: 0.75rem;
+    right: 0.75rem;
+    width: auto;
+    max-width: none;
+  }
+  .notif-chevron {
+    margin-left: -0.5rem;
+  }
+}
+
+/* A short confirmation after an action that has no place to write it down. The
+   preview uses the same pill at the bottom of the window. */
+.app-toast {
+  position: fixed;
+  bottom: 1.5rem;
+  left: 50%;
+  z-index: 90;
+  max-width: calc(100vw - 2rem);
+  transform: translate(-50%, 18px);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 180ms ease, transform 180ms ease;
+}
+.app-toast.is-visible {
+  transform: translate(-50%, 0);
+  opacity: 1;
+}
+
+/* ---------- Index page ---------- */
+
+/* The hero sits on its own wash rather than the page colour, with a faint grid
+   and radar rings under the content. Both themes mix the same palette, so the
+   wash only changes how much of the page colour it is laid over. */
+.hero-surface {
+  position: relative;
+  overflow: visible;
+  background:
+    radial-gradient(760px 420px at 88% -8%, color-mix(in oklab, var(--color-primary) 17%, transparent), transparent 68%),
+    radial-gradient(560px 320px at 6% 12%, color-mix(in oklab, var(--color-info) 10%, transparent), transparent 70%),
+    linear-gradient(180deg, var(--color-base-100) 0%, var(--color-base-200) 100%);
+}
+
+html[data-theme="dark"] .hero-surface {
+  background:
+    radial-gradient(760px 420px at 88% -8%, color-mix(in oklab, var(--color-primary) 22%, transparent), transparent 68%),
+    radial-gradient(560px 320px at 6% 12%, color-mix(in oklab, var(--color-info) 10%, transparent), transparent 70%),
+    linear-gradient(180deg, var(--color-base-100) 0%, var(--color-base-200) 100%);
+}
+
+.hero-decor {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.hero-grid {
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(to right, color-mix(in oklab, var(--color-base-content) 6%, transparent) 1px, transparent 1px),
+    linear-gradient(to bottom, color-mix(in oklab, var(--color-base-content) 6%, transparent) 1px, transparent 1px);
+  background-size: 46px 46px;
+  -webkit-mask-image: radial-gradient(at 42% 26%, #000 8%, #0000 72%);
+  mask-image: radial-gradient(at 42% 26%, #000 8%, #0000 72%);
+}
+
+.hero-rings {
+  position: absolute;
+  top: -300px;
+  right: -230px;
+  width: 720px;
+  height: 720px;
+  opacity: 0.7;
+  pointer-events: none;
+}
+.hero-rings circle {
+  fill: none;
+  stroke: color-mix(in oklab, var(--color-primary) 20%, transparent);
+  stroke-width: 1px;
+}
+.hero-rings .blip {
+  fill: var(--color-accent);
+  stroke: none;
+  filter: drop-shadow(0 0 10px color-mix(in oklab, var(--color-accent) 65%, transparent));
+}
+
+.hero-search {
+  border: 1px solid color-mix(in oklab, var(--color-base-300) 90%, transparent);
+  background: var(--color-base-100);
+  box-shadow:
+    0 22px 45px -26px color-mix(in oklab, var(--color-primary) 42%, transparent),
+    0 2px 5px -2px color-mix(in oklab, var(--color-base-content) 12%, transparent);
+}
+.hero-search:focus-within {
+  border-color: color-mix(in oklab, var(--color-primary) 60%, var(--color-base-100));
+  box-shadow:
+    0 0 0 4px color-mix(in oklab, var(--color-primary) 13%, transparent),
+    0 22px 45px -26px color-mix(in oklab, var(--color-primary) 42%, transparent);
+}
+html[data-theme="dark"] .hero-search {
+  box-shadow:
+    0 22px 45px -26px color-mix(in oklab, #000 55%, transparent),
+    0 2px 5px -2px color-mix(in oklab, #000 45%, transparent);
+}
+
+.pulse-card {
+  border: 1px solid color-mix(in oklab, var(--color-base-300) 92%, transparent);
+  background: color-mix(in oklab, var(--color-base-100) 94%, transparent);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  box-shadow:
+    0 32px 60px -34px color-mix(in oklab, var(--color-base-content) 34%, transparent),
+    0 2px 6px -2px color-mix(in oklab, var(--color-base-content) 8%, transparent);
+}
+html[data-theme="dark"] .pulse-card,
+html[data-theme="dark"] .search-suggestions {
+  box-shadow:
+    0 32px 60px -30px color-mix(in oklab, #000 72%, transparent),
+    0 2px 8px -2px color-mix(in oklab, #000 45%, transparent);
+}
+
+.pulse-bar {
+  display: flex;
+  height: 0.65rem;
+  gap: 2px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--color-base-200);
+}
+.pulse-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+}
+
+.pulse-stat {
+  padding: 0.65rem 0.8rem;
+  border: 1px solid color-mix(in oklab, var(--color-base-300) 70%, transparent);
+  border-radius: 0.8rem;
+  background: color-mix(in oklab, var(--color-base-200) 55%, var(--color-base-100));
+}
+
+/* The pinned highlight borrows the warning colour of an incident banner, so a
+   staff pin reads as attention rather than as another catalogue card. */
+.detail-banner {
+  border: 1px solid color-mix(in oklab, var(--color-warning) 32%, var(--color-base-100));
+  background: linear-gradient(
+    90deg,
+    color-mix(in oklab, var(--color-warning) 11%, var(--color-base-100)),
+    color-mix(in oklab, var(--color-warning) 5%, var(--color-base-100))
+  );
+}
+html[data-theme="dark"] .detail-banner {
+  border-color: color-mix(in oklab, var(--color-warning) 34%, var(--color-base-300));
+  background: linear-gradient(
+    90deg,
+    color-mix(in oklab, var(--color-warning) 10%, var(--color-base-100)),
+    color-mix(in oklab, var(--color-warning) 4%, var(--color-base-100))
+  );
+}
+
+.pinned-row {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.28rem 0.5rem;
+  border: 1px solid color-mix(in oklab, var(--color-base-300) 78%, transparent);
+  border-radius: 0.65rem;
+  background: color-mix(in oklab, var(--color-base-100) 84%, transparent);
+  line-height: 1.2;
+  transition: border-color 140ms ease, background-color 140ms ease;
+}
+.pinned-row:hover {
+  border-color: color-mix(in oklab, var(--color-warning) 45%, var(--color-base-100));
+  background: var(--color-base-100);
+}
+.pinned-row .badge-status {
+  height: 1.15rem;
+  gap: 0.28rem;
+  padding-inline: 0.38rem;
+  font-size: 0.6rem;
+}
+
+@media (min-width: 768px) {
+  .incident-row:nth-last-child(-n + 2) {
+    border-bottom-color: transparent;
+  }
+}
+
+.service-card {
+  transition: border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
+}
+.service-card:hover {
+  border-color: color-mix(in oklab, var(--color-primary) 32%, var(--color-base-100));
+  box-shadow: 0 22px 38px -30px color-mix(in oklab, var(--color-primary) 40%, transparent);
+  transform: translateY(-2px);
+}
+
+.search-suggestions {
+  position: absolute;
+  top: calc(100% + 0.55rem);
+  right: 0;
+  left: 0;
+  z-index: 70;
+  max-height: 60vh;
+  overflow-y: auto;
+  border: 1px solid color-mix(in oklab, var(--color-base-300) 92%, transparent);
+  border-radius: 1rem;
+  background: var(--color-base-100);
+  box-shadow:
+    0 28px 55px -28px color-mix(in oklab, var(--color-base-content) 38%, transparent),
+    0 2px 8px -2px color-mix(in oklab, var(--color-base-content) 10%, transparent);
+}
+
+.suggestion-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.3rem 0.65rem;
+  border: 1px solid color-mix(in oklab, var(--color-base-300) 90%, transparent);
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--color-base-100) 82%, transparent);
+  color: color-mix(in oklab, var(--color-base-content) 72%, transparent);
+  font-size: 0.75rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: border-color 140ms ease, color 140ms ease, background-color 140ms ease;
+}
+.suggestion-chip:hover {
+  border-color: color-mix(in oklab, var(--color-primary) 38%, var(--color-base-100));
+  background: var(--color-base-100);
+  color: var(--color-primary);
+}
+
+.suggestion-item {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.65rem 0.8rem;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  text-align: left;
+  transition: background-color 100ms ease;
+}
+.suggestion-item:hover,
+.suggestion-item.is-active {
+  background: color-mix(in oklab, var(--color-primary) 6%, var(--color-base-100));
+}
+.suggestion-item + .suggestion-item {
+  border-top: 1px solid color-mix(in oklab, var(--color-base-300) 55%, transparent);
+}
+.suggestion-icon {
+  display: grid;
+  width: 2rem;
+  height: 2rem;
+  flex-shrink: 0;
+  place-items: center;
+  border-radius: 0.6rem;
+  background: color-mix(in oklab, var(--color-base-200) 70%, var(--color-base-100));
+  color: color-mix(in oklab, var(--color-base-content) 55%, transparent);
+}
+.suggestion-icon.is-region {
+  background: color-mix(in oklab, var(--color-primary) 9%, var(--color-base-100));
+  color: var(--color-primary);
+}
+.suggestion-icon.is-group {
+  background: color-mix(in oklab, var(--color-warning) 14%, var(--color-base-100));
+  color: color-mix(in oklab, var(--color-warning) 72%, var(--color-base-content));
+}
+.suggestion-meta {
+  display: block;
+  margin-top: 0.15rem;
+  color: color-mix(in oklab, var(--color-base-content) 45%, transparent);
+  font-size: 0.7rem;
+  line-height: 1.35;
+}
+.suggestion-code {
+  padding: 0.08rem 0.35rem;
+  border-radius: 0.3rem;
+  background: var(--color-base-200);
+  color: color-mix(in oklab, var(--color-base-content) 60%, transparent);
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-size: 0.65rem;
+  font-weight: 500;
+}
+.suggestion-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.55rem 0.85rem;
+  border-top: 1px solid color-mix(in oklab, var(--color-base-300) 70%, transparent);
+  background: color-mix(in oklab, var(--color-base-200) 45%, var(--color-base-100));
+  color: color-mix(in oklab, var(--color-base-content) 45%, transparent);
+  font-size: 0.68rem;
+}
+kbd.suggestion-kbd {
+  display: inline-flex;
+  min-width: 1.25rem;
+  height: 1.2rem;
+  align-items: center;
+  justify-content: center;
+  padding-inline: 0.3rem;
+  border: 1px solid color-mix(in oklab, var(--color-base-content) 16%, transparent);
+  border-radius: 0.3rem;
+  background: var(--color-base-100);
+  color: color-mix(in oklab, var(--color-base-content) 55%, transparent);
+  font-family: inherit;
+  font-size: 0.62rem;
+  font-weight: 600;
+}
+
+.endpoint-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: 0.25rem 0.6rem;
+  padding: 0.6rem 0.7rem;
+  border: 1px solid color-mix(in oklab, var(--color-base-300) 62%, transparent);
+  border-radius: 0.65rem;
+  background: color-mix(in oklab, var(--color-base-200) 30%, var(--color-base-100));
+}
+
+.code-block {
+  overflow: hidden;
+  border: 1px solid color-mix(in oklab, var(--color-base-content) 12%, transparent);
+  border-radius: 0.85rem;
+  background: #0f172a;
+  color: #e2e8f0;
+}
+.code-block-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.5rem 0.75rem;
+  border-bottom: 1px solid #ffffff14;
+  background: #ffffff09;
+  color: #e2e8f08c;
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-size: 0.65rem;
+}
+.code-block pre {
+  margin: 0;
+  padding: 0.9rem 1rem;
+  overflow-x: auto;
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-size: 0.72rem;
+  line-height: 1.65;
+  tab-size: 2;
+}
+
+.mcp-tool {
+  padding: 0.65rem 0.75rem;
+  border: 1px solid color-mix(in oklab, var(--color-base-300) 62%, transparent);
+  border-radius: 0.65rem;
+  background: color-mix(in oklab, var(--color-base-200) 30%, var(--color-base-100));
+}
+
+@media (max-width: 640px) {
+  .suggestion-item {
+    padding: 0.6rem 0.7rem;
+  }
+  .suggestion-footer {
+    flex-wrap: wrap;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .service-card,
+  .pinned-row {
+    transition: none;
+  }
+  .service-card:hover {
+    transform: none;
+  }
+}
+
+/* ---------- All services directory ---------- */
+
+.services-head,
+.service-row {
+  display: grid;
+  grid-template-columns: minmax(0, 2.2fr) minmax(0, 1.2fr) auto 112px 110px;
+  grid-template-areas: "svc group status comp checked";
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.services-head {
+  padding: 0.7rem 1.25rem;
+  border-bottom: 1px solid color-mix(in oklab, var(--color-base-300) 70%, transparent);
+  background: color-mix(in oklab, var(--color-base-200) 55%, var(--color-base-100));
+  color: color-mix(in oklab, var(--color-base-content) 42%, transparent);
+  font-size: 0.65rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.service-row {
+  padding: 0.8rem 1.25rem;
+  transition: background-color 120ms ease;
+}
+.service-row:hover {
+  background: color-mix(in oklab, var(--color-base-200) 45%, transparent);
+}
+
+.sr-svc {
+  grid-area: svc;
+  min-width: 0;
+}
+.sr-group {
+  grid-area: group;
+  min-width: 0;
+}
+.sr-status {
+  grid-area: status;
+  justify-self: start;
+}
+.sr-comp {
+  grid-area: comp;
+}
+.sr-checked {
+  grid-area: checked;
+}
+
+@media (max-width: 1023px) {
+  .services-head {
+    display: none;
+  }
+  .service-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "svc status"
+      "group group";
+    gap: 0.55rem 0.75rem;
+    padding: 0.85rem 1rem;
+  }
+  .sr-group {
+    margin-top: -0.35rem;
+    padding-left: 3.45rem;
+  }
+  .sr-comp,
+  .sr-checked {
+    display: none;
+  }
+  .sr-status {
+    justify-self: end;
+  }
+}
+
+/* ---------- Service detail ---------- */
+
+.detail-tabs {
+  --tab-p: 1rem;
+  scrollbar-width: none;
+}
+.detail-tabs::-webkit-scrollbar,
+.breadcrumbs::-webkit-scrollbar {
+  display: none;
+}
+.breadcrumbs {
+  scrollbar-width: none;
+}
+.detail-tabs .tab {
+  gap: 0.45rem;
+  color: color-mix(in oklab, var(--color-base-content) 56%, transparent);
+  font-size: 0.875rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.detail-tabs .tab.tab-active {
+  color: var(--color-primary);
+}
+.tab-count-badge {
+  display: inline-grid;
+  place-items: center;
+  height: 1.25rem;
+  min-width: 1.25rem;
+  padding-inline: 0.35rem;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--color-base-content) 8%, transparent);
+  color: color-mix(in oklab, var(--color-base-content) 68%, transparent);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  line-height: 1;
+}
+.tab.tab-active .tab-count-badge {
+  background: color-mix(in oklab, var(--color-primary) 12%, transparent);
+  color: var(--color-primary);
+}
+.tab-count-badge.is-alert {
+  background: color-mix(in oklab, var(--color-warning) 18%, transparent);
+  color: oklch(48% 0.12 65);
+}
+.tab.tab-active .tab-count-badge.is-alert {
+  background: color-mix(in oklab, var(--color-warning) 22%, transparent);
+  color: oklch(44% 0.12 65);
+}
+html[data-theme="dark"] .tab-count-badge.is-alert {
+  color: oklch(83% 0.13 76);
+}
+
+.component-group {
+  overflow: hidden;
+}
+.components-table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+}
+/* Fixed widths keep State, Since and 60-day history aligned across every group table. */
+.components-table th:nth-child(2),
+.components-table td:nth-child(2) { width: 9rem; }
+/* The Since and history columns are hidden below sm and md; their widths are
+   only applied while they are laid out, so an expanded history row still spans
+   the two columns a phone shows. */
+@media (min-width: 640px) {
+  .components-table th:nth-child(3),
+  .components-table td:nth-child(3) { width: 6.5rem; }
+}
+@media (min-width: 768px) {
+  .components-table th:nth-child(4),
+  .components-table td:nth-child(4) { width: 8.25rem; }
+}
+.components-table td:nth-child(1) { overflow-wrap: anywhere; }
+.components-table th {
+  padding: 0.55rem 1rem;
+  background: color-mix(in oklab, var(--color-base-200) 65%, var(--color-base-100));
+  border-block: 1px solid color-mix(in oklab, var(--color-base-300) 70%, transparent);
+  font-size: 0.6875rem;
+  font-weight: 650;
+  letter-spacing: 0.045em;
+  text-transform: uppercase;
+  color: color-mix(in oklab, var(--color-base-content) 52%, transparent);
+  text-align: left;
+  white-space: nowrap;
+}
+.components-table td {
+  padding: 0.62rem 1rem;
+  border-top: 1px solid color-mix(in oklab, var(--color-base-300) 52%, transparent);
+  vertical-align: middle;
+}
+.components-table tbody tr:first-child td {
+  border-top: 0;
+}
+.components-table tbody tr:hover td {
+  background: color-mix(in oklab, var(--color-base-200) 45%, transparent);
+}
+
+.sidebar-link-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  padding: 0.6rem 0.65rem;
+  margin-inline: -0.25rem;
+  border-radius: 0.6rem;
+  transition: background-color 140ms ease;
+}
+.sidebar-link-row:hover {
+  background: color-mix(in oklab, var(--color-base-200) 80%, transparent);
+}
+.sidebar-link-row.is-current {
+  background: color-mix(in oklab, var(--color-primary) 6%, transparent);
+}
+
+.incident-update-box {
+  padding: 0.9rem 1rem;
+  border: 1px solid color-mix(in oklab, var(--color-base-300) 72%, transparent);
+  border-radius: 0.8rem;
+  background: color-mix(in oklab, var(--color-base-200) 42%, var(--color-base-100));
+}
+.incident-update-box.is-latest {
+  border-color: color-mix(in oklab, var(--color-warning) 30%, var(--color-base-100));
+  background: color-mix(in oklab, var(--color-warning) 6%, var(--color-base-100));
+}
+
+.incident-timeline {
+  padding-inline: 0;
+}
+.incident-timeline > li {
+  --timeline-row-start: 0;
+  --timeline-row-end: 1fr;
+  --timeline-col-start: 0;
+  align-items: start;
+}
+.incident-timeline .timeline-middle {
+  align-self: start;
+  align-items: flex-start;
+  justify-content: center;
+  height: auto;
+  margin-top: 0.55rem;
+}
+.incident-timeline .timeline-end {
+  width: 100%;
+  margin: 0;
+  padding-left: 0.85rem;
+  padding-bottom: 1.15rem;
+}
+.incident-timeline > li:last-child .timeline-end {
+  padding-bottom: 0;
+}
+
+.uptime-bar {
+  display: inline-flex;
+  align-items: stretch;
+  gap: 1.5px;
+  width: 100%;
+  height: 1.5rem;
+  overflow: hidden;
+  border-radius: 0.35rem;
+}
+.uptime-bar > span {
+  flex: 1 1 0;
+  min-width: 0;
+  border-radius: 1.5px;
+  background: var(--color-base-300);
+}
+.uptime-bar > span.u-ok { background: color-mix(in oklab, var(--color-success) 76%, var(--color-base-100)); }
+.uptime-bar > span.u-warn { background: var(--color-warning); }
+.uptime-bar > span.u-bad { background: var(--color-error); }
+.uptime-bar > span.u-maint { background: var(--color-info); }
+.uptime-bar > span.u-none { background: color-mix(in oklab, var(--color-base-content) 12%, transparent); }
+.uptime-cell {
+  width: 5.25rem;
+}
+.uptime-bar.uptime-mini {
+  width: 4.25rem;
+  height: 0.9rem;
+  gap: 1px;
+  border-radius: 0.2rem;
+}
+.uptime-mini > span {
+  border-radius: 1px;
+}
+.uptime-cell .uptime-mini {
+  width: 100%;
+}
+html[data-theme="dark"] .uptime-bar > span.u-ok {
+  background: color-mix(in oklab, var(--color-success) 78%, var(--color-base-100));
+}
+
+/* ---------- Group page ---------- */
+
+.group-service-card {
+  display: block;
+  min-width: 0;
+  transition: border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
+}
+.group-service-card:hover {
+  border-color: color-mix(in oklab, var(--color-primary) 32%, var(--color-base-100));
+  box-shadow: 0 22px 38px -30px color-mix(in oklab, var(--color-primary) 40%, transparent);
+  transform: translateY(-2px);
+}
+.group-service-card .badge-status {
+  flex-shrink: 0;
+}
+.region-code {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 0.35rem;
+  background: var(--color-base-200);
+  padding: 0.16rem 0.45rem;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.66rem;
+  font-weight: 600;
+  color: color-mix(in oklab, var(--color-base-content) 62%, transparent);
+}
+@media (prefers-reduced-motion: reduce) {
+  .group-service-card {
+    transition: none;
+  }
+  .group-service-card:hover {
+    transform: none;
+  }
+}
+
+/* ---------- Admin tables ---------- */
+
+.admin-status-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.32rem 0.6rem;
+  border-radius: 999px;
+  border: 1px solid color-mix(in oklab, var(--color-base-300) 85%, transparent);
+  background: color-mix(in oklab, var(--color-base-200) 35%, var(--color-base-100));
+  color: color-mix(in oklab, var(--color-base-content) 66%, transparent);
+  font-size: 0.72rem;
+  font-weight: 600;
+  line-height: 1.2;
+  transition: border-color 140ms ease, background-color 140ms ease, color 140ms ease;
+}
+.admin-status-chip:hover {
+  border-color: color-mix(in oklab, var(--color-primary) 35%, var(--color-base-100));
+  background: var(--color-base-100);
+}
+.admin-status-chip[aria-pressed="true"] {
+  border-color: color-mix(in oklab, var(--color-primary) 45%, var(--color-base-100));
+  background: color-mix(in oklab, var(--color-primary) 9%, var(--color-base-100));
+  color: var(--color-primary);
+}
+.admin-status-chip .tabular-nums {
+  font-weight: 500;
+}
+
+.admin-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.8125rem;
+}
+.admin-table th {
+  padding: 0.68rem 1rem;
+  border-bottom: 1px solid color-mix(in oklab, var(--color-base-300) 70%, transparent);
+  background: color-mix(in oklab, var(--color-base-200) 52%, var(--color-base-100));
+  color: color-mix(in oklab, var(--color-base-content) 48%, transparent);
+  font-size: 0.65rem;
+  font-weight: 700;
+  letter-spacing: 0.055em;
+  text-align: left;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.admin-table th:last-child {
+  text-align: right;
+}
+.admin-table td {
+  padding: 0.72rem 1rem;
+  border-top: 1px solid color-mix(in oklab, var(--color-base-300) 52%, transparent);
+  vertical-align: middle;
+}
+.admin-table tbody tr:first-child td {
+  border-top: 0;
+}
+.admin-table tbody tr {
+  transition: background-color 120ms ease;
+}
+.admin-table tbody tr:hover {
+  background: color-mix(in oklab, var(--color-base-200) 45%, transparent);
+}
+.admin-table th:last-child,
+.admin-table td:last-child {
+  position: sticky;
+  right: 0;
+  z-index: 1;
+  background: var(--color-base-100);
+  box-shadow: -10px 0 14px -14px color-mix(in oklab, var(--color-base-content) 40%, transparent);
+}
+.admin-table thead th:last-child {
+  z-index: 2;
+  background: color-mix(in oklab, var(--color-base-200) 52%, var(--color-base-100));
+}
+.admin-table tbody tr:hover td:last-child {
+  background: color-mix(in oklab, var(--color-base-200) 45%, var(--color-base-100));
+}
+.admin-table .sort-indicator {
+  display: inline-block;
+  min-width: 0.8rem;
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: color-mix(in oklab, var(--color-base-content) 35%, transparent);
+}
+.admin-table button:hover .sort-indicator {
+  color: var(--color-primary);
+}
+/* A table whose last column is data rather than actions does not need the
+   floating action column the row tables keep pinned. */
+.admin-table.no-sticky th:last-child,
+.admin-table.no-sticky td:last-child {
+  position: static;
+  background: transparent;
+  box-shadow: none;
+}
+.admin-table.no-sticky thead th:last-child {
+  background: color-mix(in oklab, var(--color-base-200) 52%, var(--color-base-100));
+}
+
+/* The row menu is appended to the body so the table scroller cannot clip it. */
+.admin-action-menu {
+  position: fixed;
+  z-index: 90;
+  width: 12rem;
+  padding: 0.35rem;
+  border-radius: 0.8rem;
+  border: 1px solid var(--color-base-300);
+  background: var(--color-base-100);
+  color: var(--color-base-content);
+  box-shadow:
+    0 24px 48px -24px color-mix(in oklab, #0f172a 55%, transparent),
+    0 2px 8px -2px color-mix(in oklab, #0f172a 16%, transparent);
+}
+.admin-action-menu button {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.48rem 0.55rem;
+  border-radius: 0.5rem;
+  text-align: left;
+  font-size: 0.75rem;
+  font-weight: 500;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+.admin-action-menu button:hover {
+  background: var(--color-base-200);
+}
+.admin-action-menu button.is-danger {
+  color: var(--color-error);
+}
+.admin-action-menu button.is-danger:hover {
+  background: color-mix(in oklab, var(--color-error) 9%, var(--color-base-100));
+}
+.admin-action-divider {
+  height: 1px;
+  margin: 0.28rem 0.4rem;
+  background: color-mix(in oklab, var(--color-base-300) 75%, transparent);
+}
+
+@media (max-width: 640px) {
+  .admin-table {
+    table-layout: fixed;
+  }
+  .admin-action-menu {
+    width: 11rem;
+  }
+  .admin-table th,
+  .admin-table td {
+    padding-inline: 0.45rem;
+  }
+  .admin-table th {
+    font-size: 0.6rem;
+  }
+  .admin-table th:first-child,
+  .admin-table td:first-child {
+    width: 9rem;
+    min-width: 9rem;
+  }
+  .admin-table th:nth-child(2),
+  .admin-table td:nth-child(2) {
+    min-width: 5rem;
+  }
+  .admin-table th:last-child,
+  .admin-table td:last-child {
+    width: 5.75rem;
+    min-width: 5.75rem;
+  }
+  .admin-table .badge {
+    white-space: normal;
+    max-width: 100%;
+  }
+  .admin-status-chip {
+    padding: 0.28rem 0.5rem;
+    font-size: 0.68rem;
+  }
+}
+
+/* ---------- Notifications page ---------- */
+
+.notif-page-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.85rem;
+  padding: 1rem 1.1rem;
+  border-radius: 0.95rem;
+  border: 1px solid color-mix(in oklab, var(--color-base-300) 82%, transparent);
+  background: var(--color-base-100);
+  box-shadow: 0 1px 2px 0 color-mix(in oklab, var(--color-base-300) 28%, transparent);
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+.notif-page-card:hover {
+  border-color: color-mix(in oklab, var(--color-primary) 28%, var(--color-base-300));
+}
+.notif-page-card.is-read {
+  background: color-mix(in oklab, var(--color-base-200) 35%, var(--color-base-100));
+}
+.notif-page-card.is-read .notif-page-title {
+  color: color-mix(in oklab, var(--color-base-content) 76%, transparent);
+  font-weight: 600;
+}
+.notif-page-dot {
+  width: 0.55rem;
+  height: 0.55rem;
+  margin-top: 0.4rem;
+  flex-shrink: 0;
+  border-radius: 999px;
+  background: var(--color-primary);
+  box-shadow: 0 0 0 4px color-mix(in oklab, var(--color-primary) 14%, transparent);
+}
+.notif-page-card.is-read .notif-page-dot {
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px color-mix(in oklab, var(--color-base-content) 25%, transparent);
+}
+.notif-page-title {
+  font-size: 0.9rem;
+  font-weight: 700;
+  line-height: 1.35;
+  color: var(--color-base-content);
+}
+.notif-page-body {
+  margin-top: 0.35rem;
+  font-size: 0.82rem;
+  line-height: 1.55;
+  color: color-mix(in oklab, var(--color-base-content) 58%, transparent);
+}
+.notif-page-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.65rem;
+  margin-top: 0.65rem;
+  font-size: 0.72rem;
+}
+
+/* ---------- Shared component rules outside FlyonUI's nested layer ---------- */
+
+/* The way being shown in the menu on the alert page. FlyonUI marks the picked
+   item with the primary tint; the alert menu keeps the quieter base-200 row. */
 .menu-quiet .menu-active {
   --menu-active-bg: var(--color-base-200);
   --menu-active-fg: var(--color-base-content);
 }
 
-/* The Unknown state. daisyUI draws it with `badge-ghost`, which fills with
-   base-200: that is the page a filter row sits on, so the chip reads as plain text
-   beside the solid states around it, and the row stops looking like one row.
-
-   The fill here is the badge's own base-100 with a quarter of base-content mixed
-   in, which is a grey of its own in either theme and dark enough to stand off the
-   page. It is deliberately not the dimmed fill a picked chip wears: that one is
-   base-content with its alpha pulled down, this one is opaque, so the two stay
-   apart in a row. Both live outside any layer to outrank daisyUI's badge rule. */
+/* The Unknown state. A solid state colour beside it reads as a picked chip if
+   this one stays plain text, so the fill is base-100 with a quarter of
+   base-content mixed in: a grey of its own in either theme, and deliberately
+   opaque rather than the alpha-dimmed picked chip. Outside any layer to outrank
+   FlyonUI's badge rule. */
 .badge-unknown {
   background-color: color-mix(in oklab, var(--color-base-content) 25%, var(--color-base-100));
   border-color: transparent;
   color: var(--color-base-content);
 }
 
-/* The count on a lifted tab. daisyUI's ghost badge is transparent, so an
+/* The count on a lifted tab. FlyonUI's badge is transparent when ghosted, so an
    unselected count floats beside its label like plain text. This keeps it a grey
    chip in either theme, and the active tab turns it into the accent colour. */
 .tab-count {
@@ -150,8 +1430,7 @@
 /* The lifted tab bar keeps its labels on one row, so a narrow screen scrolls the
    strip sideways instead of wrapping it onto a second line. Its panel is a sibling
    below the strip rather than a child of the tabs, so the strip paints over the
-   panel's top border and the first tab's squared corner is repeated here; daisyUI
-   only draws that join for a panel inside .tabs. */
+   panel's top border and the first tab's squared corner is repeated here. */
 .lifted-tabs-bar {
   position: relative;
   z-index: 1;
@@ -167,10 +1446,11 @@
   border-start-start-radius: 0;
 }
 
-/* daisyUI sizes the method column for a three-letter verb and leaves the row
-   without left padding, so "POST" overflows the column and its first letter touches
-   the card. Keep the column at three characters so every method starts at the same
-   inset, let the four-letter one overflow into the gap, and inset the row a little. */
+/* FlyonUI sizes the method column for a two-character prefix and leaves the row
+   without left padding, so "POST" overflows the column and its first letter
+   touches the card. Keep the column at three characters so every method starts
+   at the same inset, let the four-letter one overflow into the gap, and inset
+   the row a little. */
 .mockup-code pre[data-prefix] {
   padding-left: 0.5rem;
 }
@@ -213,4 +1493,232 @@ html.theme-switching *,
 html.theme-switching *::before,
 html.theme-switching *::after {
   transition: none !important;
+}
+
+/* Offline Tabler mask fallbacks for the exact snippet classes used by the
+   preview's FlyonUI theme controller. The app renders the same sun and moon via
+   the local icon sprite, and these keep the preview class names working too. */
+.icon-\[tabler--sun\],
+.icon-\[tabler--moon\] {
+  display: inline-block;
+  background-color: currentColor;
+  -webkit-mask-position: center;
+  mask-position: center;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-size: contain;
+  mask-size: contain;
+}
+.icon-\[tabler--sun\] {
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='4'/%3E%3Cpath d='M3 12h1m8-9v1m8 8h1m-9 8v1m-6.4-15.4.7.7m12.1-.7-.7.7m0 11.4.7.7m-12.1-.7-.7.7'/%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='4'/%3E%3Cpath d='M3 12h1m8-9v1m8 8h1m-9 8v1m-6.4-15.4.7.7m12.1-.7-.7.7m0 11.4.7.7m-12.1-.7-.7.7'/%3E%3C/svg%3E");
+}
+.icon-\[tabler--moon\] {
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z'/%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z'/%3E%3C/svg%3E");
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .live-dot::after { animation: none; }
+}
+
+/* Hide the native WebKit search clear button; the pages supply their own. */
+input[type="search"]::-webkit-search-cancel-button,
+input[type="search"]::-webkit-search-decoration {
+  -webkit-appearance: none;
+  appearance: none;
+  display: none;
+}
+
+/* ---------- Alert page ---------- */
+
+.alert-way {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  width: 100%;
+  padding: 0.55rem 0.65rem;
+  border-radius: 0.65rem;
+  border: 1px solid transparent;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: color-mix(in oklab, var(--color-base-content) 62%, transparent);
+  background: transparent;
+  transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease;
+}
+.alert-way:hover {
+  background: color-mix(in oklab, var(--color-base-200) 65%, transparent);
+  color: var(--color-base-content);
+}
+.alert-way.is-active {
+  background: color-mix(in oklab, var(--color-primary) 7%, var(--color-base-100));
+  border-color: color-mix(in oklab, var(--color-primary) 22%, var(--color-base-100));
+  color: var(--color-base-content);
+  font-weight: 600;
+}
+.alert-way.is-on .alert-way-state {
+  background: color-mix(in oklab, var(--color-success) 12%, var(--color-base-100));
+  color: var(--color-success);
+}
+
+.target-row {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.5rem 0.55rem;
+  border-radius: 0.55rem;
+  cursor: pointer;
+  transition: background-color 110ms ease;
+}
+.target-row:hover {
+  background: color-mix(in oklab, var(--color-base-200) 55%, transparent);
+}
+
+.glance-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.65rem 0;
+  border-top: 1px solid color-mix(in oklab, var(--color-base-300) 55%, transparent);
+  font-size: 0.8125rem;
+}
+.glance-row:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+
+.alerts-card {
+  background:
+    radial-gradient(240px 140px at 100% 0%, color-mix(in oklab, var(--color-primary) 16%, transparent), transparent 70%),
+    var(--color-base-100);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .alert-way,
+  .target-row {
+    transition: none;
+  }
+}
+
+/* The alert channel row: a selectable button with the channel logo, and a
+   switch beside it that pauses that channel on its own. */
+.alert-way {
+  display: flex;
+  align-items: center;
+  gap: 0.15rem;
+  width: 100%;
+  padding: 0;
+  border-radius: 0.65rem;
+  border: 1px solid transparent;
+  color: color-mix(in oklab, var(--color-base-content) 62%, transparent);
+  background: transparent;
+  transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease;
+}
+.alert-way:hover {
+  background: color-mix(in oklab, var(--color-base-200) 65%, transparent);
+  color: var(--color-base-content);
+}
+.alert-way.is-active {
+  background: color-mix(in oklab, var(--color-primary) 7%, var(--color-base-100));
+  border-color: color-mix(in oklab, var(--color-primary) 22%, var(--color-base-100));
+  color: var(--color-base-content);
+  font-weight: 600;
+}
+.alert-way-main {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-width: 0;
+  flex: 1;
+  padding: 0.5rem 0.1rem 0.5rem 0.4rem;
+  text-align: left;
+  font-size: 0.8125rem;
+  font-weight: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+.alert-way-logo {
+  display: inline-block;
+  width: 1rem;
+  height: 1rem;
+  flex-shrink: 0;
+  background-color: currentColor;
+  -webkit-mask-image: var(--channel-logo);
+  mask-image: var(--channel-logo);
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-position: center;
+  mask-position: center;
+  -webkit-mask-size: contain;
+  mask-size: contain;
+  opacity: 0.55;
+}
+.alert-way.is-active .alert-way-logo {
+  background-color: var(--color-primary);
+  opacity: 1;
+}
+.alert-way-switch {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.25rem 0.3rem 0.25rem 0;
+  flex-shrink: 0;
+}
+.alert-way-switch input:disabled {
+  opacity: 0.35;
+}
+
+/* Offline Tabler mask fallbacks used by the FlyonUI alert markup. */
+.icon-\[tabler--check\] {
+  display: inline-block;
+  background-color: currentColor;
+  -webkit-mask-position: center;
+  mask-position: center;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-size: contain;
+  mask-size: contain;
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12l5 5L20 7'/%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12l5 5L20 7'/%3E%3C/svg%3E");
+}
+.icon-\[tabler--alert-triangle\] {
+  display: inline-block;
+  background-color: currentColor;
+  -webkit-mask-position: center;
+  mask-position: center;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-size: contain;
+  mask-size: contain;
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 9v4m0 4h.01M5.07 19h13.86c1.54 0 2.5-1.67 1.73-3L13.73 4c-.77-1.33-2.69-1.33-3.46 0L3.34 16c-.77 1.33.19 3 1.73 3Z'/%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 9v4m0 4h.01M5.07 19h13.86c1.54 0 2.5-1.67 1.73-3L13.73 4c-.77-1.33-2.69-1.33-3.46 0L3.34 16c-.77 1.33.19 3 1.73 3Z'/%3E%3C/svg%3E");
+}
+
+.channel-icon {
+  display: inline-block;
+  width: 1rem;
+  height: 1rem;
+  flex-shrink: 0;
+  background-color: currentColor;
+  -webkit-mask-image: var(--channel-logo);
+  mask-image: var(--channel-logo);
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-position: center;
+  mask-position: center;
+  -webkit-mask-size: contain;
+  mask-size: contain;
+}
+.icon-\[tabler--info\] {
+  display: inline-block;
+  background-color: currentColor;
+  -webkit-mask-position: center;
+  mask-position: center;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-size: contain;
+  mask-size: contain;
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 16v-4m0-4h.01'/%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 16v-4m0-4h.01'/%3E%3C/svg%3E");
 }

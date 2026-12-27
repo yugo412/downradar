@@ -156,6 +156,10 @@ type componentHistoryAnswer struct {
 	Days     []store.ComponentDay `json:"days"`
 }
 
+type componentHistoriesAnswer struct {
+	Histories []componentHistoryAnswer `json:"histories"`
+}
+
 // The history route serves a bar per day for one component, never stores it,
 // and keeps a hidden component for staff only.
 func TestComponentHistoryServesSixtyDays(t *testing.T) {
@@ -216,6 +220,89 @@ func TestComponentHistoryServesSixtyDays(t *testing.T) {
 	}
 	if rec := call(t, router, http.MethodGet, path+"?sourceId=web", "", cookie); rec.Code != http.StatusOK {
 		t.Errorf("staff history of a hidden component = %d: %s", rec.Code, rec.Body.String())
+	}
+}
+
+// The bulk history route serves every visible component in one answer and keeps
+// hidden components for staff only.
+func TestComponentHistoriesServeEveryVisibleComponent(t *testing.T) {
+	st, router := testRouter(t)
+	ctx := context.Background()
+	slug := alertVendor(t, st)
+
+	id, _, err := st.PublicService(ctx, slug)
+	if err != nil {
+		t.Fatalf("PublicService: %v", err)
+	}
+	if _, err := st.ApplyReport(ctx, id, adapters.Report{
+		Global:    adapters.HealthOK,
+		FetchedAt: time.Now().UTC(),
+		Components: []adapters.ComponentStatus{
+			{SourceID: "web", Name: "Web", Position: 1, Status: adapters.HealthOK},
+			{SourceID: "api", Name: "API", Position: 2, Status: adapters.HealthOK},
+		},
+	}); err != nil {
+		t.Fatalf("ApplyReport: %v", err)
+	}
+
+	path := "/api/v1/vendors/" + slug + "/component-histories"
+	rec := call(t, router, http.MethodGet, path+"?offset=420", "", "")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("histories = %d: %s", rec.Code, rec.Body.String())
+	}
+	if got := rec.Header().Get("Cache-Control"); got != "no-store" {
+		t.Errorf("Cache-Control = %q, want no-store", got)
+	}
+	var answer componentHistoriesAnswer
+	if err := json.Unmarshal(rec.Body.Bytes(), &answer); err != nil {
+		t.Fatalf("decode histories: %v", err)
+	}
+	if len(answer.Histories) != 2 {
+		t.Fatalf("histories = %d, want 2", len(answer.Histories))
+	}
+	for _, history := range answer.Histories {
+		if len(history.Days) != 60 {
+			t.Errorf("days of %s = %d, want 60", history.SourceID, len(history.Days))
+		}
+	}
+
+	staff := testUser(t, st, auth.RoleAdmin)
+	cookie := sessionFor(t, st, staff)
+	if rec := call(t, router, http.MethodPatch, "/api/v1/services/"+slug+"/components",
+		`{"sourceId":"api","hidden":true}`, cookie); rec.Code != http.StatusOK {
+		t.Fatalf("hiding the component = %d: %s", rec.Code, rec.Body.String())
+	}
+
+	rec = call(t, router, http.MethodGet, path, "", "")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("public histories = %d: %s", rec.Code, rec.Body.String())
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &answer); err != nil {
+		t.Fatalf("decode public histories: %v", err)
+	}
+	if len(answer.Histories) != 1 || answer.Histories[0].SourceID != "web" {
+		t.Errorf("public histories = %+v, want only web", answer.Histories)
+	}
+
+	rec = call(t, router, http.MethodGet, path, "", cookie)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("staff histories = %d: %s", rec.Code, rec.Body.String())
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &answer); err != nil {
+		t.Fatalf("decode staff histories: %v", err)
+	}
+	if len(answer.Histories) != 2 {
+		t.Errorf("staff histories = %d, want 2", len(answer.Histories))
+	}
+
+	if rec := call(t, router, http.MethodGet, path+"?offset=nope", "", ""); rec.Code != http.StatusBadRequest {
+		t.Errorf("bad offset = %d, want 400", rec.Code)
+	}
+	if rec := call(t, router, http.MethodGet, path+"?end=nope", "", ""); rec.Code != http.StatusBadRequest {
+		t.Errorf("bad end = %d, want 400", rec.Code)
+	}
+	if rec := call(t, router, http.MethodGet, "/api/v1/vendors/missing-service/component-histories", "", ""); rec.Code != http.StatusNotFound {
+		t.Errorf("histories of a missing service = %d, want 404", rec.Code)
 	}
 }
 

@@ -69,12 +69,12 @@ onBeforeUnmount(() => clearTimeout(timer))
 
 <template>
   <div class="relative">
-    <label class="form-control w-full">
-      <span class="label-text mb-1 text-sm font-medium">Add a service</span>
+    <label class="block w-full text-xs font-semibold text-base-content/65">
+      Add a service
       <input
         :value="query"
         type="search"
-        class="input input-bordered w-full"
+        class="input mt-1.5 h-10 w-full text-sm"
         placeholder="Search a service by name"
         autocomplete="off"
         @input="onInput"
@@ -83,11 +83,14 @@ onBeforeUnmount(() => clearTimeout(timer))
 
     <div
       v-if="query.trim().length >= 2"
-      class="absolute z-20 mt-1 max-h-80 w-full overflow-y-auto rounded-box border border-base-300 bg-base-100 p-2 shadow-lg"
+      class="absolute top-full z-20 mt-2 max-h-80 w-full overflow-y-auto rounded-xl border border-base-300 bg-base-100 p-1.5 shadow-xl"
     >
-      <p v-if="loading" class="px-3 py-2 text-sm opacity-70">Searching…</p>
-      <p v-else-if="error" class="px-3 py-2 text-sm text-error">{{ error }}</p>
-      <p v-else-if="!matches.length" class="px-3 py-2 text-sm opacity-70">
+      <p v-if="loading" class="flex items-center gap-2 px-2.5 py-2 text-xs text-base-content/45">
+        <span class="loading loading-spinner loading-xs" />
+        Searching…
+      </p>
+      <p v-else-if="error" class="px-2.5 py-2 text-xs text-error">{{ error }}</p>
+      <p v-else-if="!matches.length" class="px-2.5 py-2 text-xs text-base-content/45">
         No service matches “{{ query.trim() }}”.
       </p>
       <template v-else>
@@ -95,13 +98,13 @@ onBeforeUnmount(() => clearTimeout(timer))
           v-for="service in matches"
           :key="service.slug"
           type="button"
-          class="flex w-full items-center gap-3 rounded-btn px-3 py-2 text-left hover:bg-base-200"
+          class="flex w-full items-center gap-3 rounded-lg px-2.5 py-2 text-left hover:bg-base-200"
           @click="choose(service)"
         >
           <VendorLogo :src="service.logoUrl" :name="service.name" :size="24" />
           <span class="min-w-0 flex-1">
-            <span class="block truncate text-sm font-medium">{{ service.name }}</span>
-            <span v-if="service.groupName" class="block text-xs opacity-60">
+            <span class="block truncate text-xs font-semibold">{{ service.name }}</span>
+            <span v-if="service.groupName" class="mt-0.5 block text-[11px] text-base-content/45">
               In {{ service.groupName }}
             </span>
           </span>

@@ -146,59 +146,61 @@ async function saveMonitor(payload: MonitorFormPayload) {
 </script>
 
 <template>
-  <div
-    class="fixed inset-0 z-50 overflow-y-auto bg-black/50 p-4"
-    role="dialog"
-    aria-modal="true"
-    @click.self="emit('close')"
-  >
-    <div class="mx-auto my-8 w-full max-w-2xl rounded-box border border-base-300 bg-base-100 shadow-xl">
-      <div class="flex items-center justify-between border-b border-base-300 px-5 py-3">
-        <h2 class="text-lg font-semibold">
+  <AppModal :open="true" labelled-by="service-editor-title" size="lg" @close="emit('close')">
+    <div class="modal-header pb-2">
+      <div class="min-w-0">
+        <h2 id="service-editor-title" class="truncate text-base font-bold tracking-tight">
           {{ heading || (service ? `Edit ${service.name}` : 'Edit service') }}
         </h2>
-        <button type="button" class="btn btn-ghost btn-sm" aria-label="Close" @click="emit('close')">
-          ✕
-        </button>
+        <p class="mt-0.5 text-xs text-base-content/45">
+          <template v-if="isMonitor">The monitor and the URLs it checks.</template>
+          <template v-else>Changes are saved to this row and read on the next poll.</template>
+        </p>
       </div>
-
-      <div class="p-5">
-        <div v-if="loading" class="flex justify-center py-10">
-          <span class="loading loading-spinner" />
-        </div>
-        <template v-else>
-          <MonitorForm
-            v-if="isMonitor"
-            :key="service?.slug ?? 'missing'"
-            :initial="service"
-            submit-label="Save changes"
-            :busy="busy"
-            :error="error"
-            @submit="saveMonitor"
-            @cancel="emit('close')"
-          />
-          <ServiceForm
-            v-else
-            :key="service?.slug ?? 'missing'"
-            :initial="service"
-            :profiles="profiles"
-            :categories="categories"
-            show-visibility
-            :can-choose-profile="canManageServices"
-            :show-slug="canManageServices"
-            :show-group="canManageServices"
-            :can-create-group="canManageServices"
-            submit-label="Save changes"
-            :busy="busy"
-            :error="error"
-            :show-status="canManageServices"
-            @submit="save"
-            @cancel="emit('close')"
-          />
-
-        </template>
-      </div>
+      <button
+        type="button"
+        class="btn btn-text btn-xs btn-circle h-7 w-7 shrink-0 text-base-content/40"
+        aria-label="Close dialog"
+        @click="emit('close')"
+      >
+        <AppIcon name="x" class="size-4" />
+      </button>
     </div>
 
-  </div>
+    <div class="modal-body overflow-y-auto py-3">
+      <div v-if="loading" class="flex justify-center py-10">
+        <span class="loading loading-spinner" />
+      </div>
+      <template v-else>
+        <MonitorForm
+          v-if="isMonitor"
+          :key="service?.slug ?? 'missing'"
+          :initial="service"
+          submit-label="Save changes"
+          :busy="busy"
+          :error="error"
+          @submit="saveMonitor"
+          @cancel="emit('close')"
+        />
+        <ServiceForm
+          v-else
+          :key="service?.slug ?? 'missing'"
+          :initial="service"
+          :profiles="profiles"
+          :categories="categories"
+          show-visibility
+          :can-choose-profile="canManageServices"
+          :show-slug="canManageServices"
+          :show-group="canManageServices"
+          :can-create-group="canManageServices"
+          submit-label="Save changes"
+          :busy="busy"
+          :error="error"
+          :show-status="canManageServices"
+          @submit="save"
+          @cancel="emit('close')"
+        />
+      </template>
+    </div>
+  </AppModal>
 </template>

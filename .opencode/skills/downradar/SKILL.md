@@ -55,8 +55,9 @@ app itself, not from fixtures.
 - Production deploys natively. There is no Docker in production.
 - The UI does not truncate text by hand, and the vendor index does not use infinite
   scroll.
-- `/services` is the service surface: any signed in account may add a service and
-  see the ones it added there, while admin and moderator see the whole catalogue.
+- `/services` is the public all-services directory. `/manage/services` is the
+  service surface: any signed in account may add a service and see the ones it
+  added there, while admin and moderator see the whole catalogue.
   A subscriber never picks an adapter, so their row is saved as no match and the
   detection pass publishes it once a profile reads its page. The owner edits the
   fields of their own row, while the address, the adapter, its endpoint, the
@@ -94,10 +95,11 @@ app itself, not from fixtures.
   503 is honoured through `Retry-After` when it carries one, otherwise the wait
   doubles with each refusal in a row; a 403 goes on a slow schedule. No vendor is
   polled more often than once a minute, and vendors do not share a due second.
-- Both themes are custom daisyUI theme blocks in `frontend/app/assets/css/main.css`
+- Both themes are custom FlyonUI themes in `frontend/app/assets/css/main.css`
   with the built-ins switched off. They share one palette, and the state colours
-  carry white text. `.badge-picked` is a hand written rule because daisyUI's badge
-  rule sits in a nested layer that outranks a plain Tailwind utility.
+  carry white text. Shared rules that need to outrank FlyonUI's nested layer, and
+  the daisyUI class names still kept for pages awaiting their redesign, live
+  outside any layer in that file.
 - When a change alters what the site does or what it collects, check `/about`,
   `/terms` and `/privacy` and update whichever page now describes the old
   behaviour. Those pages are part of the change, not a later cleanup.

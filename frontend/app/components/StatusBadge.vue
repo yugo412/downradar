@@ -12,14 +12,14 @@ const sizeClass = computed(() => {
     case 'sm':
       return 'badge-sm'
     default:
-      return 'badge-md'
+      return ''
   }
 })
 </script>
 
 <template>
   <span
-    class="badge whitespace-nowrap font-medium"
+    class="badge badge-soft badge-status whitespace-nowrap font-medium"
     :class="[meta.cls, sizeClass, size === 'xs' ? 'gap-1' : 'gap-1.5']"
   >
     <span class="inline-block rounded-full bg-current" :class="size === 'xs' ? 'h-1 w-1' : 'h-1.5 w-1.5'" />
