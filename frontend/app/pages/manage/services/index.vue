@@ -699,7 +699,13 @@ async function onSaved() {
           it here meanwhile.
         </p>
         <p v-else>{{ createdName }} was added and is live.</p>
-        <NuxtLink :to="`/manage/services/${created}`" class="link text-sm">View detail</NuxtLink>
+        <NuxtLink
+          :to="`/manage/services/${created}`"
+          class="mt-1 inline-flex items-center gap-1 text-sm font-semibold text-primary hover:underline"
+        >
+          View detail
+          <AppIcon name="chevron-right" class="size-3.5" />
+        </NuxtLink>
       </AlertBox>
 
       <AlertBox v-if="actionNotice" tone="success" role="status" title="Service updated" class="mt-5">
@@ -725,7 +731,7 @@ async function onSaved() {
             <input
               v-model="searchInput"
               type="search"
-              class="input h-10 w-full pl-9 text-sm"
+              class="input input-bordered h-10 w-full pl-9 text-sm"
               placeholder="Search by name, slug, or url"
               aria-label="Search services by name, slug, or url"
               autocomplete="off"
@@ -924,7 +930,7 @@ async function onSaved() {
                   </button>
                 </th>
                 <th scope="col" class="hidden min-w-[10rem] xl:table-cell">Source</th>
-                <th scope="col" class="w-[9.5rem] text-right">Actions</th>
+                <th scope="col" class="w-[8.5rem] text-right">Actions</th>
               </tr>
             </thead>
             <tbody class="divide-y divide-base-300/55">
@@ -944,7 +950,8 @@ async function onSaved() {
                       <span v-if="s.kind === 'monitor'" class="badge badge-soft badge-info badge-xs">
                         Monitor
                       </span>
-                      <span v-if="s.pinned" class="badge badge-soft badge-primary badge-xs">
+                      <span v-if="s.pinned" class="badge badge-primary badge-xs gap-1">
+                        <AppIcon name="pin" class="size-2.5" />
                         Pinned
                       </span>
                       <span

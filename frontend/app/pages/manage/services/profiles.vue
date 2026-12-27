@@ -53,7 +53,7 @@ function sortArrow(key: SortKey): string {
 
 // The intervals are in seconds; a whole number of minutes is how they are set.
 function interval(seconds: number): string {
-  if (!seconds) return '—'
+  if (!seconds) return 'Not set'
   return seconds % 60 === 0 ? `${seconds / 60} min` : `${seconds} s`
 }
 
@@ -184,7 +184,7 @@ onMounted(async () => {
                   <td class="tabular-nums"><span class="badge badge-ghost badge-sm">{{ p.services }}</span></td>
                   <td class="hidden md:table-cell">
                     <span class="badge badge-soft badge-xs" :class="p.detect ? 'badge-success' : 'badge-ghost'">
-                      {{ p.detect ? 'In queue' : '—' }}
+                      {{ p.detect ? 'In queue' : 'none' }}
                     </span>
                   </td>
                   <td class="hidden md:table-cell">
@@ -193,7 +193,7 @@ onMounted(async () => {
                     </span>
                   </td>
                   <td class="hidden max-w-[18rem] xl:table-cell">
-                    <span class="block truncate font-mono text-[11px] text-base-content/50">{{ p.endpoint || '—' }}</span>
+                    <span class="block truncate font-mono text-[11px] text-base-content/50">{{ p.endpoint || 'none' }}</span>
                   </td>
                   <td class="hidden whitespace-nowrap text-xs text-base-content/55 lg:table-cell">
                     {{ interval(p.pollIntervalSeconds) }} / {{ interval(p.activeIntervalSeconds) }}

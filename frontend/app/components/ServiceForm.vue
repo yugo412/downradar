@@ -133,42 +133,48 @@ function onSubmit() {
 </script>
 
 <template>
-  <form class="flex flex-col gap-4" @submit.prevent="onSubmit">
-    <label class="form-control w-full">
-      <span class="label-text mb-1 text-sm font-medium">Service name</span>
+  <form class="space-y-5" @submit.prevent="onSubmit">
+    <div>
+      <h2 class="text-sm font-bold tracking-tight">Basics</h2>
+      <p class="mt-1 text-xs text-base-content/45">The name and address people will see.</p>
+    </div>
+
+    <label class="block text-xs font-semibold text-base-content/65">
+      Service name
       <input
         v-model="name"
         type="text"
-        class="input input-bordered w-full"
-        placeholder="e.g. Some Service"
+        class="input mt-1.5 h-10 w-full text-sm"
+        placeholder="e.g. AWS N. Virginia (us-east-1)"
         maxlength="80"
         required
       />
     </label>
 
-    <label v-if="showSlug" class="form-control w-full">
-      <span class="label-text mb-1 text-sm font-medium">Address</span>
+    <label v-if="showSlug" class="block text-xs font-semibold text-base-content/65">
+      Address
       <input
         v-model="slug"
         type="text"
-        class="input input-bordered w-full font-mono"
+        class="input mt-1.5 h-10 w-full font-mono text-sm"
         maxlength="60"
         required
         @blur="slug = slugify(slug)"
       />
-      <span class="label-text-alt mt-1 opacity-60">
+      <span class="mt-1 block text-[11px] leading-relaxed font-normal text-base-content/45">
         The last part of this service's page address. Changing it keeps no redirect, so the old
         address stops working.
       </span>
     </label>
 
-    <label class="form-control w-full">
-      <span class="label-text mb-1 text-sm font-medium">Status page URL</span>
-      <div class="join w-full">
+    <div class="block text-xs font-semibold text-base-content/65">
+      <label for="service-url">Status page URL</label>
+      <div class="mt-1.5 flex gap-2">
         <input
+          id="service-url"
           v-model="url"
           type="url"
-          class="input input-bordered join-item w-full"
+          class="input h-10 w-full text-sm"
           placeholder="https://status.example.com"
           maxlength="300"
           :required="publishing"
@@ -178,64 +184,32 @@ function onSubmit() {
         <button
           v-if="canChooseProfile"
           type="button"
-          class="btn join-item shrink-0"
+          class="btn btn-outline btn-sm h-10 shrink-0 gap-1.5 border-base-300 bg-base-100 px-3"
           :disabled="detecting || busy || !url"
-          :title="url ? 'Try every profile in the detect queue on this page' : 'Enter a status page url first'"
+          :title="
+            url
+              ? 'Try every profile in the detect queue on this page'
+              : 'Enter a status page url first'
+          "
           @click="detect"
         >
           <span v-if="detecting" class="loading loading-spinner loading-xs" />
+          <AppIcon v-else name="zap" class="size-3.5" />
           Detect
         </button>
       </div>
-      <span class="label-text-alt mt-1 opacity-60">
+      <span class="mt-1 block text-[11px] leading-relaxed font-normal text-base-content/45">
         The official status page, not the vendor's home page.
       </span>
-    </label>
-
-    <div v-if="canChooseProfile" class="form-control w-full">
-      <span class="label-text mb-1 text-sm font-medium">Adapter profile</span>
-
-      <ProfilePicker
-        v-model="profile"
-        :profiles="pickableProfiles"
-        :current="selectedProfile"
-        search-label="Search profiles"
-      />
-
-      <span class="label-text-alt mt-1 opacity-60">
-        Says how the status page is read. Leave it empty and the page is offered to the detect
-        queue when you save; a page that nothing can read is still kept, it just is not polled.
-      </span>
-      <span v-if="detectError" role="alert" class="label-text-alt mt-1 text-error">
-        {{ detectError }}
-      </span>
-      <span v-else-if="detected" role="status" class="label-text-alt mt-1 text-success">
-        {{ detected }} reads this page.
-      </span>
-
-      <div v-if="hiddenProfiles.length" class="mt-2 rounded-box border border-base-300 bg-base-100 p-3">
-        <div class="form-control w-full">
-          <span class="label-text mb-1 text-sm font-medium">Single-vendor profile</span>
-          <ProfilePicker
-            v-model="profile"
-            :profiles="hiddenProfiles"
-            search-label="Search single-vendor profiles"
-          />
-          <span class="label-text-alt mt-1 opacity-60">
-            Staff only. These profiles are not used by detection; pick one only when this service
-            is that vendor's own page.
-          </span>
-        </div>
-      </div>
     </div>
 
-    <div class="grid gap-4 sm:grid-cols-2">
-      <label class="form-control w-full">
-        <span class="label-text mb-1 text-sm font-medium">Category</span>
+    <div class="grid gap-4 border-t border-base-300/70 pt-5 sm:grid-cols-2">
+      <label class="block text-xs font-semibold text-base-content/65">
+        Category
         <input
           v-model="category"
           type="text"
-          class="input input-bordered w-full"
+          class="input mt-1.5 h-10 w-full text-sm"
           placeholder="e.g. developer"
           maxlength="40"
           :list="categoryListId"
@@ -243,33 +217,94 @@ function onSubmit() {
         <datalist :id="categoryListId">
           <option v-for="c in categories" :key="c" :value="c" />
         </datalist>
-        <span class="label-text-alt mt-1 opacity-60">
+        <span class="mt-1 block text-[11px] leading-relaxed font-normal text-base-content/45">
           Pick one that is already used, or type a new one.
         </span>
       </label>
 
-      <label class="form-control w-full">
-        <span class="label-text mb-1 text-sm font-medium">Logo URL</span>
+      <label class="block text-xs font-semibold text-base-content/65">
+        Logo URL
         <input
           v-model="logoUrl"
           type="url"
-          class="input input-bordered w-full"
+          class="input mt-1.5 h-10 w-full text-sm"
           placeholder="https://example.com/logo.png"
           maxlength="500"
         />
       </label>
     </div>
 
-    <label class="form-control w-full">
-      <span class="label-text mb-1 text-sm font-medium">Search aliases</span>
+    <label class="block text-xs font-semibold text-base-content/65">
+      Search aliases
       <input
         v-model="aliases"
         type="text"
-        class="input input-bordered w-full"
+        class="input mt-1.5 h-10 w-full text-sm"
         placeholder="some service down, some service status"
       />
-      <span class="label-text-alt mt-1 opacity-60">Comma separated. Used by the site search.</span>
+      <span class="mt-1 block text-[11px] leading-relaxed font-normal text-base-content/45">
+        Comma separated. Used by the site search.
+      </span>
     </label>
+
+    <div
+      v-if="canChooseProfile || showGroup || showStatus"
+      class="border-t border-base-300/70 pt-5"
+    >
+      <div class="flex items-center gap-2">
+        <h2 class="text-sm font-bold tracking-tight">Monitoring</h2>
+        <span class="badge badge-soft badge-secondary badge-xs">Staff only</span>
+      </div>
+      <p class="mt-1 text-xs text-base-content/45">
+        Leave these alone unless the adapter needs something else.
+      </p>
+    </div>
+
+    <div v-if="canChooseProfile" class="block text-xs font-semibold text-base-content/65">
+      <span>Adapter profile</span>
+
+      <div class="mt-1.5">
+        <ProfilePicker
+          v-model="profile"
+          :profiles="pickableProfiles"
+          :current="selectedProfile"
+          search-label="Search profiles"
+        />
+      </div>
+
+      <span class="mt-1 block text-[11px] leading-relaxed font-normal text-base-content/45">
+        Says how the status page is read. Leave it empty and the page is offered to the detect queue
+        when you save; a page that nothing can read is still kept, it just is not polled.
+      </span>
+      <span v-if="detectError" role="alert" class="mt-1 block text-[11px] font-normal text-error">
+        {{ detectError }}
+      </span>
+      <span
+        v-else-if="detected"
+        role="status"
+        class="mt-1 block text-[11px] font-normal text-success"
+      >
+        {{ detected }} reads this page.
+      </span>
+
+      <div
+        v-if="hiddenProfiles.length"
+        class="mt-3 rounded-xl border border-base-300 bg-base-200/35 p-3"
+      >
+        <span class="block text-xs font-semibold text-base-content/65">Single-vendor profile</span>
+        <div class="mt-1.5">
+          <ProfilePicker
+            v-model="profile"
+            :profiles="hiddenProfiles"
+            search-label="Search single-vendor profiles"
+          />
+        </div>
+        <span class="mt-1 block text-[11px] leading-relaxed font-normal text-base-content/45">
+          Staff only. These profiles are not used by detection; pick one only when this service is
+          that vendor's own page.
+        </span>
+      </div>
+    </div>
 
     <GroupPicker
       v-if="showGroup"
@@ -278,20 +313,9 @@ function onSubmit() {
       :can-create="canCreateGroup"
     />
 
-    <label v-if="showVisibility" class="form-control w-full">
-      <span class="label-text mb-1 text-sm font-medium">Visibility</span>
-      <select v-model="visibility" class="select select-bordered w-full">
-        <option value="public">Public: listed on the site for everyone</option>
-        <option value="private">Private: polled, but only you can see it</option>
-      </select>
-      <span class="label-text-alt mt-1 opacity-60">
-        A private service is still checked, it just stays out of the catalogue.
-      </span>
-    </label>
-
-    <label v-if="showStatus" class="form-control w-full">
-      <span class="label-text mb-1 text-sm font-medium">Status</span>
-      <select v-model="status" class="select select-bordered w-full">
+    <label v-if="showStatus" class="block text-xs font-semibold text-base-content/65">
+      Status
+      <select v-model="status" class="select mt-1.5 h-10 w-full text-sm">
         <option v-if="initial?.status === 'no_match'" value="no_match">
           No match: no profile could read the page yet
         </option>
@@ -301,15 +325,35 @@ function onSubmit() {
       </select>
     </label>
 
-    <p v-if="error" role="alert" class="text-sm text-error">{{ error }}</p>
+    <label
+      v-if="showVisibility"
+      class="block border-t border-base-300/70 pt-5 text-xs font-semibold text-base-content/65"
+    >
+      Visibility
+      <select v-model="visibility" class="select mt-1.5 h-10 w-full text-sm">
+        <option value="public">Public: listed on the site for everyone</option>
+        <option value="private">Private: polled, but only you can see it</option>
+      </select>
+      <span class="mt-1 block text-[11px] leading-relaxed font-normal text-base-content/45">
+        A private service is still checked, it just stays out of the catalogue.
+      </span>
+    </label>
 
-    <div class="flex items-center justify-end gap-2 pt-1">
-      <button type="button" class="btn btn-ghost btn-sm" :disabled="busy" @click="emit('cancel')">
-        Cancel
-      </button>
-      <button type="submit" class="btn btn-primary btn-sm" :disabled="busy">
+    <p v-if="error" role="alert" class="field-error">{{ error }}</p>
+
+    <div class="flex flex-wrap items-center gap-2 border-t border-base-300/70 pt-4">
+      <button type="submit" class="btn btn-primary btn-sm h-10 gap-1.5 px-4" :disabled="busy">
         <span v-if="busy" class="loading loading-spinner loading-xs" />
+        <AppIcon v-else name="check" class="size-3.5" />
         {{ submitLabel }}
+      </button>
+      <button
+        type="button"
+        class="btn btn-outline btn-sm h-10 border-base-300 bg-base-100"
+        :disabled="busy"
+        @click="emit('cancel')"
+      >
+        Cancel
       </button>
     </div>
   </form>

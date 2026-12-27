@@ -39,59 +39,73 @@ async function save() {
 </script>
 
 <template>
-  <div
-    class="fixed inset-0 z-50 overflow-y-auto bg-black/50 p-4"
-    role="dialog"
-    aria-modal="true"
-    @click.self="emit('close')"
-  >
-    <div class="mx-auto my-8 w-full max-w-lg rounded-box border border-base-300 bg-base-100 shadow-xl">
-      <div class="flex items-center justify-between border-b border-base-300 px-5 py-3">
-        <h2 class="text-lg font-semibold">Edit {{ user.name }}</h2>
-        <button type="button" class="btn btn-ghost btn-sm" aria-label="Close" @click="emit('close')">
-          ✕
+  <AppModal :open="true" labelled-by="user-editor-title" size="md" @close="emit('close')">
+    <div class="modal-header pb-2">
+      <div class="min-w-0">
+        <h2 id="user-editor-title" class="text-base font-bold tracking-tight">
+          Edit {{ user.name }}
+        </h2>
+        <p class="mt-0.5 text-xs text-base-content/45">Name, sign in address and role.</p>
+      </div>
+      <button
+        type="button"
+        class="btn btn-text btn-xs btn-circle h-7 w-7 shrink-0 text-base-content/40"
+        aria-label="Close dialog"
+        @click="emit('close')"
+      >
+        <AppIcon name="x" class="size-4" />
+      </button>
+    </div>
+
+    <form class="modal-body space-y-4 py-3" @submit.prevent="save">
+      <label class="block text-xs font-semibold text-base-content/65">
+        Name
+        <input
+          v-model="name"
+          type="text"
+          class="input mt-1.5 h-10 w-full text-sm"
+          maxlength="80"
+          required
+        />
+      </label>
+
+      <label class="block text-xs font-semibold text-base-content/65">
+        Email
+        <input
+          v-model="email"
+          type="email"
+          class="input mt-1.5 h-10 w-full text-sm"
+          required
+        />
+        <span class="mt-1 block text-[11px] leading-relaxed font-normal text-base-content/45">
+          This is the address they sign in with, so changing it changes their login.
+        </span>
+      </label>
+
+      <label class="block text-xs font-semibold text-base-content/65">
+        Role
+        <select v-model="role" class="select mt-1.5 h-10 w-full text-sm">
+          <option v-for="r in roles" :key="r.value" :value="r.value">{{ r.label }}</option>
+        </select>
+      </label>
+
+      <p v-if="error" role="alert" class="field-error">{{ error }}</p>
+
+      <div class="flex flex-wrap items-center justify-end gap-2 pt-1">
+        <button
+          type="button"
+          class="btn btn-outline btn-sm h-9 border-base-300 bg-base-100"
+          :disabled="busy"
+          @click="emit('close')"
+        >
+          Cancel
+        </button>
+        <button type="submit" class="btn btn-primary btn-sm h-9 gap-1.5" :disabled="busy">
+          <span v-if="busy" class="loading loading-spinner loading-xs" />
+          <AppIcon v-else name="check" class="size-3.5" />
+          Save changes
         </button>
       </div>
-
-      <form class="flex flex-col gap-4 p-5" @submit.prevent="save">
-        <label class="form-control w-full">
-          <span class="label-text mb-1 text-sm font-medium">Name</span>
-          <input
-            v-model="name"
-            type="text"
-            class="input input-bordered w-full"
-            maxlength="80"
-            required
-          />
-        </label>
-
-        <label class="form-control w-full">
-          <span class="label-text mb-1 text-sm font-medium">Email</span>
-          <input v-model="email" type="email" class="input input-bordered w-full" required />
-          <span class="label-text-alt mt-1 opacity-60">
-            This is the address they sign in with, so changing it changes their login.
-          </span>
-        </label>
-
-        <label class="form-control w-full">
-          <span class="label-text mb-1 text-sm font-medium">Role</span>
-          <select v-model="role" class="select select-bordered w-full">
-            <option v-for="r in roles" :key="r.value" :value="r.value">{{ r.label }}</option>
-          </select>
-        </label>
-
-        <p v-if="error" role="alert" class="text-sm text-error">{{ error }}</p>
-
-        <div class="flex items-center justify-end gap-2">
-          <button type="button" class="btn btn-ghost btn-sm" :disabled="busy" @click="emit('close')">
-            Cancel
-          </button>
-          <button type="submit" class="btn btn-primary btn-sm" :disabled="busy">
-            <span v-if="busy" class="loading loading-spinner loading-xs" />
-            Save changes
-          </button>
-        </div>
-      </form>
-    </div>
-  </div>
+    </form>
+  </AppModal>
 </template>
