@@ -460,7 +460,7 @@ async function onChanged() {
                           >
                           <span
                             v-if="m.visibility === 'private'"
-                            class="badge badge-ghost badge-xs"
+                            class="badge badge-soft badge-secondary badge-xs"
                             title="Only you and the staff can see it"
                             >Private</span
                           >
@@ -605,7 +605,7 @@ async function onChanged() {
                     <span v-else class="badge badge-soft badge-secondary badge-sm">removed</span>
                     <span
                       v-if="m.visibility === 'private'"
-                      class="badge badge-ghost badge-xs"
+                      class="badge badge-soft badge-secondary badge-xs"
                       title="Only you and the staff can see it"
                       >Private</span
                     >
@@ -695,7 +695,7 @@ async function onChanged() {
                 </div>
 
                 <div v-if="m.ownerId && isAdmin" class="mt-1">
-                  <span class="badge badge-ghost badge-xs" :title="m.ownerEmail">
+                  <span class="badge badge-soft badge-secondary badge-xs" :title="m.ownerEmail">
                     added by {{ m.ownerName }}
                   </span>
                 </div>

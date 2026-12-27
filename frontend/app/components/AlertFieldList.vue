@@ -47,7 +47,7 @@ function remove(index: number) {
         type="text"
         :placeholder="props.namePlaceholder"
         :aria-label="`New ${props.label.toLowerCase()} name`"
-        class="input input-bordered h-9 text-sm"
+        class="input h-9 text-sm"
         @keydown.enter.prevent="add"
       >
       <input
@@ -55,7 +55,7 @@ function remove(index: number) {
         type="text"
         :placeholder="props.valuePlaceholder"
         :aria-label="`New ${props.label.toLowerCase()} value`"
-        class="input input-bordered h-9 text-sm"
+        class="input h-9 text-sm"
         @keydown.enter.prevent="add"
       >
       <button type="button" class="btn btn-outline btn-sm h-9 border-base-300 bg-base-100" @click="add">
@@ -75,14 +75,14 @@ function remove(index: number) {
             type="text"
             :placeholder="props.namePlaceholder"
             :aria-label="`${props.label} name`"
-            class="input input-bordered input-sm min-w-0 text-sm"
+            class="input input-sm min-w-0 text-sm"
           >
           <input
             v-model="field.value"
             type="text"
             :placeholder="props.valuePlaceholder"
             :aria-label="`${props.label} value`"
-            class="input input-bordered input-sm min-w-0 text-sm"
+            class="input input-sm min-w-0 text-sm"
           >
         </div>
         <button

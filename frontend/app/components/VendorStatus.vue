@@ -366,7 +366,7 @@ function bucketsOf(history: ComponentHistory): HistoryBucket[] {
     }
     const first = chunk[0]!.date
     const last = chunk[chunk.length - 1]!.date
-    const range = first === last ? dayLabel(first) : `${dayLabel(first)} – ${dayLabel(last)}`
+    const range = first === last ? dayLabel(first) : `${dayLabel(first)} to ${dayLabel(last)}`
     const label = status ? statusMeta(status).label : 'No data'
     buckets.push({ key: first, status, label: `${range} · ${label}` })
   }
@@ -1031,7 +1031,7 @@ function eventIcon(status: string): string {
                           <div class="min-w-0">
                             <p class="font-medium text-base-content">
                               {{ c.name }}
-                              <span v-if="c.hidden" class="badge badge-ghost badge-xs ml-1">
+                              <span v-if="c.hidden" class="badge badge-soft badge-secondary badge-xs ml-1">
                                 Hidden
                               </span>
                               <ClientOnly>
@@ -1064,7 +1064,7 @@ function eventIcon(status: string): string {
                                 class="mt-0.5 font-mono text-[11px] break-all text-base-content/45"
                               >
                                 {{ c.url }}
-                                <span class="badge badge-ghost badge-xs">
+                                <span class="badge badge-soft badge-secondary badge-xs">
                                   Visible only to you
                                 </span>
                               </div>

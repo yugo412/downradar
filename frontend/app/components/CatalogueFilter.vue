@@ -162,7 +162,7 @@ watch(open, async (isOpen) => {
     <Teleport to="body">
       <div
         v-if="open"
-        class="fixed inset-0 z-50 flex items-end justify-center bg-black/50 md:hidden"
+        class="fixed inset-0 z-50 flex items-end justify-center bg-base-300/60 md:hidden"
       role="dialog"
       aria-modal="true"
       aria-labelledby="catalogue-filter-title"
@@ -179,7 +179,7 @@ watch(open, async (isOpen) => {
 
         <div class="flex items-center justify-between border-b border-base-300 px-5 py-3">
           <h2 id="catalogue-filter-title" class="text-lg font-semibold">{{ props.label }}</h2>
-          <button type="button" class="btn btn-ghost btn-sm" aria-label="Close" @click="open = false">
+          <button type="button" class="btn btn-text btn-sm btn-circle" aria-label="Close" @click="open = false">
             ✕
           </button>
         </div>
@@ -244,7 +244,7 @@ watch(open, async (isOpen) => {
         <div class="flex items-center justify-between gap-3 border-t border-base-300 px-5 py-3">
           <button
             type="button"
-            class="btn btn-ghost btn-sm"
+            class="btn btn-text btn-sm"
             :disabled="!activeCount"
             @click="clearAll"
           >

@@ -405,7 +405,98 @@ html[data-theme="dark"] .text-warn-strong { color: oklch(83% 0.13 76); }
     right: 0.75rem;
     width: auto;
     max-width: none;
+    margin-top: 0;
   }
+}
+
+/* The quick feed under the bell. It is the page's first five rows, so it opens
+   beside the icon rather than replacing the page, and closes on a click outside
+   or Escape. */
+.notif-menu {
+  position: absolute;
+  top: calc(100% + 0.65rem);
+  right: 0;
+  z-index: 70;
+  width: 22rem;
+  max-width: calc(100vw - 1.5rem);
+  overflow: hidden;
+  border: 1px solid color-mix(in oklab, var(--color-base-300) 85%, transparent);
+  border-radius: 1rem;
+  background: var(--color-base-100);
+  color: var(--color-base-content);
+  box-shadow:
+    0 28px 55px -26px rgba(15, 23, 42, 0.38),
+    0 2px 8px -2px rgba(15, 23, 42, 0.12);
+}
+.notif-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.7rem;
+  padding: 0.75rem 1rem;
+  transition: background-color 120ms ease;
+}
+.notif-item:hover {
+  background: color-mix(in oklab, var(--color-base-200) 75%, transparent);
+}
+.notif-dot {
+  width: 0.45rem;
+  height: 0.45rem;
+  margin-top: 0.35rem;
+  flex-shrink: 0;
+  border-radius: 999px;
+  background: var(--color-primary);
+}
+.notif-dot.is-read {
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px color-mix(in oklab, var(--color-base-content) 25%, transparent);
+}
+.notif-chevron {
+  display: inline-grid;
+  place-items: center;
+  width: 1.25rem;
+  height: 2rem;
+  margin-left: -0.45rem;
+  border: 0;
+  border-radius: 0 0.55rem 0.55rem 0;
+  background: transparent;
+  color: color-mix(in oklab, var(--color-base-content) 45%, transparent);
+  transition: background-color 140ms ease, color 140ms ease;
+}
+.notif-chevron:hover {
+  background: var(--color-base-200);
+  color: var(--color-base-content);
+}
+
+@media (max-width: 640px) {
+  .notif-menu {
+    position: fixed;
+    top: 4.65rem;
+    left: 0.75rem;
+    right: 0.75rem;
+    width: auto;
+    max-width: none;
+  }
+  .notif-chevron {
+    margin-left: -0.5rem;
+  }
+}
+
+/* A short confirmation after an action that has no place to write it down. The
+   preview uses the same pill at the bottom of the window. */
+.app-toast {
+  position: fixed;
+  bottom: 1.5rem;
+  left: 50%;
+  z-index: 90;
+  max-width: calc(100vw - 2rem);
+  transform: translate(-50%, 18px);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 180ms ease, transform 180ms ease;
+}
+.app-toast.is-visible {
+  transform: translate(-50%, 0);
+  opacity: 1;
 }
 
 /* ---------- Index page ---------- */
@@ -1299,160 +1390,6 @@ html[data-theme="dark"] .uptime-bar > span.u-ok {
   gap: 0.65rem;
   margin-top: 0.65rem;
   font-size: 0.72rem;
-}
-
-/* ---------- Compatibility for pages awaiting their redesign ---------- */
-
-/* These class names came from daisyUI and are still used by pages that the page
-   issues will replace. FlyonUI has its own equivalents, but keeping the old
-   names here lets the existing pages render and work while the redesign moves
-   page by page. New markup should use the FlyonUI classes directly. */
-
-.btn-ghost {
-  --btn-shadow: 0 0 #0000;
-  --btn-bg: transparent;
-  --btn-border: transparent;
-  --btn-noise: none;
-  --btn-fg: var(--btn-color, var(--color-base-content));
-}
-@media (hover: hover) {
-  .btn-ghost:hover {
-    --btn-bg: color-mix(in oklab, var(--color-base-content) 8%, transparent);
-  }
-}
-
-/* FlyonUI inputs, selects and textareas are bordered by default; the old
-   *-bordered classes are kept as harmless no-ops for existing markup. */
-
-.label-text-alt {
-  display: block;
-  font-size: var(--text-xs);
-  line-height: var(--tw-leading, var(--text-xs--line-height));
-}
-
-.badge-ghost {
-  --badge-color: var(--color-base-content);
-  --badge-border: transparent;
-  --badge-bg: var(--color-base-200);
-  --badge-fg: color-mix(in oklab, var(--color-base-content) 70%, transparent);
-}
-
-.rounded-btn {
-  border-radius: var(--radius-field);
-}
-
-.form-control {
-  display: flex;
-  flex-direction: column;
-}
-
-.label {
-  display: flex;
-  align-items: center;
-}
-
-.tab-disabled {
-  pointer-events: none;
-  opacity: 0.4;
-}
-
-.tabs-box {
-  max-width: 100%;
-  padding: 0.25rem;
-  border-radius: var(--radius-box);
-  background: var(--color-base-200);
-}
-.tabs-box .tab {
-  border-radius: var(--radius-field);
-}
-.tabs-box .tab-active:not([disabled]) {
-  background: var(--color-base-100);
-  box-shadow: 0 1px 2px 0 color-mix(in oklab, var(--color-base-300) 40%, transparent);
-}
-
-.tabs-lift .tab {
-  border-radius: var(--radius-field);
-}
-
-.dropdown {
-  position: relative;
-  display: inline-block;
-}
-.dropdown-content {
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: 100%;
-  z-index: 20;
-}
-
-/* The existing incident card still uses a native details element with the old
-   collapse-* classes. Keep it looking like a card and disclosing correctly. */
-details.collapse {
-  display: block;
-  border-radius: var(--radius-box);
-}
-details.collapse > summary.collapse-title {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  cursor: pointer;
-  padding: 1rem 1.25rem;
-  font-weight: 600;
-  list-style: none;
-}
-details.collapse > summary.collapse-title::-webkit-details-marker {
-  display: none;
-}
-details.collapse > summary.collapse-title::after {
-  content: "";
-  width: 0.5rem;
-  height: 0.5rem;
-  margin-left: auto;
-  flex-shrink: 0;
-  border-right: 2px solid currentColor;
-  border-bottom: 2px solid currentColor;
-  transform: rotate(45deg);
-  opacity: 0.5;
-  transition: transform 180ms ease;
-}
-details.collapse[open] > summary.collapse-title::after {
-  transform: rotate(225deg);
-}
-details.collapse > .collapse-content {
-  padding: 0 1.25rem 1.25rem;
-}
-
-/* The existing history bars carry their label in data-tip, as daisyUI did.
-   FlyonUI tooltips use child elements instead; this keeps the old attribute
-   working until the vendor page is redesigned. */
-.tooltip[data-tip] {
-  position: relative;
-}
-.tooltip[data-tip]::after {
-  content: attr(data-tip);
-  position: absolute;
-  left: 50%;
-  bottom: calc(100% + 0.4rem);
-  z-index: 30;
-  width: max-content;
-  max-width: 16rem;
-  transform: translateX(-50%);
-  padding: 0.25rem 0.55rem;
-  border-radius: var(--radius-selector);
-  background: var(--color-neutral);
-  color: var(--color-neutral-content);
-  font-size: 0.7rem;
-  line-height: 1.35;
-  white-space: normal;
-  text-align: center;
-  pointer-events: none;
-  opacity: 0;
-  transition: opacity 120ms ease;
-}
-.tooltip[data-tip]:hover::after,
-.tooltip[data-tip]:focus-visible::after {
-  opacity: 1;
 }
 
 /* ---------- Shared component rules outside FlyonUI's nested layer ---------- */

@@ -181,9 +181,9 @@ onMounted(async () => {
                     <p v-if="p.description" class="mt-0.5 max-w-md text-[11px] text-base-content/40">{{ p.description }}</p>
                   </td>
                   <td class="hidden sm:table-cell"><code class="font-mono text-[11px] text-base-content/55">{{ p.kind }}</code></td>
-                  <td class="tabular-nums"><span class="badge badge-ghost badge-sm">{{ p.services }}</span></td>
+                  <td class="tabular-nums"><span class="badge badge-soft badge-secondary badge-sm">{{ p.services }}</span></td>
                   <td class="hidden md:table-cell">
-                    <span class="badge badge-soft badge-xs" :class="p.detect ? 'badge-success' : 'badge-ghost'">
+                    <span class="badge badge-soft badge-xs" :class="p.detect ? 'badge-success' : 'badge-secondary'">
                       {{ p.detect ? 'In queue' : 'none' }}
                     </span>
                   </td>

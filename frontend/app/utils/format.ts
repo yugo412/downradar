@@ -1,9 +1,9 @@
 // The reference time is a parameter so a caller with a ticking clock can pass
 // its own, which is what makes a rendered value move.
 export function timeAgo(iso?: string | null, now: number = Date.now()): string {
-  if (!iso) return '—'
+  if (!iso) return 'unknown'
   const then = new Date(iso).getTime()
-  if (Number.isNaN(then)) return '—'
+  if (Number.isNaN(then)) return 'unknown'
 
   const seconds = Math.max(0, Math.floor((now - then) / 1000))
   if (seconds < 60) return `${seconds}s ago`
@@ -26,9 +26,9 @@ export function timeAgo(iso?: string | null, now: number = Date.now()): string {
 
 // The same difference written out, for a place that has room for the words.
 export function timeAgoLong(iso?: string | null, now: number = Date.now()): string {
-  if (!iso) return '—'
+  if (!iso) return 'unknown'
   const then = new Date(iso).getTime()
-  if (Number.isNaN(then)) return '—'
+  if (Number.isNaN(then)) return 'unknown'
 
   const seconds = Math.max(0, Math.floor((now - then) / 1000))
   if (seconds < 60) return 'just now'
@@ -57,9 +57,9 @@ export function timeAgoLong(iso?: string | null, now: number = Date.now()): stri
 
 // The same clock read forwards, for something that has not happened yet.
 export function timeUntil(iso?: string | null, now: number = Date.now()): string {
-  if (!iso) return '—'
+  if (!iso) return 'unknown'
   const at = new Date(iso).getTime()
-  if (Number.isNaN(at)) return '—'
+  if (Number.isNaN(at)) return 'unknown'
 
   const seconds = Math.max(0, Math.floor((at - now) / 1000))
   if (seconds < 60) return `in ${seconds}s`
@@ -77,9 +77,9 @@ export function timeUntil(iso?: string | null, now: number = Date.now()): string
 // default is UTC, which is what the server-rendered page and the feeds use. The
 // browser passes the zone it detects after the page has hydrated.
 export function formatDate(iso?: string | null, timeZone = 'UTC'): string {
-  if (!iso) return '—'
+  if (!iso) return 'unknown'
   const d = new Date(iso)
-  if (Number.isNaN(d.getTime())) return '—'
+  if (Number.isNaN(d.getTime())) return 'unknown'
 
   const utc = d.toISOString().replace('T', ' ').slice(0, 16) + ' UTC'
   if (!timeZone || timeZone === 'UTC' || timeZone === 'Etc/UTC') return utc

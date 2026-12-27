@@ -31,7 +31,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
       aria-modal="true"
       :aria-labelledby="id"
     >
-      <div class="absolute inset-0 bg-black/45" @click="emit('close')" />
+      <div class="absolute inset-0 bg-base-300/60" @click="emit('close')" />
 
       <div
         class="relative w-full max-w-md rounded-2xl border border-base-300 bg-base-100 p-5 shadow-2xl sm:p-6"

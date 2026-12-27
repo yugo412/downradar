@@ -471,7 +471,7 @@ function authLabel(current: MonitorComponentDetail): string {
                 Body
               </dt>
               <dd class="mt-1">
-                <span class="badge badge-ghost badge-xs">{{ component.bodyType }}</span>
+                <span class="badge badge-soft badge-secondary badge-xs">{{ component.bodyType }}</span>
                 <pre class="mt-1.5 overflow-x-auto rounded-lg bg-base-200/60 p-2.5 text-[11px]">{{
                   component.body
                 }}</pre>

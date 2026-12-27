@@ -191,7 +191,6 @@ async function save(payload: ServicePayload) {
                 class="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline"
               >
                 Open service list
-                <AppIcon name="chevron-right" class="size-3.5" />
               </NuxtLink>
             </div>
           </aside>

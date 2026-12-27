@@ -4,11 +4,19 @@ const year = new Date().getFullYear()
 
 const productLinks = [
   { label: 'All services', to: '/services' },
-  { label: 'Monitors', to: '/monitors' },
-  { label: 'Groups', to: '/groups' },
-  { label: 'Alerts', to: '/alerts' },
+  { label: 'Cloud groups', to: '/groups' },
+  { label: 'Active incidents', to: '/#active-incidents' },
+  { label: 'Incidents', to: '/#incidents' },
   { label: 'Status API', to: '/api' },
   { label: 'MCP server', to: '/api#mcp' },
+]
+
+const sourceLinks = [
+  { label: 'Official status pages', to: '/services' },
+  { label: 'User-run monitors', to: '/monitors' },
+  { label: 'Groups', to: '/groups' },
+  { label: 'Alerts', to: '/alerts' },
+  { label: 'Notifications', to: '/notifications' },
 ]
 
 const companyLinks = [
@@ -29,9 +37,9 @@ const companyLinks = [
             Official status pages and user-run HTTP monitors, aggregated in one calm place.
             Know before your users do.
           </p>
-          <p class="mt-4 max-w-xs text-xs leading-relaxed text-base-content/45">
-            Status data comes from each service's official status page, plus HTTP checks run by
-            DownRadar users. All names and trademarks belong to their respective owners.
+          <p class="mt-5 flex items-center gap-2 text-xs text-base-content/40">
+            <span class="live-dot" aria-hidden="true"></span>
+            Status pages polled every 15 minutes
           </p>
         </div>
 
@@ -45,17 +53,22 @@ const companyLinks = [
         </div>
 
         <div>
-          <h3 class="text-xs font-bold uppercase tracking-[0.14em] text-base-content/45">Company</h3>
+          <h3 class="text-xs font-bold uppercase tracking-[0.14em] text-base-content/45">
+            Data sources
+          </h3>
           <ul class="mt-3 space-y-2.5">
-            <li v-for="link in companyLinks" :key="link.to">
+            <li v-for="link in sourceLinks" :key="link.to">
               <NuxtLink :to="link.to" class="footer-link">{{ link.label }}</NuxtLink>
             </li>
           </ul>
         </div>
 
         <div>
-          <h3 class="text-xs font-bold uppercase tracking-[0.14em] text-base-content/45">Resources</h3>
+          <h3 class="text-xs font-bold uppercase tracking-[0.14em] text-base-content/45">Company</h3>
           <ul class="mt-3 space-y-2.5">
+            <li v-for="link in companyLinks" :key="link.to">
+              <NuxtLink :to="link.to" class="footer-link">{{ link.label }}</NuxtLink>
+            </li>
             <li>
               <a href="/sitemap.xml" class="footer-link">Sitemap</a>
             </li>
@@ -68,9 +81,6 @@ const companyLinks = [
               >
                 GitHub
               </a>
-            </li>
-            <li>
-              <NuxtLink to="/api" class="footer-link">Public API</NuxtLink>
             </li>
           </ul>
         </div>

@@ -214,7 +214,7 @@ function isMe(target: AdminUser) {
 function roleClass(role: Role) {
   if (role === 'admin') return 'badge-primary'
   if (role === 'moderator') return 'badge-info'
-  return 'badge-ghost'
+  return 'badge-secondary'
 }
 
 async function setDisabled(target: AdminUser, disabled: boolean) {
@@ -426,7 +426,7 @@ function initials(name: string): string {
                         <p class="font-semibold leading-snug text-base-content">
                           {{ u.name }}
                           <span v-if="u.verifiedAt" class="ml-0.5 text-success" role="img" aria-label="Email confirmed" title="Email confirmed">✓</span>
-                          <span v-if="isMe(u)" class="badge badge-ghost badge-xs ml-1">you</span>
+                          <span v-if="isMe(u)" class="badge badge-soft badge-secondary badge-xs ml-1">you</span>
                         </p>
                         <p class="mt-0.5 truncate text-[11px] text-base-content/40">{{ u.email }}</p>
                       </div>
@@ -455,7 +455,7 @@ function initials(name: string): string {
           </div>
 
           <div v-if="sorted.length" class="flex flex-col gap-3 border-t border-base-300/70 px-4 py-3.5 text-xs text-base-content/45 sm:flex-row sm:items-center sm:justify-between sm:px-5">
-            <p>Showing {{ firstRow }}–{{ lastRow }} of {{ sorted.length }}</p>
+            <p>Showing {{ firstRow }} to {{ lastRow }} of {{ sorted.length }}</p>
             <div v-if="pageCount > 1" class="flex items-center gap-1.5">
               <button type="button" class="btn btn-outline btn-xs h-7 border-base-300 bg-base-100" :disabled="currentPage === 1" @click="page = currentPage - 1">Previous</button>
               <span class="inline-flex h-7 min-w-7 items-center justify-center rounded-lg bg-primary px-2 text-[11px] font-bold text-primary-content">{{ currentPage }} / {{ pageCount }}</span>

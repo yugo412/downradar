@@ -129,7 +129,6 @@ function backToForm() {
             @click="backToForm"
           >
             Use a different address
-            <AppIcon name="arrow-right" class="size-3.5" />
           </button>
         </template>
       </AuthSuccess>

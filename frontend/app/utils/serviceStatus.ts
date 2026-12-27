@@ -9,10 +9,10 @@ export function serviceStatusLabel(status: ServiceStatus, active = true): string
 }
 
 export function serviceStatusClass(status: ServiceStatus, active = true): string {
-  if (!active) return 'badge-ghost'
+  if (!active) return 'badge-secondary'
   if (status === 'published') return 'badge-success'
   if (status === 'proposed') return 'badge-warning'
-  if (status === 'no_match') return 'badge-ghost'
+  if (status === 'no_match') return 'badge-secondary'
   return 'badge-error'
 }
 
