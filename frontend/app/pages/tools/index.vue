@@ -166,6 +166,20 @@ async function send() {
           </div>
 
           <div class="rounded-2xl border border-base-300 bg-base-100 p-4 shadow-sm">
+            <h2 class="text-sm font-bold tracking-tight">Checking the stack?</h2>
+            <p class="mt-1 text-xs leading-relaxed text-base-content/50">
+              The healthcheck sends a real test email, pings Redis and lists which variables this
+              deployment sets.
+            </p>
+            <NuxtLink
+              to="/tools/healthcheck"
+              class="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline"
+            >
+              Open healthcheck
+            </NuxtLink>
+          </div>
+
+          <div class="rounded-2xl border border-base-300 bg-base-100 p-4 shadow-sm">
             <h2 class="text-sm font-bold tracking-tight">Need the table?</h2>
             <p class="mt-1 text-xs leading-relaxed text-base-content/50">
               Search, filter and edit the catalogue from the admin table.

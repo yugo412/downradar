@@ -286,6 +286,30 @@ export interface StaffProfile extends AdminProfile {
   detect: boolean
 }
 
+// One live check on the staff healthcheck page. State is the result of the run,
+// not the health of the page itself.
+export interface HealthcheckCheck {
+  id: 'smtp' | 'redis' | 'env'
+  label: string
+  state: 'pass' | 'fail'
+  detail: string
+}
+
+// One variable the deployment reads. The api sends the name and whether a value
+// is there, never the value.
+export interface HealthcheckVariable {
+  name: string
+  group: string
+  required: boolean
+  set: boolean
+}
+
+export interface HealthcheckReport {
+  ranAt: string
+  checks: HealthcheckCheck[]
+  variables: HealthcheckVariable[]
+}
+
 export interface ServiceCreated {
   slug: string
   status: ServiceStatus

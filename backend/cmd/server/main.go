@@ -20,6 +20,7 @@ import (
 	"downradar.info/backend/internal/contact"
 	"downradar.info/backend/internal/discord"
 	"downradar.info/backend/internal/failures"
+	"downradar.info/backend/internal/healthcheck"
 	"downradar.info/backend/internal/httpapi"
 	"downradar.info/backend/internal/mail"
 	"downradar.info/backend/internal/monitors"
@@ -97,6 +98,13 @@ func run() error {
 		defer func() { _ = redisClient.Close() }()
 	}
 
+	// The healthcheck page dials the cache itself rather than reusing this
+	// client, so a run made after Redis comes back can say so.
+	var healthRedis healthcheck.Pinger
+	if cfg.RedisURL != "" {
+		healthRedis = healthcheck.Redis{URL: cfg.RedisURL}
+	}
+
 	p := poller.New(st, cat, cfg.PollConcurrency, cfg.PollTick, log)
 	p.WithFailureTracker(newFailureTracker(cfg, redisClient, log))
 	if summaries := newSummaryGenerator(cfg, st, log); summaries != nil {
@@ -117,8 +125,10 @@ func run() error {
 	var accountMailer *account.Mailer
 	var contactMailer *contact.Mailer
 	var notifier *notify.Notifier
+	var healthMailer healthcheck.Sender
 	if cfg.SMTPAddr != "" {
 		sender := mail.NewSMTP(cfg.SMTPAddr, cfg.MailFrom, cfg.SMTPUser, cfg.SMTPPassword, 0)
+		healthMailer = sender
 		accountMailer = account.New(sender, cfg.PublicURL)
 		contactMailer = contact.New(sender, cfg.ContactEmail)
 
@@ -209,6 +219,8 @@ func run() error {
 			Slack:                   slackApp,
 			Discord:                 discordApp,
 			PublicURL:               cfg.PublicURL,
+			HealthMailer:            healthMailer,
+			HealthRedis:             healthRedis,
 			AlertsEnabled:           cfg.SMTPAddr != "",
 			// Telegram is offered only while the sender loop above can drain what
 			// it writes: a chat accepted but never sent is what the site refuses.
