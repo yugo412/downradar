@@ -36,6 +36,7 @@ type servicePayload struct {
 	URL        *string         `json:"url"`
 	Profile    *string         `json:"profile"`
 	Category   *string         `json:"category"`
+	Region     *string         `json:"region"`
 	LogoURL    *string         `json:"logoUrl"`
 	Endpoint   *string         `json:"endpoint"`
 	Aliases    *[]string       `json:"aliases"`
@@ -516,6 +517,7 @@ func (h *handlers) createService(w http.ResponseWriter, r *http.Request) {
 	pageURL := clean(sanitize(stringValue(body.URL)))
 	profile := clean(sanitize(stringValue(body.Profile)))
 	category := clean(sanitize(stringValue(body.Category)))
+	region := clean(sanitize(stringValue(body.Region)))
 	logoURL := clean(sanitize(stringValue(body.LogoURL)))
 	endpoint := clean(sanitize(stringValue(body.Endpoint)))
 	aliases := cleanAliases(body.Aliases)
@@ -593,7 +595,7 @@ func (h *handlers) createService(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// A service added here goes live immediately, so it has to be pollable.
-	if problem := h.validateService(name, pageURL, profile, category, logoURL, aliases, status); problem != "" {
+	if problem := h.validateService(name, pageURL, profile, category, region, logoURL, aliases, status); problem != "" {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": problem})
 		return
 	}
@@ -611,6 +613,7 @@ func (h *handlers) createService(w http.ResponseWriter, r *http.Request) {
 		URL:                   pageURL,
 		Profile:               profile,
 		Category:              category,
+		Region:                region,
 		LogoURL:               logoURL,
 		Endpoint:              endpoint,
 		Aliases:               aliases,
@@ -648,7 +651,7 @@ func (h *handlers) updateService(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if body.Name == nil && body.Slug == nil && body.URL == nil && body.Profile == nil && body.Category == nil &&
-		body.LogoURL == nil && body.Endpoint == nil && body.Aliases == nil && body.GroupID == nil &&
+		body.Region == nil && body.LogoURL == nil && body.Endpoint == nil && body.Aliases == nil && body.GroupID == nil &&
 		body.Status == nil && body.Active == nil && body.Paused == nil && body.Visibility == nil {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Nothing to update"})
 		return
@@ -709,6 +712,7 @@ func (h *handlers) updateService(w http.ResponseWriter, r *http.Request) {
 	pageURL := current.URL
 	profile := current.Profile
 	category := current.Category
+	region := current.Region
 	logoURL := current.LogoURL
 	endpoint := current.Endpoint
 	aliases := current.Aliases
@@ -725,6 +729,9 @@ func (h *handlers) updateService(w http.ResponseWriter, r *http.Request) {
 	}
 	if body.Category != nil {
 		category = clean(sanitize(*body.Category))
+	}
+	if body.Region != nil {
+		region = clean(sanitize(*body.Region))
 	}
 	if body.LogoURL != nil {
 		logoURL = clean(sanitize(*body.LogoURL))
@@ -776,7 +783,7 @@ func (h *handlers) updateService(w http.ResponseWriter, r *http.Request) {
 		status = string(store.StatusPublished)
 	}
 
-	if problem := h.validateService(name, pageURL, profile, category, logoURL, aliases, status); problem != "" {
+	if problem := h.validateService(name, pageURL, profile, category, region, logoURL, aliases, status); problem != "" {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": problem})
 		return
 	}
@@ -815,6 +822,9 @@ func (h *handlers) updateService(w http.ResponseWriter, r *http.Request) {
 	}
 	if body.Category != nil {
 		patch.Category = &category
+	}
+	if body.Region != nil {
+		patch.Region = &region
 	}
 	if body.LogoURL != nil {
 		patch.LogoURL = &logoURL
@@ -991,7 +1001,7 @@ func (h *handlers) purgeService(w http.ResponseWriter, r *http.Request, current 
 	})
 }
 
-func (h *handlers) validateService(name, pageURL, profile, category, logoURL string, aliases []string, status string) string {
+func (h *handlers) validateService(name, pageURL, profile, category, region, logoURL string, aliases []string, status string) string {
 	if n := utf8.RuneCountInString(name); n < 2 || n > 80 {
 		return "Service name must be between 2 and 80 characters"
 	}
@@ -1023,6 +1033,9 @@ func (h *handlers) validateService(name, pageURL, profile, category, logoURL str
 	}
 	if utf8.RuneCountInString(category) > 40 {
 		return "Category must be at most 40 characters"
+	}
+	if utf8.RuneCountInString(region) > 60 {
+		return "Region must be at most 60 characters"
 	}
 	if logoURL != "" {
 		if err := catalog.ValidateURL(logoURL); err != nil {

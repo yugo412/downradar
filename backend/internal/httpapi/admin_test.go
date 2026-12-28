@@ -28,34 +28,36 @@ func TestValidateService(t *testing.T) {
 		url      string
 		profile  string
 		category string
+		region   string
 		logo     string
 		aliases  []string
 		status   string
 		want     string
 	}{
-		{"published and complete", "Some Service", "https://status.example.com", "statuspage-v2", "tools", "https://example.com/logo.png", []string{"some service down"}, "published", ""},
-		{"published without url", "Some Service", "", "statuspage-v2", "", "", nil, "published", "needs a status page url"},
-		{"published without profile", "Some Service", "https://status.example.com", "", "", "", nil, "published", "needs an adapter profile"},
-		{"parked without a profile", "Some Service", "https://status.example.com", "", "", "", nil, "no_match", ""},
-		{"parked without a url", "Some Service", "", "", "", "", nil, "no_match", "needs a status page url"},
-		{"proposal may be incomplete", "Some Service", "", "", "", "", nil, "proposed", ""},
-		{"rejected may be incomplete", "Some Service", "", "", "", "", nil, "rejected", ""},
-		{"name too short", "A", "https://status.example.com", "statuspage-v2", "", "", nil, "published", "between 2 and 80"},
-		{"name too long", strings.Repeat("x", 81), "https://status.example.com", "statuspage-v2", "", "", nil, "published", "between 2 and 80"},
-		{"unknown status", "Some Service", "https://status.example.com", "statuspage-v2", "", "", nil, "draft", "Status must be"},
-		{"unknown profile", "Some Service", "https://status.example.com", "nope", "", "", nil, "published", "Unknown profile"},
-		{"internal url", "Some Service", "http://127.0.0.1:9000", "statuspage-v2", "", "", nil, "published", "not allowed"},
-		{"url without scheme", "Some Service", "status.example.com", "statuspage-v2", "", "", nil, "published", "scheme"},
-		{"category too long", "Some Service", "https://status.example.com", "statuspage-v2", strings.Repeat("c", 41), "", nil, "published", "Category"},
-		{"logo is not a url", "Some Service", "https://status.example.com", "statuspage-v2", "", "not a url", nil, "published", "Logo url"},
-		{"too many aliases", "Some Service", "https://status.example.com", "statuspage-v2", "", "", manyAliases(21), "published", "At most 20"},
-		{"alias too short", "Some Service", "https://status.example.com", "statuspage-v2", "", "", []string{"x"}, "published", "Each alias"},
-		{"alias too long", "Some Service", "https://status.example.com", "statuspage-v2", "", "", []string{strings.Repeat("a", 61)}, "published", "Each alias"},
+		{"published and complete", "Some Service", "https://status.example.com", "statuspage-v2", "tools", "us-east-1", "https://example.com/logo.png", []string{"some service down"}, "published", ""},
+		{"published without url", "Some Service", "", "statuspage-v2", "", "", "", nil, "published", "needs a status page url"},
+		{"published without profile", "Some Service", "https://status.example.com", "", "", "", "", nil, "published", "needs an adapter profile"},
+		{"parked without a profile", "Some Service", "https://status.example.com", "", "", "", "", nil, "no_match", ""},
+		{"parked without a url", "Some Service", "", "", "", "", "", nil, "no_match", "needs a status page url"},
+		{"proposal may be incomplete", "Some Service", "", "", "", "", "", nil, "proposed", ""},
+		{"rejected may be incomplete", "Some Service", "", "", "", "", "", nil, "rejected", ""},
+		{"name too short", "A", "https://status.example.com", "statuspage-v2", "", "", "", nil, "published", "between 2 and 80"},
+		{"name too long", strings.Repeat("x", 81), "https://status.example.com", "statuspage-v2", "", "", "", nil, "published", "between 2 and 80"},
+		{"unknown status", "Some Service", "https://status.example.com", "statuspage-v2", "", "", "", nil, "draft", "Status must be"},
+		{"unknown profile", "Some Service", "https://status.example.com", "nope", "", "", "", nil, "published", "Unknown profile"},
+		{"internal url", "Some Service", "http://127.0.0.1:9000", "statuspage-v2", "", "", "", nil, "published", "not allowed"},
+		{"url without scheme", "Some Service", "status.example.com", "statuspage-v2", "", "", "", nil, "published", "scheme"},
+		{"category too long", "Some Service", "https://status.example.com", "statuspage-v2", strings.Repeat("c", 41), "", "", nil, "published", "Category"},
+		{"region too long", "Some Service", "https://status.example.com", "statuspage-v2", "", strings.Repeat("r", 61), "", nil, "published", "Region"},
+		{"logo is not a url", "Some Service", "https://status.example.com", "statuspage-v2", "", "", "not a url", nil, "published", "Logo url"},
+		{"too many aliases", "Some Service", "https://status.example.com", "statuspage-v2", "", "", "", manyAliases(21), "published", "At most 20"},
+		{"alias too short", "Some Service", "https://status.example.com", "statuspage-v2", "", "", "", []string{"x"}, "published", "Each alias"},
+		{"alias too long", "Some Service", "https://status.example.com", "statuspage-v2", "", "", "", []string{strings.Repeat("a", 61)}, "published", "Each alias"},
 	}
 
 	for _, tc := range cases {
 		t.Run(tc.label, func(t *testing.T) {
-			got := h.validateService(tc.name, tc.url, tc.profile, tc.category, tc.logo, tc.aliases, tc.status)
+			got := h.validateService(tc.name, tc.url, tc.profile, tc.category, tc.region, tc.logo, tc.aliases, tc.status)
 			if tc.want == "" {
 				if got != "" {
 					t.Errorf("validateService = %q, want no problem", got)

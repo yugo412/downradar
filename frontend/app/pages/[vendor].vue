@@ -73,8 +73,10 @@ const openIncidents = computed(() =>
 )
 const latestOpenIncident = computed(() => openIncidents.value[0] ?? null)
 
-const region = computed(() => regionCode(vendor.value?.name ?? ''))
-const displayName = computed(() => nameWithoutRegion(vendor.value?.name ?? ''))
+const region = computed(() => (vendor.value ? serviceRegionCode(vendor.value) : ''))
+const displayName = computed(() =>
+  vendor.value ? serviceDisplayName(vendor.value) : '',
+)
 
 // The stats row says what the header does not: how the components divide, and
 // when the page was last read. The header already carries the total and the
@@ -149,9 +151,10 @@ const pauseLabel = computed(() => (isMonitor.value ? 'checks' : 'polling'))
 const removeMessage = computed(() => {
   const current = vendor.value
   if (!current) return ''
+  const name = serviceDisplayName(current)
   return current.kind === 'monitor'
-    ? `${current.name} is taken off the site and stops being checked. Its history is kept.`
-    : `${current.name} is taken off the site and stops being polled. Its history is kept.`
+    ? `${name} is taken off the site and stops being checked. Its history is kept.`
+    : `${name} is taken off the site and stops being polled. Its history is kept.`
 })
 
 const pausing = ref(false)
@@ -227,7 +230,10 @@ async function onSaved(service: AdminService) {
 useHead({ titleTemplate: null })
 
 if (vendor.value) {
-  const name = vendor.value.name
+  // The heading draws the name and region as two pieces. A description or a card
+  // has room for the pair; the browser tab keeps the name alone.
+  const name = serviceFullName(vendor.value)
+  const plainName = serviceDisplayName(vendor.value)
   const paused = Boolean(vendor.value.paused)
   const monitor = vendor.value.kind === 'monitor'
   if (monitor) {
@@ -256,11 +262,11 @@ if (vendor.value) {
     )
   } else {
     useSeoMeta({
-      title: paused ? `${name} status: polling paused` : `Is ${name} down right now?`,
+      title: paused ? `${plainName} status: polling paused` : `Is ${plainName} down right now?`,
       description: paused
         ? `The last known ${name} status, taken from the official status page before polling was paused. It may be out of date.`
         : `Live ${name} status and recent incidents, taken from the official status page. Check whether ${name} is down right now.`,
-      ogTitle: paused ? `${name} status: polling paused` : `Is ${name} down right now?`,
+      ogTitle: paused ? `${plainName} status: polling paused` : `Is ${plainName} down right now?`,
       ogDescription: paused
         ? `Last known status of ${name}, straight from the official status page before polling was paused.`
         : `Live status of ${name}, straight from the official status page.`,
@@ -276,7 +282,7 @@ if (vendor.value) {
           : 'Live status, components and recent incidents, straight from the official status page.',
         address: vendor.value.url || `downradar.info/${vendor.value.slug}`,
       },
-      { alt: `${name} status on DownRadar` },
+      { alt: `${plainName} status on DownRadar` },
     )
   }
 }
@@ -319,7 +325,7 @@ if (vendor.value) {
               <AppIcon name="chevron-right" class="size-3.5" />
             </li>
             <li aria-current="page" class="font-medium text-base-content/70">
-              {{ vendor?.name ?? 'Service' }}
+              {{ vendor ? serviceDisplayName(vendor) : 'Service' }}
             </li>
           </ul>
         </nav>
@@ -337,7 +343,7 @@ if (vendor.value) {
         <header class="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
           <div class="min-w-0">
             <div class="flex flex-col gap-3.5 sm:flex-row sm:items-start sm:gap-4">
-              <VendorLogo :src="vendor.logoUrl" :name="vendor.name" :size="56" />
+              <VendorLogo :src="vendor.logoUrl" :name="displayName" :size="56" />
               <div class="min-w-0 flex-1">
                 <h1
                   class="text-[1.85rem] leading-[1.12] font-bold tracking-[-0.03em] sm:text-4xl"
@@ -345,9 +351,9 @@ if (vendor.value) {
                   {{ displayName }}
                   <span
                     v-if="region"
-                    class="whitespace-nowrap font-semibold text-base-content/35"
+                    class="ml-1.5 inline-flex items-center rounded-md bg-base-200 px-2 py-0.5 align-middle font-mono text-xs font-semibold text-base-content/55 sm:text-sm"
                   >
-                    ({{ region }})
+                    {{ region }}
                   </span>
                 </h1>
                 <p
@@ -407,14 +413,14 @@ if (vendor.value) {
             <NuxtLink
               :to="`/alerts/${vendor.slug}#email`"
               class="btn btn-primary btn-sm h-10 gap-1.5 px-4"
-              :title="`Choose how to be alerted about ${vendor.name}`"
+              :title="`Choose how to be alerted about ${serviceFullName(vendor)}`"
             >
               <AppIcon name="bell" class="size-4" />
               <span>Get alerts</span>
             </NuxtLink>
             <ClientOnly>
               <DetailMenu
-                :name="vendor.name"
+                :name="displayName"
                 :paused="Boolean(vendor.paused)"
                 :pinned="Boolean(vendor.pinned)"
                 :can-edit="canEdit"

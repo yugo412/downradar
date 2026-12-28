@@ -60,6 +60,7 @@ func (n *Notifier) TestNtfy(ctx context.Context, serviceID int64, topicURL, toke
 		ServiceID:        serviceID,
 		VendorName:       snapshot.Name,
 		VendorSlug:       snapshot.Slug,
+		VendorRegion:     snapshot.Region,
 		VendorVisibility: snapshot.Visibility,
 		VendorKind:       snapshot.Kind,
 		FromStatus:       "ok",
@@ -76,9 +77,10 @@ func (n *Notifier) TestNtfy(ctx context.Context, serviceID int64, topicURL, toke
 // ntfyMessage writes the notification one delivery carries. A test says that it
 // is one and carries no way out, because nothing has been saved to stop yet.
 func (n *Notifier) ntfyMessage(alert store.PendingAlert, test bool) ntfyMessage {
-	what := alert.VendorName
+	label := vendorLabel(alert.VendorName, alert.VendorRegion)
+	what := label
 	if alert.ComponentName != "" {
-		what = fmt.Sprintf("%s on %s", alert.ComponentName, alert.VendorName)
+		what = fmt.Sprintf("%s on %s", alert.ComponentName, label)
 	}
 
 	title := fmt.Sprintf("%s is now %s", what, badgeFor(alert.ToStatus).Label)

@@ -94,6 +94,7 @@ function matchesQuery(vendor: Vendor, raw: string) {
     vendor.slug,
     vendor.url,
     serviceRegionCode(vendor),
+    vendor.region ?? '',
     vendor.category ?? '',
     vendor.groupName ?? '',
     vendor.groupSlug ?? '',
@@ -452,9 +453,9 @@ useSeoMeta({
               <NuxtLink
                 :to="`/${vendor.slug}`"
                 class="block truncate text-sm font-semibold text-base-content transition-colors hover:text-primary"
-                :title="`Open ${vendor.name} status`"
+                :title="`Open ${serviceFullName(vendor)} status`"
               >
-                {{ nameWithoutRegion(vendor.name) }}
+                {{ serviceDisplayName(vendor) }}
               </NuxtLink>
               <div class="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-base-content/40">
                 <span class="font-mono">{{ vendor.slug }}</span>

@@ -23,7 +23,11 @@ const emit = defineEmits<{
       Edit
     </NuxtLink>
 
-    <ActionMenu :label="`More actions for ${alert.vendorName}`" :width="176" :busy="Boolean(busy)">
+    <ActionMenu
+      :label="`More actions for ${alert.vendorRegion ? `${alert.vendorName} (${alert.vendorRegion})` : alert.vendorName}`"
+      :width="176"
+      :busy="Boolean(busy)"
+    >
       <button
         type="button"
         role="menuitem"

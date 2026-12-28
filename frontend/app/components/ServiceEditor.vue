@@ -150,7 +150,7 @@ async function saveMonitor(payload: MonitorFormPayload) {
     <div class="modal-header pb-2">
       <div class="min-w-0">
         <h2 id="service-editor-title" class="truncate text-base font-bold tracking-tight">
-          {{ heading || (service ? `Edit ${service.name}` : 'Edit service') }}
+          {{ heading || (service ? `Edit ${serviceDisplayName(service)}` : 'Edit service') }}
         </h2>
         <p class="mt-0.5 text-xs text-base-content/45">
           <template v-if="isMonitor">The monitor and the URLs it checks.</template>

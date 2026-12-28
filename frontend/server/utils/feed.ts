@@ -12,6 +12,7 @@ import { formatDate, statusMeta } from '../../app/utils/format'
 export interface ApiVendor {
   slug: string
   name: string
+  region?: string
   url?: string
   status: string
   recentEvents?: {
@@ -29,6 +30,7 @@ export interface ApiChange {
   id: number
   vendorSlug: string
   vendorName: string
+  vendorRegion?: string
   component?: string
   from?: string
   to: string
@@ -70,6 +72,13 @@ export interface Feed {
 // The words a change is told in. A change with no starting point, which is one
 // recorded before the column existed, says only what it is now rather than
 // claiming a move nobody saw.
+// A feed is plain text, so the region travels beside the name in parentheses the
+// way the older titles wrote it; a service without one is just its name.
+function feedVendorName(name: string, region?: string): string {
+  const clean = (region ?? '').trim()
+  return clean ? `${name} (${clean})` : name
+}
+
 function sentence(change: FeedChange, withVendor: boolean): string {
   const what = change.component || 'the whole service'
   const subject = withVendor
@@ -141,7 +150,7 @@ export async function loadVendorFeed(slug: string, format: 'xml' | 'json'): Prom
     .filter((event) => Boolean(event.previousStatus))
     .map((event) => ({
       id: String(event.id),
-      vendorName: vendor.name,
+      vendorName: feedVendorName(vendor.name, vendor.region),
       vendorSlug: vendor.slug,
       component: event.component ?? '',
       from: event.previousStatus ?? '',
@@ -149,10 +158,11 @@ export async function loadVendorFeed(slug: string, format: 'xml' | 'json'): Prom
       changedAt: event.changedAt,
     }))
 
+  const vendorName = feedVendorName(vendor.name, vendor.region)
   return {
     meta: {
-      title: `${site.siteName}: ${vendor.name} status changes`,
-      description: `Status changes for ${vendor.name}, taken from its official status page.`,
+      title: `${site.siteName}: ${vendorName} status changes`,
+      description: `Status changes for ${vendorName}, taken from its official status page.`,
       homeUrl: `${site.siteUrl}/${vendor.slug}`,
       feedUrl: `${site.siteUrl}/${vendor.slug}/rss.${format}`,
     },
@@ -176,7 +186,7 @@ export async function loadSiteFeed(format: 'xml' | 'json'): Promise<Feed> {
 
   const mapped: FeedChange[] = changes.map((change) => ({
     id: String(change.id),
-    vendorName: change.vendorName,
+    vendorName: feedVendorName(change.vendorName, change.vendorRegion),
     vendorSlug: change.vendorSlug,
     component: change.component ?? '',
     from: change.from ?? '',

@@ -84,19 +84,20 @@ const canRemove = computed(() => {
 const removeMessage = computed(() => {
   const current = meta.value?.service
   if (!current) return ''
+  const name = serviceDisplayName(current)
   if (current.kind === 'monitor') {
-    return `${current.name} is taken off the site and stops being checked. Its history is kept.`
+    return `${name} is taken off the site and stops being checked. Its history is kept.`
   }
   if (current.status === 'proposed') {
-    return `${current.name} was only a suggestion, so it is deleted for good. Nothing else is affected.`
+    return `${name} was only a suggestion, so it is deleted for good. Nothing else is affected.`
   }
-  return `${current.name} is taken off the site and stops being polled. Its history is kept, and it can be restored from the Removed filter.`
+  return `${name} is taken off the site and stops being polled. Its history is kept, and it can be restored from the Removed filter.`
 })
 
 // The row carries the name, so the title can only be filled in once it has
 // arrived. Until then the page says what it is rather than leaving the tag empty.
 useSeoMeta({
-  title: () => meta.value?.service.name ?? 'Service',
+  title: () => (meta.value?.service ? serviceDisplayName(meta.value.service) : 'Service'),
   robots: 'noindex, nofollow',
 })
 
@@ -218,7 +219,7 @@ async function confirmRemove() {
                 <AppIcon name="chevron-right" class="size-3.5" />
               </li>
               <li aria-current="page" class="font-medium text-base-content/70">
-                {{ meta?.service.name ?? 'Service' }}
+                {{ meta?.service ? serviceDisplayName(meta.service) : 'Service' }}
               </li>
             </ul>
           </nav>
@@ -233,10 +234,20 @@ async function confirmRemove() {
         <template v-else-if="meta">
           <header class="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
             <div class="flex min-w-0 flex-col gap-3.5 sm:flex-row sm:items-start sm:gap-4">
-              <VendorLogo :src="meta.service.logoUrl" :name="meta.service.name" :size="56" />
+              <VendorLogo
+                :src="meta.service.logoUrl"
+                :name="serviceDisplayName(meta.service)"
+                :size="56"
+              />
               <div class="min-w-0">
                 <h1 class="text-[1.85rem] leading-[1.12] font-bold tracking-[-0.03em] sm:text-4xl">
-                  {{ meta.service.name }}
+                  {{ serviceDisplayName(meta.service) }}
+                  <span
+                    v-if="serviceRegionCode(meta.service)"
+                    class="ml-1.5 inline-flex items-center rounded-md bg-base-200 px-2 py-0.5 align-middle font-mono text-xs font-semibold text-base-content/55 sm:text-sm"
+                  >
+                    {{ serviceRegionCode(meta.service) }}
+                  </span>
                 </h1>
                 <div
                   class="mt-2 flex flex-wrap items-center gap-x-2.5 gap-y-1.5 text-sm text-base-content/50"
@@ -308,7 +319,7 @@ async function confirmRemove() {
               </span>
               <ClientOnly>
                 <DetailMenu
-                  :name="meta.service.name"
+                  :name="serviceDisplayName(meta.service)"
                   :paused="meta.service.paused"
                   :pinned="meta.service.pinned"
                   :can-edit="canEdit"

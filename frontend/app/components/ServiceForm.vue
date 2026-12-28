@@ -57,6 +57,7 @@ const slug = ref(props.initial?.slug ?? '')
 const url = ref(props.initial?.url ?? '')
 const profile = ref(props.initial?.profile ?? '')
 const category = ref(props.initial?.category ?? '')
+const region = ref(props.initial?.region ?? '')
 const logoUrl = ref(props.initial?.logoUrl ?? '')
 const aliases = ref((props.initial?.aliases ?? []).join(', '))
 const groupId = ref<number | null>(props.initial?.groupId ?? null)
@@ -116,6 +117,7 @@ function onSubmit() {
     url: url.value,
     profile: props.canChooseProfile ? profile.value : '',
     category: category.value,
+    region: region.value,
     logoUrl: logoUrl.value,
     aliases: aliases.value
       .split(',')
@@ -233,6 +235,21 @@ function onSubmit() {
         />
       </label>
     </div>
+
+    <label class="block text-xs font-semibold text-base-content/65">
+      Region
+      <input
+        v-model="region"
+        type="text"
+        class="input mt-1.5 h-10 w-full text-sm"
+        placeholder="e.g. us-east-1, Frankfurt, Singapore"
+        maxlength="60"
+      />
+      <span class="mt-1 block text-[11px] leading-relaxed font-normal text-base-content/45">
+        Optional. A region code, city, country or continent, shown beside the name and matched by
+        search. It is separate from the adapter endpoint.
+      </span>
+    </label>
 
     <label class="block text-xs font-semibold text-base-content/65">
       Search aliases

@@ -353,6 +353,7 @@ function alertLink(item: FeedNotification) {
                 @click="markRead(item)"
               >
                 {{ item.serviceName || 'Open service' }}
+                <span v-if="item.serviceRegion" class="suggestion-code">{{ item.serviceRegion }}</span>
               </NuxtLink>
               <span
                 v-if="serviceLink(item) && alertLink(item)"

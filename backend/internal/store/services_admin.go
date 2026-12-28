@@ -66,6 +66,7 @@ type AdminService struct {
 	Name                  string     `json:"name"`
 	URL                   string     `json:"url"`
 	Category              string     `json:"category,omitempty"`
+	Region                string     `json:"region,omitempty"`
 	LogoURL               string     `json:"logoUrl,omitempty"`
 	Profile               string     `json:"profile"`
 	Endpoint              string     `json:"endpoint,omitempty"`
@@ -98,7 +99,8 @@ type AdminService struct {
 }
 
 const adminServiceColumns = `
-	s.id, s.slug, s.name, coalesce(s.url, ''), coalesce(s.category, ''), coalesce(s.logo_url, ''),
+	s.id, s.slug, s.name, coalesce(s.url, ''), coalesce(s.category, ''), coalesce(s.region, ''),
+	coalesce(s.logo_url, ''),
 	coalesce(s.profile, ''), coalesce(s.endpoint, ''), s.aliases, s.allow_shared_page,
 	s.poll_interval_seconds, s.active_interval_seconds, s.status, s.active, s.paused, s.visibility,
 	s.pinned_at is not null,
@@ -149,7 +151,7 @@ func (s *Store) scanAdminService(row rowScanner) (*AdminService, error) {
 	var a AdminService
 	var monitorComponents []byte
 	if err := row.Scan(
-		&a.ID, &a.Slug, &a.Name, &a.URL, &a.Category, &a.LogoURL,
+		&a.ID, &a.Slug, &a.Name, &a.URL, &a.Category, &a.Region, &a.LogoURL,
 		&a.Profile, &a.Endpoint, &a.Aliases, &a.AllowSharedPage,
 		&a.PollIntervalSeconds, &a.ActiveIntervalSeconds, &a.Status, &a.Active, &a.Paused, &a.Visibility,
 		&a.Pinned, &a.State,
@@ -231,6 +233,7 @@ func (s *Store) AdminListServices(ctx context.Context, filter, search string, vi
 		  and ($2 = ''
 		       or position(lower($2) in lower(s.name)) > 0
 		       or position(lower($2) in lower(s.slug)) > 0
+		       or position(lower($2) in lower(coalesce(s.region, ''))) > 0
 		       or position(lower($2) in lower(coalesce(s.url, ''))) > 0
 		       or exists (
 		              select 1 from unnest(s.aliases) as a
@@ -302,6 +305,7 @@ type NewService struct {
 	URL                   string
 	Profile               string
 	Category              string
+	Region                string
 	LogoURL               string
 	Endpoint              string
 	Aliases               []string
@@ -355,12 +359,12 @@ func (s *Store) CreateService(ctx context.Context, in NewService) (string, error
 	}
 
 	if _, err := s.pool.Exec(ctx, `
-		insert into services (slug, name, url, category, logo_url, profile, endpoint,
+		insert into services (slug, name, url, category, region, logo_url, profile, endpoint,
 		                      aliases, include_components, allow_shared_page, active,
 		                      poll_interval_seconds, active_interval_seconds, status,
 		                      visibility, owner_id, group_id, updated_at)
-		values ($1, $2, $3, $4, $5, $6, $7, $8, '{}', false, true, $9, $10, $11, $12, $13, $14, now())`,
-		slug, in.Name, nullify(in.URL), nullify(in.Category), nullify(in.LogoURL),
+		values ($1, $2, $3, $4, $5, $6, $7, $8, $9, '{}', false, true, $10, $11, $12, $13, $14, $15, now())`,
+		slug, in.Name, nullify(in.URL), nullify(in.Category), nullify(in.Region), nullify(in.LogoURL),
 		nullify(in.Profile), nullify(in.Endpoint), aliases,
 		pollSeconds, activeSeconds, status, visibility, in.OwnerID, in.GroupID,
 	); err != nil {
@@ -379,6 +383,7 @@ type ServicePatch struct {
 	URL      *string
 	Profile  *string
 	Category *string
+	Region   *string
 	LogoURL  *string
 	Endpoint *string
 	Aliases  *[]string
@@ -404,7 +409,7 @@ type ServicePatch struct {
 
 func (p ServicePatch) Empty() bool {
 	return p.Name == nil && p.Slug == nil && p.URL == nil && p.Profile == nil && p.Category == nil &&
-		p.LogoURL == nil && p.Endpoint == nil && p.Aliases == nil && p.Status == nil &&
+		p.Region == nil && p.LogoURL == nil && p.Endpoint == nil && p.Aliases == nil && p.Status == nil &&
 		p.Active == nil && p.Paused == nil && p.PollIntervalSeconds == nil && p.ActiveIntervalSeconds == nil &&
 		!p.SetOwner && p.Visibility == nil && !p.SetGroup
 }
@@ -434,12 +439,13 @@ func (s *Store) UpdateService(ctx context.Context, slug string, p ServicePatch) 
 			-- try, so the attempts before it no longer count against the limit.
 			detection_attempts = case when $17::boolean is false then 0 else detection_attempts end,
 			group_id   = case when $19::boolean then $20::bigint else group_id end,
+			region     = case when $21::text is null then region else nullif($21::text, '') end,
 			updated_at = now()
 		where slug = $1 and kind = $18`,
 		slug, p.Name, p.URL, p.Profile, p.Category, p.LogoURL, p.Endpoint,
 		p.Aliases, p.Status, p.Active, p.SetOwner, p.OwnerID,
 		p.PollIntervalSeconds, p.ActiveIntervalSeconds, p.Visibility, p.Slug, p.Paused,
-		ServiceKindStatusPage, p.SetGroup, p.GroupID)
+		ServiceKindStatusPage, p.SetGroup, p.GroupID, p.Region)
 	if err != nil {
 		// The unique index on the address is the only one this statement can
 		// trip, and a taken address is a person's answer to correct, not a fault.

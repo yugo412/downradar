@@ -217,14 +217,14 @@ const sidebarRows = computed<SidebarRow[]>(() => {
 })
 
 function sidebarName(service: Vendor): string {
-  const short = nameWithoutRegion(service.name).replace(/[\s\-–—]+$/, '')
+  const short = serviceDisplayName(service).replace(/[\s\-–—]+$/, '')
   return short || service.name
 }
 
 function sidebarMeta(row: SidebarRow): string {
   const service = row.service
   const meta =
-    regionCode(service.name) ||
+    serviceRegionCode(service) ||
     service.category ||
     (service.kind === 'monitor' ? 'User monitor' : 'Service')
   return row.current ? `${meta} · viewing` : meta

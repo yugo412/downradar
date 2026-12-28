@@ -15,6 +15,7 @@ interface RecentIncident {
   key: string
   vendorSlug: string
   vendorName: string
+  vendorRegion: string
   vendorCategory: string
   vendorStatus: string
   name: string
@@ -94,7 +95,8 @@ const {
         rows.push({
           key: `${vendor.slug}-${incident.sourceId}`,
           vendorSlug: vendor.slug,
-          vendorName: vendor.name,
+          vendorName: serviceDisplayName(vendor),
+          vendorRegion: serviceRegionCode(vendor),
           vendorCategory: vendor.category || 'service',
           vendorStatus: vendor.status,
           name: incident.name,
@@ -278,7 +280,13 @@ const suggestions = computed<Suggestion[]>(() => {
   const vendorMatches = vendors.value
     .filter((vendor) =>
       matchText(
-        [vendor.name, vendor.slug, vendor.category ?? '', ...(vendor.aliases ?? [])]
+        [
+          vendor.name,
+          vendor.slug,
+          vendor.category ?? '',
+          vendor.region ?? '',
+          ...(vendor.aliases ?? []),
+        ]
           .join(' ')
           .toLowerCase(),
       ),
@@ -291,7 +299,7 @@ const suggestions = computed<Suggestion[]>(() => {
       return {
         key: `vendor-${vendor.slug}`,
         kind,
-        label: vendor.name,
+        label: serviceDisplayName(vendor),
         meta: `${kind === 'region' ? 'Region' : kind === 'monitor' ? 'Monitor' : 'Service'} · ${vendorProvider(vendor)}${
           code ? ` · ${code}` : ''
         }`,
@@ -532,16 +540,22 @@ function incidentDuration(incident: RecentIncident) {
   return rest ? `${hours} h ${rest} min` : `${hours} h`
 }
 
+function incidentVendor(incident: RecentIncident) {
+  return incident.vendorRegion
+    ? `${incident.vendorName} (${incident.vendorRegion})`
+    : incident.vendorName
+}
+
 function incidentMeta(incident: RecentIncident) {
   if (incident.resolvedAt) {
-    return `${incident.vendorName} · Resolved in ${incidentDuration(incident)}`
+    return `${incidentVendor(incident)} · Resolved in ${incidentDuration(incident)}`
   }
   if (incident.degradedComponents > 0) {
-    return `${incident.vendorName} · ${incident.degradedComponents} component${
+    return `${incidentVendor(incident)} · ${incident.degradedComponents} component${
       incident.degradedComponents === 1 ? '' : 's'
     } affected`
   }
-  return `${incident.vendorName} · open incident`
+  return `${incidentVendor(incident)} · open incident`
 }
 
 function incidentHref(incident: RecentIncident) {
@@ -793,7 +807,7 @@ useSeoMeta({
                 :to="`/${hint.slug}`"
                 class="suggestion-chip"
               >
-                {{ nameWithoutRegion(hint.name) }}
+                {{ serviceDisplayName(hint) }}
               </NuxtLink>
             </div>
 
@@ -1009,16 +1023,13 @@ useSeoMeta({
             :key="vendor.slug"
             :to="`/${vendor.slug}`"
             class="pinned-row"
-            :title="`Open ${vendor.name}`"
+            :title="`Open ${serviceFullName(vendor)}`"
           >
             <VendorLogo :src="vendor.logoUrl" :name="vendor.name" :size="22" />
             <span class="min-w-0 flex-1 truncate text-xs">
-              <span class="font-semibold text-base-content">{{ nameWithoutRegion(vendor.name) }}</span>
-              <span
-                v-if="vendorRegion(vendor)"
-                class="ml-1 font-mono text-[10px] font-medium text-base-content/45"
-              >
-                ({{ vendorRegion(vendor) }})
+              <span class="font-semibold text-base-content">{{ serviceDisplayName(vendor) }}</span>
+              <span v-if="vendorRegion(vendor)" class="suggestion-code ml-1">
+                {{ vendorRegion(vendor) }}
               </span>
               <span v-else class="ml-1 text-[10px] font-medium text-base-content/40">
                 · <span class="capitalize">{{ vendorProvider(vendor) }}</span>
@@ -1076,7 +1087,7 @@ useSeoMeta({
               <div class="flex min-w-0 items-center gap-2.5">
                 <VendorLogo :src="vendor.logoUrl" :name="vendor.name" :size="36" />
                 <h3 class="text-sm font-semibold leading-snug">
-                  {{ nameWithoutRegion(vendor.name) }}
+                  {{ serviceDisplayName(vendor) }}
                 </h3>
               </div>
               <StatusBadge :status="vendor.status" size="sm" class="shrink-0" />

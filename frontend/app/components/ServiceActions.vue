@@ -114,7 +114,7 @@ const hasMenu = computed(
 
     <ActionMenu
       v-if="hasMenu"
-      :label="`More actions for ${service.name}`"
+      :label="`More actions for ${serviceDisplayName(service)}`"
       :width="192"
       :busy="pausing || pinning || retrying || rejecting"
     >

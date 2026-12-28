@@ -84,6 +84,7 @@ const filtered = computed(() => {
   return scopedMonitors.value.filter(
     (service) =>
       service.name.toLowerCase().includes(needle) ||
+      (service.region ?? '').toLowerCase().includes(needle) ||
       service.slug.toLowerCase().includes(needle) ||
       service.url.toLowerCase().includes(needle),
   )
@@ -127,12 +128,12 @@ function canPin(monitor: AdminService) {
 
 function removalMessage(monitor: AdminService | null) {
   if (!monitor) return ''
-  return `${monitor.name} is taken off the site and stops being checked. Its history is kept.`
+  return `${serviceDisplayName(monitor)} is taken off the site and stops being checked. Its history is kept.`
 }
 
 function purgeMessage(monitor: AdminService | null) {
   if (!monitor) return ''
-  return `${monitor.name} is deleted for good, along with its components, status events, poll runs and every alert pointing at it, including alerts that belong to other people. Nothing brings it back.`
+  return `${serviceDisplayName(monitor)} is deleted for good, along with its components, status events, poll runs and every alert pointing at it, including alerts that belong to other people. Nothing brings it back.`
 }
 
 async function confirmRemove() {
@@ -141,7 +142,7 @@ async function confirmRemove() {
   removeError.value = ''
   try {
     await $fetch(`/api/v1/services/${removing.value.slug}`, { method: 'DELETE' })
-    actionNotice.value = `${removing.value.name} is taken off the site.`
+    actionNotice.value = `${serviceDisplayName(removing.value)} is taken off the site.`
     removing.value = null
     await refresh()
   } catch (err) {
@@ -183,7 +184,7 @@ async function confirmPurge() {
   purgeBusy.value = true
   purgeError.value = ''
   try {
-    const name = purging.value.name
+    const name = serviceDisplayName(purging.value)
     await $fetch(`/api/v1/services/${purging.value.slug}?force=true`, { method: 'DELETE' })
     purging.value = null
     actionError.value = ''
@@ -204,7 +205,7 @@ async function restore(monitor: AdminService) {
       method: 'PATCH',
       body: { active: true },
     })
-    actionNotice.value = `${monitor.name} is restored and will be checked again.`
+    actionNotice.value = `${serviceDisplayName(monitor)} is restored and will be checked again.`
     await refresh()
   } catch (err) {
     actionError.value = apiError(err)
@@ -221,8 +222,8 @@ async function togglePin(monitor: AdminService) {
       body: { pinned: !monitor.pinned },
     })
     actionNotice.value = res.pinned
-      ? `${monitor.name} is pinned to the top of the board.`
-      : `${monitor.name} is no longer pinned.`
+      ? `${serviceDisplayName(monitor)} is pinned to the top of the board.`
+      : `${serviceDisplayName(monitor)} is no longer pinned.`
     await refresh()
   } catch (err) {
     actionError.value = apiError(err)
@@ -241,8 +242,8 @@ async function toggleChecks(monitor: AdminService) {
       body: { paused: !monitor.paused },
     })
     actionNotice.value = monitor.paused
-      ? `${monitor.name} is being checked again.`
-      : `${monitor.name} is paused. Checks stop and the last known state is kept.`
+      ? `${serviceDisplayName(monitor)} is being checked again.`
+      : `${serviceDisplayName(monitor)} is paused. Checks stop and the last known state is kept.`
     await refresh()
   } catch (err) {
     actionError.value = apiError(err, 'Could not change checks.')
@@ -436,7 +437,7 @@ async function onChanged() {
                             :to="`/manage/services/${m.slug}`"
                             class="font-semibold leading-snug text-base-content hover:text-primary"
                           >
-                            {{ m.name }}
+                            {{ serviceDisplayName(m) }}
                           </NuxtLink>
                           <p class="mt-0.5 truncate font-mono text-[11px] text-base-content/40">
                             /{{ m.slug }}
@@ -594,7 +595,7 @@ async function onChanged() {
                       :to="`/manage/services/${m.slug}`"
                       class="font-semibold leading-snug text-base-content hover:text-primary"
                     >
-                      {{ m.name }}
+                      {{ serviceDisplayName(m) }}
                     </NuxtLink>
                     <p class="mt-0.5 truncate font-mono text-[11px] text-base-content/40">
                       /{{ m.slug }}

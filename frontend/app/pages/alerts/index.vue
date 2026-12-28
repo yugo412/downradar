@@ -143,10 +143,13 @@ function arrives(alert: AccountAlert) {
 // those rather than about the vendor, so the confirmation says which.
 function deleteMessage(alert: AccountAlert) {
   const components = alert.components ?? []
+  const name = alert.vendorRegion
+    ? `${alert.vendorName} (${alert.vendorRegion})`
+    : alert.vendorName
   const about =
     components.length && !alert.wholeService
-      ? `${components.join(', ')} on ${alert.vendorName}`
-      : alert.vendorName
+      ? `${components.join(', ')} on ${name}`
+      : name
   return `You will not get anything about ${about} any more, and the row disappears from this list.`
 }
 
@@ -203,6 +206,7 @@ const searched = computed(() => {
     if (!needle) return true
     return (
       alert.vendorName.toLowerCase().includes(needle) ||
+      (alert.vendorRegion ?? '').toLowerCase().includes(needle) ||
       alert.vendorSlug.includes(needle) ||
       alert.email.toLowerCase().includes(needle) ||
       channelNames(alert).some((name) => name.toLowerCase().includes(needle)) ||
@@ -274,7 +278,7 @@ function sortBy(key: SortKey) {
 function sortField(alert: AccountAlert, key: SortKey): string | number {
   switch (key) {
     case 'service':
-      return alert.vendorName
+      return `${alert.vendorName} ${alert.vendorRegion ?? ''}`
     case 'arrives':
       return arrives(alert)
     case 'added':
@@ -570,6 +574,9 @@ watch(
                     <td>
                       <NuxtLink :to="serviceLink(alert)" class="font-semibold leading-snug text-base-content hover:text-primary">
                         {{ alert.vendorName }}
+                        <span v-if="alert.vendorRegion" class="suggestion-code ml-1">
+                          {{ alert.vendorRegion }}
+                        </span>
                       </NuxtLink>
                       <p class="mt-0.5 text-[11px] text-base-content/40">{{ watches(alert) }}</p>
                       <div class="mt-1"><StatusBadge :status="alert.vendorStatus" size="xs" /></div>

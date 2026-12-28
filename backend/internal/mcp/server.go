@@ -149,7 +149,7 @@ func (t *tools) listVendors(ctx context.Context, _ *sdk.CallToolRequest, _ struc
 }
 
 type searchVendorsInput struct {
-	Query  string `json:"query,omitempty" jsonschema:"name or slug text to match, case insensitive"`
+	Query  string `json:"query,omitempty" jsonschema:"name, slug or region text to match, case insensitive"`
 	Status string `json:"status,omitempty" jsonschema:"exact status to match: ok, degraded, partial, major, maintenance or unknown"`
 	Limit  int    `json:"limit,omitempty" jsonschema:"maximum matches to return, from 1 to 100; defaults to 20"`
 }
@@ -189,7 +189,9 @@ func (t *tools) searchVendors(ctx context.Context, _ *sdk.CallToolRequest, in se
 		if query != "" {
 			name := strings.ToLower(vendor.Name)
 			slug := strings.ToLower(vendor.Slug)
-			if !strings.Contains(name, query) && !strings.Contains(slug, query) {
+			region := strings.ToLower(vendor.Region)
+			if !strings.Contains(name, query) && !strings.Contains(slug, query) &&
+				!strings.Contains(region, query) {
 				continue
 			}
 		}

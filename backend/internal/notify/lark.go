@@ -112,6 +112,7 @@ func (n *Notifier) TestLark(ctx context.Context, serviceID int64, webhookURL, se
 		ServiceID:        serviceID,
 		VendorName:       snapshot.Name,
 		VendorSlug:       snapshot.Slug,
+		VendorRegion:     snapshot.Region,
 		VendorVisibility: snapshot.Visibility,
 		VendorKind:       snapshot.Kind,
 		FromStatus:       "ok",
@@ -128,9 +129,10 @@ func (n *Notifier) TestLark(ctx context.Context, serviceID int64, webhookURL, se
 // larkMessage writes the card one delivery carries. The status picks the header
 // colour; the card names the change and links to the vendor's page.
 func (n *Notifier) larkMessage(alert store.PendingAlert, test bool) larkPayload {
-	what := alert.VendorName
+	label := vendorLabel(alert.VendorName, alert.VendorRegion)
+	what := label
 	if alert.ComponentName != "" && alert.ComponentName != alert.VendorName {
-		what = fmt.Sprintf("%s on %s", alert.ComponentName, alert.VendorName)
+		what = fmt.Sprintf("%s on %s", alert.ComponentName, label)
 	}
 
 	from := badgeFor(alert.FromStatus)

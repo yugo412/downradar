@@ -95,6 +95,7 @@ func (s *Store) GetGroup(ctx context.Context, slug string) (*GroupDetail, error)
 		       s.name,
 		       coalesce(s.url, ''),
 		       coalesce(s.category, ''),
+		       coalesce(s.region, ''),
 		       coalesce(s.logo_url, ''),
 		       coalesce(ss.status, 'unknown'),
 		       ss.changed_at,

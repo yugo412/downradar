@@ -108,6 +108,7 @@ func (n *Notifier) TestWebhook(ctx context.Context, serviceID int64, hook store.
 		ServiceID:        serviceID,
 		VendorName:       snapshot.Name,
 		VendorSlug:       snapshot.Slug,
+		VendorRegion:     snapshot.Region,
 		VendorVisibility: snapshot.Visibility,
 		VendorKind:       snapshot.Kind,
 		FromStatus:       "ok",
@@ -243,14 +244,15 @@ func statusOrNil(status int) *int {
 
 // webhookData is what the placeholders in one delivery turn into.
 func (n *Notifier) webhookData(alert store.PendingAlert) webhookData {
-	what := alert.VendorName
+	label := vendorLabel(alert.VendorName, alert.VendorRegion)
+	what := label
 	if alert.ComponentName != "" {
-		what = fmt.Sprintf("%s on %s", alert.ComponentName, alert.VendorName)
+		what = fmt.Sprintf("%s on %s", alert.ComponentName, label)
 	}
 	to := badgeFor(alert.ToStatus).Label
 
 	return webhookData{
-		Service:   alert.VendorName,
+		Service:   vendorLabel(alert.VendorName, alert.VendorRegion),
 		Slug:      alert.VendorSlug,
 		Component: alert.ComponentName,
 		From:      badgeFor(alert.FromStatus).Label,
@@ -267,7 +269,7 @@ func (n *Notifier) webhookData(alert store.PendingAlert) webhookData {
 func webhookBody(alert store.PendingAlert, data webhookData, snapshot store.ServiceSnapshot) (string, error) {
 	payload := webhookPayload{
 		Service: webhookService{
-			Name:   alert.VendorName,
+			Name:   vendorLabel(alert.VendorName, alert.VendorRegion),
 			Slug:   alert.VendorSlug,
 			URL:    data.URL,
 			Status: snapshot.Status,
