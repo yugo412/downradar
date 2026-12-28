@@ -50,6 +50,7 @@ import (
 	_ "downradar.info/backend/internal/adapters/statuspage"
 	_ "downradar.info/backend/internal/adapters/tencent"
 	_ "downradar.info/backend/internal/adapters/twogis"
+	_ "downradar.info/backend/internal/adapters/uptimekuma"
 	_ "downradar.info/backend/internal/adapters/uptimerobot"
 	_ "downradar.info/backend/internal/adapters/vmware-cloud"
 	_ "downradar.info/backend/internal/adapters/vocalstack"

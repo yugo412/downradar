@@ -1,0 +1,208 @@
+{
+  "config": {
+    "slug": "public",
+    "title": "Blender Status Overview",
+    "autoRefreshInterval": 300,
+    "published": true
+  },
+  "incidents": [],
+  "publicGroupList": [
+    {
+      "id": 1,
+      "name": "Website and User Accounts\n",
+      "weight": 1,
+      "monitorList": [
+        {
+          "id": 130,
+          "name": "Blender website",
+          "sendUrl": 1,
+          "type": "http",
+          "url": "https://www.blender.org"
+        },
+        {
+          "id": 121,
+          "name": "Blender Studio",
+          "sendUrl": 1,
+          "type": "http",
+          "url": "https://studio.blender.org"
+        },
+        {
+          "id": 96,
+          "name": "Development Fund",
+          "sendUrl": 1,
+          "type": "http",
+          "url": "https://fund.blender.org"
+        },
+        {
+          "id": 93,
+          "name": "Extensions Platform",
+          "sendUrl": 1,
+          "type": "http",
+          "url": "https://extensions.blender.org"
+        },
+        {
+          "id": 134,
+          "name": "Flamenco",
+          "sendUrl": 1,
+          "type": "http",
+          "url": "https://flamenco.blender.org"
+        },
+        {
+          "id": 100,
+          "name": "Blender ID",
+          "sendUrl": 1,
+          "type": "http",
+          "url": "https://id.blender.org/"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "name": "Development Tools and Resources\n",
+      "weight": 2,
+      "monitorList": [
+        {
+          "id": 114,
+          "name": "Projects — Home",
+          "sendUrl": 1,
+          "type": "http",
+          "url": "https://projects.blender.org"
+        },
+        {
+          "id": 79,
+          "name": "Builder — Dashboard",
+          "sendUrl": 1,
+          "type": "http",
+          "url": "https://builder.blender.org/download/daily/"
+        },
+        {
+          "id": 80,
+          "name": "Builder — Buildbot",
+          "sendUrl": 1,
+          "type": "http",
+          "url": "https://builder.blender.org/admin/"
+        },
+        {
+          "id": 132,
+          "name": "Builder — CDN",
+          "sendUrl": 1,
+          "type": "http",
+          "url": "https://cdn.builder.blender.org/download/daily/"
+        },
+        {
+          "id": 83,
+          "name": "Developer Blog",
+          "sendUrl": 1,
+          "type": "http",
+          "url": "https://code.blender.org"
+        },
+        {
+          "id": 85,
+          "name": "Developer Portal",
+          "sendUrl": 1,
+          "type": "http",
+          "url": "https://developer.blender.org"
+        },
+        {
+          "id": 88,
+          "name": "Developer Documentation",
+          "sendUrl": 1,
+          "type": "http",
+          "url": "https://developer.blender.org/docs"
+        },
+        {
+          "id": 89,
+          "name": "Documentation",
+          "sendUrl": 1,
+          "type": "http",
+          "url": "https://docs.blender.org"
+        },
+        {
+          "id": 163,
+          "name": "Design",
+          "sendUrl": 1,
+          "type": "http",
+          "url": "https://design.blender.org/"
+        },
+        {
+          "id": 109,
+          "name": "Open Data",
+          "sendUrl": 1,
+          "type": "http",
+          "url": "https://opendata.blender.org"
+        },
+        {
+          "id": 165,
+          "name": "Notes",
+          "sendUrl": 1,
+          "type": "http",
+          "url": "https://notes.blender.org"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "name": "Collaboration and Community\n",
+      "weight": 3,
+      "monitorList": [
+        {
+          "id": 105,
+          "name": "Chat — Element Web",
+          "sendUrl": 1,
+          "type": "http",
+          "url": "https://chat.blender.org"
+        },
+        {
+          "id": 103,
+          "name": "Chat — Synapse Homeserver",
+          "sendUrl": 1,
+          "type": "http",
+          "url": "https://matrix.blender.org/_matrix/client/versions"
+        },
+        {
+          "id": 123,
+          "name": "Translate",
+          "sendUrl": 1,
+          "type": "http",
+          "url": "https://translate.blender.org"
+        },
+        {
+          "id": 86,
+          "name": "Forum",
+          "sendUrl": 1,
+          "type": "http",
+          "url": "https://forum.blender.org"
+        },
+        {
+          "id": 84,
+          "name": "BCON — Conference",
+          "sendUrl": 1,
+          "type": "http",
+          "url": "https://conference.blender.org"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "name": "Media and Downloads\n",
+      "weight": 4,
+      "monitorList": [
+        {
+          "id": 90,
+          "name": "Downloads",
+          "sendUrl": 1,
+          "type": "http",
+          "url": "https://download.blender.org"
+        },
+        {
+          "id": 127,
+          "name": "Video",
+          "sendUrl": 1,
+          "type": "http",
+          "url": "https://video.blender.org"
+        }
+      ]
+    }
+  ],
+  "maintenanceList": []
+}

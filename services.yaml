@@ -230,6 +230,20 @@ profiles:
     poll_interval_seconds: 900
     active_interval_seconds: 300
 
+  # Uptime Kuma is a self-hosted status page platform. A vendor page lives at
+  # <base>/status/<slug>, and the page itself reads its groups, monitors and
+  # active incidents from /api/status-page/<slug>, the latest state of every
+  # monitor from /api/status-page/heartbeat/<slug>, and its recent history from
+  # /api/status-page/<slug>/incident-history. The slug comes from the vendor
+  # url, so one profile serves every instance. Hidden from the default picker
+  # because the url itself names the page.
+  uptimekuma:
+    kind: uptimekuma
+    description: Pages hosted by Uptime Kuma, read from the status page and heartbeat JSON.
+    poll_interval_seconds: 900
+    active_interval_seconds: 300
+    visible: false
+
   # StatusCake hosts status pages too. The page is rendered on the server, so
   # its status bar and its parent services are read from the html. The children
   # under a parent are the same service split by region and are not repeated.
