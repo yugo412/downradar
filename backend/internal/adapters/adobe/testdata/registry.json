@@ -1,0 +1,416 @@
+{
+  "clouds": {
+    "503457": {
+      "id": "503457",
+      "name": "Document Cloud",
+      "cloudProducts": [
+        "503494",
+        "503500",
+        "512699",
+        "616706"
+      ]
+    },
+    "503458": {
+      "id": "503458",
+      "name": "Adobe Services",
+      "cloudProducts": [
+        "503466",
+        "503474",
+        "503479",
+        "503495",
+        "503497",
+        "503498",
+        "503499",
+        "503510",
+        "503512",
+        "503520",
+        "503525",
+        "554089",
+        "558202",
+        "559133",
+        "614000"
+      ]
+    },
+    "503459": {
+      "id": "503459",
+      "name": "Creative Cloud",
+      "cloudProducts": [
+        "503465",
+        "503469",
+        "503471",
+        "503477",
+        "503487",
+        "503492",
+        "503493",
+        "503501",
+        "503502",
+        "503503",
+        "503505",
+        "503506",
+        "503508",
+        "503509",
+        "503511",
+        "503513",
+        "503514",
+        "503517",
+        "503518",
+        "503519",
+        "503521",
+        "503522",
+        "503523",
+        "503524",
+        "503585",
+        "536716",
+        "546687",
+        "572928",
+        "582550"
+      ]
+    },
+    "503460": {
+      "id": "503460",
+      "name": "Adobe Experience Platform",
+      "cloudProducts": [
+        "503462",
+        "503463",
+        "503481",
+        "503482",
+        "568624"
+      ]
+    },
+    "503461": {
+      "id": "503461",
+      "name": "CX Enterprise",
+      "cloudProducts": [
+        "503464",
+        "503467",
+        "503468",
+        "503470",
+        "503473",
+        "503475",
+        "503476",
+        "503478",
+        "503480",
+        "503484",
+        "503485",
+        "503486",
+        "503488",
+        "503489",
+        "503490",
+        "503491",
+        "533248",
+        "552633",
+        "554521",
+        "582032",
+        "594942",
+        "595270",
+        "622227"
+      ]
+    }
+  },
+  "products": {
+    "503462": {
+      "id": "503462",
+      "name": "Data Foundation"
+    },
+    "503463": {
+      "id": "503463",
+      "name": "Data Science Workspace"
+    },
+    "503464": {
+      "id": "503464",
+      "name": "CX Enterprise Home"
+    },
+    "503465": {
+      "id": "503465",
+      "name": "Adobe Express"
+    },
+    "503466": {
+      "id": "503466",
+      "name": "Administrative Consoles"
+    },
+    "503467": {
+      "id": "503467",
+      "name": "Adobe Analytics"
+    },
+    "503468": {
+      "id": "503468",
+      "name": "Adobe Advertising"
+    },
+    "503469": {
+      "id": "503469",
+      "name": "Fresco"
+    },
+    "503470": {
+      "id": "503470",
+      "name": "Adobe Experience Manager"
+    },
+    "503471": {
+      "id": "503471",
+      "name": "Color"
+    },
+    "503473": {
+      "id": "503473",
+      "name": "Adobe Commerce"
+    },
+    "503474": {
+      "id": "503474",
+      "name": "Adobe Connect"
+    },
+    "503475": {
+      "id": "503475",
+      "name": "Adobe Campaign"
+    },
+    "503476": {
+      "id": "503476",
+      "name": "Adobe Target"
+    },
+    "503477": {
+      "id": "503477",
+      "name": "XD"
+    },
+    "503478": {
+      "id": "503478",
+      "name": "Adobe Primetime"
+    },
+    "503479": {
+      "id": "503479",
+      "name": "Experience League"
+    },
+    "503480": {
+      "id": "503480",
+      "name": "Intelligent Services"
+    },
+    "503481": {
+      "id": "503481",
+      "name": "Platform Core Services"
+    },
+    "503482": {
+      "id": "503482",
+      "name": "Query Service"
+    },
+    "503484": {
+      "id": "503484",
+      "name": "Cross-Cloud Capabilities"
+    },
+    "503485": {
+      "id": "503485",
+      "name": "Customer Journey Analytics"
+    },
+    "503486": {
+      "id": "503486",
+      "name": "Adobe Audience Manager"
+    },
+    "503487": {
+      "id": "503487",
+      "name": "Lightroom"
+    },
+    "503488": {
+      "id": "503488",
+      "name": "Adobe Journey Optimizer"
+    },
+    "503489": {
+      "id": "503489",
+      "name": "Adobe Experience Manager as a Cloud Service"
+    },
+    "503490": {
+      "id": "503490",
+      "name": "Adobe Workfront"
+    },
+    "503491": {
+      "id": "503491",
+      "name": "Adobe Marketo Engage"
+    },
+    "503492": {
+      "id": "503492",
+      "name": "Creative Cloud Applications"
+    },
+    "503493": {
+      "id": "503493",
+      "name": "Photoshop"
+    },
+    "503494": {
+      "id": "503494",
+      "name": "Adobe Acrobat Sign"
+    },
+    "503495": {
+      "id": "503495",
+      "name": "Adobe Developer Platform"
+    },
+    "503497": {
+      "id": "503497",
+      "name": "Adobe Reseller Console"
+    },
+    "503498": {
+      "id": "503498",
+      "name": "Adobe Account Management"
+    },
+    "503499": {
+      "id": "503499",
+      "name": "Invite Accept"
+    },
+    "503500": {
+      "id": "503500",
+      "name": "Acrobat Services"
+    },
+    "503501": {
+      "id": "503501",
+      "name": "Adobe Fonts"
+    },
+    "503502": {
+      "id": "503502",
+      "name": "InDesign"
+    },
+    "503503": {
+      "id": "503503",
+      "name": "Dimension"
+    },
+    "503505": {
+      "id": "503505",
+      "name": "Creative Cloud Sharing and Commenting"
+    },
+    "503506": {
+      "id": "503506",
+      "name": "Premiere Rush"
+    },
+    "503508": {
+      "id": "503508",
+      "name": "CC Community"
+    },
+    "503509": {
+      "id": "503509",
+      "name": "Premiere Pro"
+    },
+    "503510": {
+      "id": "503510",
+      "name": "Adobe Support"
+    },
+    "503511": {
+      "id": "503511",
+      "name": "Aero"
+    },
+    "503512": {
+      "id": "503512",
+      "name": "Adobe Image Service"
+    },
+    "503513": {
+      "id": "503513",
+      "name": "Creative Cloud Libraries"
+    },
+    "503514": {
+      "id": "503514",
+      "name": "Adobe Live"
+    },
+    "503517": {
+      "id": "503517",
+      "name": "Creative Cloud Notifications"
+    },
+    "503518": {
+      "id": "503518",
+      "name": "Substance"
+    },
+    "503519": {
+      "id": "503519",
+      "name": "Capture"
+    },
+    "503520": {
+      "id": "503520",
+      "name": "Adobe Learning Manager"
+    },
+    "503521": {
+      "id": "503521",
+      "name": "Creative Cloud Storage"
+    },
+    "503522": {
+      "id": "503522",
+      "name": "Creative Cloud Website"
+    },
+    "503523": {
+      "id": "503523",
+      "name": "Creative Cloud Sync"
+    },
+    "503524": {
+      "id": "503524",
+      "name": "Illustrator"
+    },
+    "503525": {
+      "id": "503525",
+      "name": "Adobe Sign In"
+    },
+    "503585": {
+      "id": "503585",
+      "name": "Mixamo"
+    },
+    "512699": {
+      "id": "512699",
+      "name": "Acrobat"
+    },
+    "533248": {
+      "id": "533248",
+      "name": "Real-Time CDP"
+    },
+    "536716": {
+      "id": "536716",
+      "name": "Firefly"
+    },
+    "546687": {
+      "id": "546687",
+      "name": "Adobe Bridge"
+    },
+    "552633": {
+      "id": "552633",
+      "name": "Adobe Journey Optimizer B2B"
+    },
+    "554089": {
+      "id": "554089",
+      "name": "Status Service Probe"
+    },
+    "554521": {
+      "id": "554521",
+      "name": "GenStudio for Performance Marketing"
+    },
+    "558202": {
+      "id": "558202",
+      "name": "Adobe Customer Support"
+    },
+    "559133": {
+      "id": "559133",
+      "name": "Content Authenticity"
+    },
+    "568624": {
+      "id": "568624",
+      "name": "AI Assistant"
+    },
+    "572928": {
+      "id": "572928",
+      "name": "Adobe InDesign API"
+    },
+    "582032": {
+      "id": "582032",
+      "name": "Adobe Sites Optimizer"
+    },
+    "582550": {
+      "id": "582550",
+      "name": "Digital Video & Audio"
+    },
+    "594942": {
+      "id": "594942",
+      "name": "Brand Concierge"
+    },
+    "595270": {
+      "id": "595270",
+      "name": "Adobe Brand Visibility"
+    },
+    "614000": {
+      "id": "614000",
+      "name": "Adobe Commerce Partner API"
+    },
+    "616706": {
+      "id": "616706",
+      "name": "Knowledge Base in Adobe Acrobat"
+    },
+    "622227": {
+      "id": "622227",
+      "name": "CX Enterprise Coworker"
+    }
+  }
+}

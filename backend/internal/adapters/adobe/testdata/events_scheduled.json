@@ -1,0 +1,183 @@
+{
+  "incidentEvent": {
+    "incidents": {},
+    "messages": {
+      "en": {}
+    }
+  },
+  "maintenanceEvent": {
+    "maintenance": {
+      "CHG006895761": {
+        "id": "CHG006895761",
+        "status": "Scheduled",
+        "cmrStatus": "Scheduled",
+        "scheduledDate": 1796683496,
+        "startedOn": 0,
+        "completedOn": 0,
+        "type": "Normal",
+        "reminderDate": [
+          0
+        ],
+        "clouds": {
+          "503459": {
+            "id": "503459",
+            "name": "Creative Cloud",
+            "cloudProducts": [
+              "503487"
+            ]
+          }
+        },
+        "products": {
+          "503487": {
+            "id": "503487",
+            "name": "Lightroom",
+            "history": {
+              "1796683496": {
+                "id": "COM0099503",
+                "status": "Scheduled",
+                "cmrStatus": "Scheduled",
+                "messageType": "Canned",
+                "messageTime": 1796683496,
+                "customerImpact": "Medium",
+                "operationsImpact": "Performance",
+                "messageToken": "message.CM0004062",
+                "titleToken": "title.CM0004062",
+                "serviceImpact": {
+                  "productOfferings": [
+                    "512701",
+                    "512703"
+                  ],
+                  "productServices": [
+                    "115",
+                    "522121",
+                    "566745"
+                  ]
+                },
+                "locationImpact": {
+                  "serviceEnvironments": [
+                    "511879",
+                    "522128",
+                    "566746"
+                  ],
+                  "serviceRegions": [
+                    "Americas"
+                  ]
+                },
+                "showEnvironment": false,
+                "scheduledDate": 0,
+                "startedOn": 0,
+                "completedOn": 0
+              }
+            }
+          }
+        },
+        "offerings": {
+          "512701": {
+            "id": "512701",
+            "name": "Lightroom Mobile",
+            "productServices": [
+              "115",
+              "522121"
+            ]
+          },
+          "512703": {
+            "id": "512703",
+            "name": "Lightroom Web",
+            "productServices": [
+              "566745"
+            ]
+          }
+        },
+        "services": {
+          "115": {
+            "id": "115",
+            "name": "Lightroom Mobile Android",
+            "serviceEnvironments": [
+              "511879"
+            ]
+          },
+          "522121": {
+            "id": "522121",
+            "name": "Lightroom Mobile iOS",
+            "serviceEnvironments": [
+              "522128"
+            ]
+          },
+          "566745": {
+            "id": "566745",
+            "name": "Lightroom Web",
+            "serviceEnvironments": [
+              "566746"
+            ]
+          }
+        },
+        "environments": {
+          "511879": {
+            "id": "511879",
+            "name": "Adobe Lightroom for mobile (AWS - VA6 - Prod)",
+            "serviceRegions": [
+              "Americas"
+            ]
+          },
+          "522128": {
+            "id": "522128",
+            "name": "Lightroom Mobile iOS (AWS - VA6 - Prod)",
+            "serviceRegions": [
+              "Americas"
+            ]
+          },
+          "566746": {
+            "id": "566746",
+            "name": "Lightroom Web (AWS - OR2 - Prod)",
+            "serviceRegions": [
+              "Americas"
+            ]
+          }
+        },
+        "regions": {
+          "Americas": {
+            "id": "Americas",
+            "name": "Americas"
+          }
+        }
+      }
+    },
+    "messages": {
+      "en": {
+        "message.CM0004062": {
+          "token": "message.CM0004062",
+          "textMessage": "We’ve scheduled maintenance to improve our services. You may experience slow performance during the maintenance period."
+        },
+        "message.CM0004065": {
+          "token": "message.CM0004065",
+          "textMessage": "We’ve scheduled maintenance to improve our services. You may experience slow performance during the maintenance period."
+        },
+        "message.CM0004071": {
+          "token": "message.CM0004071",
+          "textMessage": "We’ve begun maintenance to improve our services. You may experience slow performance during the maintenance period."
+        },
+        "message.CM0004076": {
+          "token": "message.CM0004076",
+          "textMessage": "We’ve canceled maintenance planned for {startDateTime} - {endDateTime}"
+        },
+        "title.CM0004062": {
+          "token": "title.CM0004062",
+          "textMessage": "We’ve scheduled a maintenance"
+        },
+        "title.CM0004065": {
+          "token": "title.CM0004065",
+          "textMessage": "Reminder:  Upcoming maintenance"
+        },
+        "title.CM0004071": {
+          "token": "title.CM0004071",
+          "textMessage": "We’ve started a maintenance"
+        },
+        "title.CM0004076": {
+          "token": "title.CM0004076",
+          "textMessage": "We’ve canceled a maintenance"
+        }
+      }
+    }
+  },
+  "globalCommEvent": {}
+}
