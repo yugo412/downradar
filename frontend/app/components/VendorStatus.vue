@@ -500,6 +500,7 @@ watch(
     historyDateError.value = ''
     historyLoading.value = Boolean(nextDate)
     datePickerOpen.value = false
+    collapsedGroups.value = {}
     if (isMonitor.value && tab.value === 'incidents') {
       selectTab('components')
     }
@@ -619,6 +620,29 @@ function groupIcon(name: string): string {
   if (/sec|iam|auth|key|guard|ident|access/.test(value)) return 'shield'
   if (/mgmt|management|monitor|observ|log|metric|billing|account/.test(value)) return 'sliders'
   return 'server'
+}
+
+// Group headers toggle their rows. Every group starts open; the state is kept
+// per group key and only applied when the group is not being filtered, so a
+// match inside a previously collapsed group is still shown.
+const collapsedGroups = ref<Record<string, boolean>>({})
+
+function groupIsOpen(key: string): boolean {
+  if (filteringComponents.value) return true
+  return !collapsedGroups.value[key]
+}
+
+// A group key carries the group name, which may hold spaces and punctuation an
+// id cannot, so the header and row ids are built from a cleaned key.
+function groupDomId(key: string): string {
+  return `group-${key.replace(/[^a-zA-Z0-9_-]+/g, '-')}`
+}
+
+function toggleGroup(key: string) {
+  collapsedGroups.value = {
+    ...collapsedGroups.value,
+    [key]: !collapsedGroups.value[key],
+  }
 }
 
 // A vendor that reports component groups gets a heading row per group, in the
@@ -966,7 +990,7 @@ function eventIcon(status: string): string {
               :key="section.key"
               class="component-group"
               :class="{ 'border-t border-base-300/70': sectionIndex > 0 }"
-              :aria-labelledby="section.name ? `group-${section.key}-title` : undefined"
+              :aria-labelledby="section.name ? `${groupDomId(section.key)}-title` : undefined"
             >
               <div
                 v-if="section.name"
@@ -985,10 +1009,23 @@ function eventIcon(status: string): string {
                   </span>
                   <div class="min-w-0">
                     <h3
-                      :id="`group-${section.key}-title`"
+                      :id="`${groupDomId(section.key)}-title`"
                       class="text-sm font-bold tracking-tight"
                     >
-                      {{ section.name }}
+                      <button
+                        type="button"
+                        class="group flex w-full items-center gap-1.5 text-left transition-colors hover:text-primary"
+                        :aria-expanded="groupIsOpen(section.key)"
+                        :aria-controls="`${groupDomId(section.key)}-rows`"
+                        @click="toggleGroup(section.key)"
+                      >
+                        <AppIcon
+                          name="chevron-down"
+                          class="size-3.5 shrink-0 text-base-content/35 transition-transform group-hover:text-primary"
+                          :class="groupIsOpen(section.key) ? '' : '-rotate-90'"
+                        />
+                        <span>{{ section.name }}</span>
+                      </button>
                     </h3>
                     <p class="mt-0.5 text-[11px] text-base-content/40">
                       {{ groupBreakdown(section) }}
@@ -1010,7 +1047,11 @@ function eventIcon(status: string): string {
                 </div>
               </div>
 
-              <div class="overflow-x-auto">
+              <div
+                v-show="!section.name || groupIsOpen(section.key)"
+                :id="section.name ? `${groupDomId(section.key)}-rows` : undefined"
+                class="overflow-x-auto"
+              >
                 <table class="components-table">
                   <thead>
                     <tr>
