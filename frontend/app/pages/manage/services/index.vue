@@ -413,8 +413,9 @@ function canPurge(service: AdminService) {
 }
 
 // Every name in this list opens the signed in view, which is where the fetch log
-// and the components are, and which exists for a row at any stage. The public
-// page is one click further on from there.
+// and the components are, and which exists for a row at any stage. The slug under
+// it opens the public page in a new tab instead, so a look at what visitors see
+// does not cost the editor.
 function detailLink(service: AdminService) {
   return `/manage/services/${service.slug}`
 }
@@ -942,9 +943,16 @@ async function onSaved() {
                     >
                       {{ s.name }}
                     </NuxtLink>
-                    <p class="mt-0.5 truncate font-mono text-[11px] text-base-content/40">
-                      /{{ s.slug }}
-                    </p>
+                    <NuxtLink
+                      :to="`/${s.slug}`"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      class="mt-0.5 flex w-fit max-w-full items-center gap-1 font-mono text-[11px] text-base-content/40 transition-colors hover:text-primary hover:underline"
+                      :title="`Open /${s.slug} in a new tab`"
+                    >
+                      <span class="truncate">/{{ s.slug }}</span>
+                      <AppIcon name="external" class="size-3 shrink-0" />
+                    </NuxtLink>
                     <div class="mt-1 flex flex-wrap items-center gap-1">
                       <span v-if="s.kind === 'monitor'" class="badge badge-soft badge-info badge-xs">
                         Monitor
