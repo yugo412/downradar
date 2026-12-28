@@ -15,6 +15,7 @@ import (
 	"downradar.info/backend/internal/auth"
 	"downradar.info/backend/internal/catalog"
 	"downradar.info/backend/internal/detect"
+	"downradar.info/backend/internal/live"
 	"downradar.info/backend/internal/store"
 )
 
@@ -334,6 +335,15 @@ func (h *handlers) pinService(w http.ResponseWriter, r *http.Request) {
 	}
 
 	h.log.Info("service pin changed", "slug", current.Slug, "pinned", *body.Pinned, "by", h.user(r).Email)
+
+	// A pin is a row the board highlights, so an open page is told at once
+	// rather than at the next poll.
+	if h.live != nil {
+		if summary, err := h.store.VendorSummaryByID(r.Context(), current.ID); err == nil {
+			h.live.Publish(live.Event{Type: "vendor", Slug: summary.Slug, Vendor: summary})
+		}
+	}
+
 	writeJSON(w, http.StatusOK, map[string]any{"slug": current.Slug, "pinned": *body.Pinned})
 }
 

@@ -150,6 +150,61 @@ const {
 
 const vendors = computed(() => data.value?.vendors ?? [])
 
+/* ---------- Live updates ---------- */
+
+// The socket carries each vendor the pollers write. The pulse, pinned rows, the
+// active incident list and the search hints all read the same array, so one
+// replacement updates them together without a reload.
+const incidentRefresh = ref<ReturnType<typeof setTimeout> | undefined>(undefined)
+
+function applyLiveVendor(summary: Vendor, statusChanged: boolean) {
+  const current = data.value
+  if (!current) return
+
+  const index = current.vendors.findIndex((vendor) => vendor.slug === summary.slug)
+  if (index >= 0) {
+    // The event carries the whole public row, so it replaces the one on the
+    // page: a pin the poll cleared is false here and has to disappear too.
+    current.vendors[index] = summary
+  } else {
+    // A service published while the page is open joins the board here.
+    current.vendors.push(summary)
+  }
+  data.value = { vendors: current.vendors, count: current.vendors.length }
+
+  // Incidents live on the detail, so a status change is the only event that can
+  // add or resolve one. A burst of polls is folded into one read.
+  if (statusChanged) scheduleIncidentRefresh()
+}
+
+function scheduleIncidentRefresh() {
+  clearTimeout(incidentRefresh.value)
+  incidentRefresh.value = setTimeout(() => {
+    incidentRefresh.value = undefined
+    // The incident rows are picked from the change feed, so the feed is read
+    // first and the details after it, in that order.
+    void refreshChanges().then(() => refreshIncidents())
+  }, 1500)
+}
+
+async function resync() {
+  await Promise.all([refresh(), refreshChanges()])
+  await refreshIncidents()
+}
+
+const {
+  connected: liveConnected,
+  unavailable: liveUnavailable,
+} = useLiveFeed((event) => {
+  if (event.type === 'vendor' && event.vendor) {
+    applyLiveVendor(event.vendor, Boolean(event.statusChanged))
+    return
+  }
+  if (event.type === 'resync') void resync()
+})
+
+onBeforeUnmount(() => clearTimeout(incidentRefresh.value))
+
 // The pulse counts the same list the cards do. Maintenance is kept apart from
 // operational because a planned window is not a healthy reading, and unknown is
 // kept apart from an outage because no reading is not the same as a bad one.
@@ -940,7 +995,15 @@ useSeoMeta({
                   <span class="live-dot live-dot-sm" aria-hidden="true"></span>
                   Last poll <LiveAgo :at="latestPollAt" />
                 </span>
+                <span
+                  v-if="liveConnected"
+                  class="inline-flex items-center gap-1 text-[11px] font-semibold text-success"
+                  title="New poll results appear here as they arrive"
+                >
+                  Live
+                </span>
                 <button
+                  v-else-if="liveUnavailable"
                   type="button"
                   class="btn btn-text btn-xs h-7 gap-1 px-2 text-[11px] font-semibold text-primary"
                   :disabled="refreshing"

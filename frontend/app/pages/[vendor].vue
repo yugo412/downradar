@@ -36,6 +36,41 @@ if (error.value?.statusCode === 404) {
 
 const isMonitor = computed(() => vendor.value?.kind === 'monitor')
 
+/* ---------- Live updates ---------- */
+
+// A poll of this service is one row in the feed. The detail is read again a
+// moment later so the components, incidents and summary all come from the same
+// stored state, and a burst of polls costs one read.
+const liveRefresh = ref<ReturnType<typeof setTimeout> | undefined>(undefined)
+const refreshingLive = ref(false)
+
+async function refreshDetail() {
+  if (refreshingLive.value) return
+  refreshingLive.value = true
+  try {
+    await refresh()
+  } finally {
+    refreshingLive.value = false
+  }
+}
+
+const {
+  connected: liveConnected,
+  unavailable: liveUnavailable,
+} = useLiveFeed((event) => {
+  if (event.type === 'vendor' && event.slug === slug.value) {
+    clearTimeout(liveRefresh.value)
+    liveRefresh.value = setTimeout(() => {
+      liveRefresh.value = undefined
+      void refreshDetail()
+    }, 700)
+    return
+  }
+  if (event.type === 'resync') void refreshDetail()
+})
+
+onBeforeUnmount(() => clearTimeout(liveRefresh.value))
+
 // The public payload does not carry an owner id, so a signed-in owner asks for
 // their own management row. It says whether the check URLs are theirs to see and
 // which actions the page may offer them.
@@ -555,7 +590,30 @@ if (vendor.value) {
             <div class="mt-1 text-2xl font-bold tracking-tight">
               <LiveAgo :at="vendor.lastPolledAt" />
             </div>
-            <div class="mt-0.5 text-xs text-base-content/45">{{ pollNote }}</div>
+            <div class="mt-0.5 flex items-center justify-between gap-2 text-xs text-base-content/45">
+              <span>{{ pollNote }}</span>
+              <span
+                v-if="liveConnected"
+                class="inline-flex shrink-0 items-center gap-1 text-[11px] font-semibold text-success"
+                title="New poll results appear here as they arrive"
+              >
+                Live
+              </span>
+              <button
+                v-else-if="liveUnavailable"
+                type="button"
+                class="btn btn-text btn-xs h-6 shrink-0 gap-1 px-1.5 text-[11px] font-semibold text-primary"
+                :disabled="refreshingLive"
+                @click="refreshDetail"
+              >
+                <AppIcon
+                  name="refresh"
+                  class="size-3"
+                  :class="{ 'animate-spin': refreshingLive }"
+                />
+                Refresh
+              </button>
+            </div>
           </div>
         </section>
 

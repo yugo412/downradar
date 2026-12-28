@@ -22,6 +22,7 @@ import (
 	"downradar.info/backend/internal/failures"
 	"downradar.info/backend/internal/healthcheck"
 	"downradar.info/backend/internal/httpapi"
+	"downradar.info/backend/internal/live"
 	"downradar.info/backend/internal/mail"
 	"downradar.info/backend/internal/monitors"
 	"downradar.info/backend/internal/notify"
@@ -107,6 +108,13 @@ func run() error {
 
 	p := poller.New(st, cat, cfg.PollConcurrency, cfg.PollTick, log)
 	p.WithFailureTracker(newFailureTracker(cfg, redisClient, log))
+
+	// One feed per process carries every polling result to the pages that are
+	// open. The hub only fans out what the pollers publish; a database write and
+	// the event that follows it are separate steps and the page re-reads its
+	// rows either way, so a missed event costs freshness, not correctness.
+	liveHub := live.New(log)
+	p.WithLive(liveHub)
 	if summaries := newSummaryGenerator(cfg, st, log); summaries != nil {
 		p.WithSummarizer(summaries)
 		go summaries.Run(ctx)
@@ -120,6 +128,7 @@ func run() error {
 
 	monitorChecks := checks.DefaultRegistry(outbound.NewClient(outbound.Options{}))
 	monitorRunner := monitors.New(st, monitorChecks, cfg.MonitorConcurrency, cfg.MonitorTick, log)
+	monitorRunner.WithLive(liveHub)
 	go monitorRunner.Run(ctx)
 
 	var accountMailer *account.Mailer
@@ -212,6 +221,7 @@ func run() error {
 			AccountMailer:           accountMailer,
 			ContactMailer:           contactMailer,
 			Notifier:                notifier,
+			Live:                    liveHub,
 			SessionCookie:           cfg.SessionCookie,
 			SessionTTL:              cfg.SessionTTL,
 			SessionCookieSecure:     cfg.SessionCookieSecure,

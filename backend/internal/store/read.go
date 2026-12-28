@@ -161,6 +161,58 @@ func scanVendorSummaries(rows pgx.Rows) ([]VendorSummary, error) {
 	return out, rows.Err()
 }
 
+// VendorSummaryByID is the public list row of one service. The live feed sends
+// it with each poll so an open page can replace its copy of that row without
+// asking for the whole catalogue, and the poller reads exactly one row per poll
+// rather than listing the site.
+func (s *Store) VendorSummaryByID(ctx context.Context, serviceID int64) (*VendorSummary, error) {
+	rows, err := s.pool.Query(ctx, `
+		select s.slug,
+		       s.name,
+		       coalesce(s.url, ''),
+		       coalesce(s.category, ''),
+		       coalesce(s.region, ''),
+		       coalesce(s.logo_url, ''),
+		       coalesce(ss.status, 'unknown'),
+		       ss.changed_at,
+		       s.last_polled_at,
+		       coalesce(agg.total, 0),
+		       coalesce(agg.degraded, 0),
+		       s.pinned_at is not null,
+		       s.kind,
+		       case when s.kind = $2 then coalesce(u.name, '') else '' end,
+		       case when s.kind = $2 then s.poll_interval_seconds else 0 end,
+		       s.aliases,
+		       coalesce(g.slug, ''),
+		       coalesce(g.name, '')
+		from services s
+		left join users u on u.id = s.owner_id
+		left join service_groups g on g.id = s.group_id
+		left join service_state ss on ss.service_id = s.id
+		left join lateral (
+			select count(*) as total,
+			       count(*) filter (where cs.status <> 'ok') as degraded
+			from components c
+			join component_state cs on cs.component_id = c.id
+			where c.service_id = s.id and c.active and not c.hidden
+		) agg on true
+		where s.id = $1 and s.active and s.status = 'published' and s.visibility = 'public'`,
+		serviceID, ServiceKindMonitor)
+	if err != nil {
+		return nil, fmt.Errorf("read: vendor summary: %w", err)
+	}
+	defer rows.Close()
+
+	list, err := scanVendorSummaries(rows)
+	if err != nil {
+		return nil, err
+	}
+	if len(list) == 0 {
+		return nil, ErrNotFound
+	}
+	return &list[0], nil
+}
+
 // OwnedVendors is the public list shape, scoped to the published services of one
 // person. The dashboard adds them for a signed in visitor in the browser, so the
 // cached page stays public.

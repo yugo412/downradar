@@ -2,6 +2,7 @@ package poller
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"math/rand/v2"
@@ -13,6 +14,7 @@ import (
 	"downradar.info/backend/internal/catalog"
 	"downradar.info/backend/internal/detect"
 	"downradar.info/backend/internal/failures"
+	"downradar.info/backend/internal/live"
 	"downradar.info/backend/internal/store"
 )
 
@@ -34,6 +36,7 @@ type Poller struct {
 	detector    *detect.Detector
 	summarizer  Summarizer
 	failures    failures.Tracker
+	live        *live.Hub
 	concurrency int
 	tick        time.Duration
 	log         *slog.Logger
@@ -68,6 +71,13 @@ func (p *Poller) WithSummarizer(s Summarizer) *Poller {
 // a working poll, which is what it did before the streak existed.
 func (p *Poller) WithFailureTracker(t failures.Tracker) *Poller {
 	p.failures = t
+	return p
+}
+
+// WithLive turns on the feed the open pages read. Without a hub the poller
+// stores its results exactly as before and no socket is told about them.
+func (p *Poller) WithLive(hub *live.Hub) *Poller {
+	p.live = hub
 	return p
 }
 
@@ -197,6 +207,7 @@ func (p *Poller) detectOne(ctx context.Context, row store.DetectRow) {
 			"vendor", row.Slug, "profile", match.Profile, "error", err)
 		return
 	}
+	p.publishVendor(ctx, row.ID, row.Slug, true)
 	p.refreshSummary(row.ID, row.Slug)
 }
 
@@ -324,6 +335,7 @@ func (p *Poller) pollOne(ctx context.Context, j job) {
 	}
 
 	p.clearPollFailures(ctx, j.row.ID, j.target.Slug)
+	p.publishVendor(ctx, j.row.ID, j.target.Slug, changed)
 	p.refreshSummary(j.row.ID, j.target.Slug)
 
 	if changed {
@@ -412,4 +424,29 @@ func (p *Poller) refreshSummary(serviceID int64, slug string) {
 		return
 	}
 	p.summarizer.Enqueue(serviceID, slug)
+}
+
+// publishVendor tells the open pages what the poll just stored. The row is read
+// back instead of being assembled from the report because a page shows the
+// counts the database holds, and because the poll itself can clear a pin: that
+// change has to reach the pinned list too.
+func (p *Poller) publishVendor(ctx context.Context, serviceID int64, slug string, statusChanged bool) {
+	if p.live == nil {
+		return
+	}
+	summary, err := p.store.VendorSummaryByID(ctx, serviceID)
+	if err != nil {
+		// A row that is no longer published has nothing to show, which is a
+		// normal end rather than a failure worth a warning per poll.
+		if !errors.Is(err, store.ErrNotFound) {
+			p.log.Warn("failed to read the vendor for the live feed", "vendor", slug, "error", err)
+		}
+		return
+	}
+	p.live.Publish(live.Event{
+		Type:          "vendor",
+		Slug:          summary.Slug,
+		StatusChanged: statusChanged,
+		Vendor:        summary,
+	})
 }

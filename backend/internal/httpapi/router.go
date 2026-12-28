@@ -1,11 +1,13 @@
 package httpapi
 
 import (
+	"bufio"
 	"crypto/subtle"
 	"encoding/json"
 	"errors"
 	"io"
 	"log/slog"
+	"net"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -22,6 +24,7 @@ import (
 	"downradar.info/backend/internal/contact"
 	"downradar.info/backend/internal/detect"
 	"downradar.info/backend/internal/healthcheck"
+	"downradar.info/backend/internal/live"
 	statusmcp "downradar.info/backend/internal/mcp"
 	"downradar.info/backend/internal/notify"
 	"downradar.info/backend/internal/oauth"
@@ -36,6 +39,7 @@ type handlers struct {
 	accountMailer   *account.Mailer
 	contactMailer   *contact.Mailer
 	notifier        *notify.Notifier
+	live            *live.Hub
 	providers       map[string]oauth.Provider
 	slack           SlackApp
 	discord         DiscordApp
@@ -96,11 +100,14 @@ type Options struct {
 	AccountMailer           *account.Mailer
 	ContactMailer           *contact.Mailer
 	Notifier                *notify.Notifier
-	SessionCookie           string
-	SessionTTL              time.Duration
-	SessionCookieSecure     bool
-	AlertsEnabled           bool
-	TelegramEnabled         bool
+	// Live is the feed the pollers publish to. Without a hub the route answers
+	// 503 and the pages keep their refresh control.
+	Live                *live.Hub
+	SessionCookie       string
+	SessionTTL          time.Duration
+	SessionCookieSecure bool
+	AlertsEnabled       bool
+	TelegramEnabled     bool
 	// HealthMailer sends the one real delivery the staff healthcheck page
 	// tries. It is the SMTP transport the rest of the site uses; nil means
 	// SMTP_ADDR is not set, which the check reports as a failure.
@@ -174,6 +181,7 @@ func NewRouter(st *store.Store, log *slog.Logger, opts Options) http.Handler {
 		accountMailer:   opts.AccountMailer,
 		contactMailer:   opts.ContactMailer,
 		notifier:        opts.Notifier,
+		live:            opts.Live,
 		providers:       opts.Providers,
 		slack:           opts.Slack,
 		discord:         opts.Discord,
@@ -203,6 +211,11 @@ func NewRouter(st *store.Store, log *slog.Logger, opts Options) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", h.health)
 	mux.HandleFunc("GET /api/v1/stats", h.stats)
+
+	// The live feed is one long-lived socket per page, not a stream of requests,
+	// so it is outside the read budget. The hub's own cap is what protects the
+	// process, and a page that is refused keeps its refresh control.
+	mux.HandleFunc("GET /api/v1/live", h.liveEndpoint)
 
 	// MCP is the public catalogue under another shape. It shares the read budget
 	// and is deliberately not exempted for the site's own proxy: the caller's
@@ -738,6 +751,16 @@ type statusRecorder struct {
 func (s *statusRecorder) WriteHeader(code int) {
 	s.status = code
 	s.ResponseWriter.WriteHeader(code)
+}
+
+// Hijack passes the connection to the live socket. The wrapper would otherwise
+// hide the underlying writer's upgrade path from the WebSocket library.
+func (s *statusRecorder) Hijack() (net.Conn, *bufio.ReadWriter, error) {
+	hijacker, ok := s.ResponseWriter.(http.Hijacker)
+	if !ok {
+		return nil, nil, errors.New("the response writer cannot be hijacked")
+	}
+	return hijacker.Hijack()
 }
 
 func requestLogger(log *slog.Logger, next http.Handler) http.Handler {
