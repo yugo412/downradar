@@ -128,7 +128,14 @@ const serviceLinks = [
   { label: 'Profiles', to: '/manage/services/profiles', icon: 'code' },
 ]
 
-const toolLinks = [{ label: 'Broadcast notification', to: '/tools', icon: 'mail' }]
+// The tools menu is staff's, because the healthcheck belongs to both staff
+// roles. Broadcasting stays admin's, so that entry is only in the list for one.
+const toolLinks = computed(() => [
+  ...(isAdmin.value
+    ? [{ label: 'Broadcast notification', to: '/tools', icon: 'mail' }]
+    : []),
+  { label: 'Healthcheck', to: '/tools/healthcheck', icon: 'activity' },
+])
 
 const accountLinks = [
   { label: 'Edit profile', to: '/account/profile', icon: 'users' },
@@ -217,7 +224,7 @@ async function onSignOut() {
                     </ul>
                   </div>
 
-                  <div v-if="isAdmin" class="relative">
+                  <div v-if="canManageServices" class="relative">
                     <button
                       type="button"
                       class="nav-link"
@@ -481,7 +488,7 @@ async function onSignOut() {
                     </NuxtLink>
                   </template>
 
-                  <template v-if="isAdmin">
+                  <template v-if="canManageServices">
                     <p
                       class="flex h-8 items-center px-2 text-[10px] font-bold tracking-[0.12em] text-base-content/35 uppercase"
                     >

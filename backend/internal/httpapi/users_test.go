@@ -95,11 +95,20 @@ func tokenRune(r rune) bool {
 	return false
 }
 
+// testRouterWithMail is the dev site with the mail transport replaced by a spy,
+// so a test can follow what the site sent: a sign in link, an alert, a
+// healthcheck delivery.
 func testRouterWithMail(t *testing.T) (*store.Store, http.Handler, *mailSpy) {
 	t.Helper()
 
 	return testRouterWithOptions(t, nil)
 }
+
+// okPinger answers the healthcheck page's Redis ping. A test that needs the
+// cache to be down passes a pinger of its own.
+type okPinger struct{}
+
+func (okPinger) Ping(ctx context.Context) error { return nil }
 
 // testRouterWithOptions is the same router with one thing turned on for one
 // test, such as a chat service pointed at a receiver the test runs.
@@ -159,6 +168,8 @@ func testRouterWithDSN(t *testing.T, dsn string, tune func(*Options)) (*store.St
 		PasswordBurst:       1000,
 		SessionCookieSecure: false,
 		AlertsEnabled:       true,
+		HealthMailer:        spy,
+		HealthRedis:         okPinger{},
 	}
 	if tune != nil {
 		tune(&opts)

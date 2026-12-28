@@ -21,6 +21,7 @@ import (
 	"downradar.info/backend/internal/catalog"
 	"downradar.info/backend/internal/contact"
 	"downradar.info/backend/internal/detect"
+	"downradar.info/backend/internal/healthcheck"
 	statusmcp "downradar.info/backend/internal/mcp"
 	"downradar.info/backend/internal/notify"
 	"downradar.info/backend/internal/oauth"
@@ -55,6 +56,8 @@ type handlers struct {
 	sessionSecure   bool
 	alertsEnabled   bool
 	telegramEnabled bool
+	healthMailer    healthcheck.Sender
+	healthRedis     healthcheck.Pinger
 	alertLimit      int
 	dummyHash       string
 }
@@ -98,6 +101,13 @@ type Options struct {
 	SessionCookieSecure     bool
 	AlertsEnabled           bool
 	TelegramEnabled         bool
+	// HealthMailer sends the one real delivery the staff healthcheck page
+	// tries. It is the SMTP transport the rest of the site uses; nil means
+	// SMTP_ADDR is not set, which the check reports as a failure.
+	HealthMailer healthcheck.Sender
+	// HealthRedis is the cache the api requires. The check dials it on every
+	// run; nil means REDIS_URL is not set.
+	HealthRedis healthcheck.Pinger
 	// Providers is every sign in this deployment has credentials for, keyed by
 	// route name. An empty map is a site with no provider sign in, the default.
 	// PublicURL is the site's own address, what the provider sends the browser back to.
@@ -184,6 +194,8 @@ func NewRouter(st *store.Store, log *slog.Logger, opts Options) http.Handler {
 		sessionSecure:   opts.SessionCookieSecure,
 		alertsEnabled:   opts.AlertsEnabled,
 		telegramEnabled: opts.TelegramEnabled,
+		healthMailer:    opts.HealthMailer,
+		healthRedis:     opts.HealthRedis,
 		alertLimit:      alertLimit,
 		dummyHash:       auth.DummyHash(),
 	}
@@ -317,6 +329,11 @@ func NewRouter(st *store.Store, log *slog.Logger, opts Options) http.Handler {
 	// The profiles page reads what services.yaml declares and how many services
 	// run on each profile. Staff only: the picker itself is enough for a subscriber.
 	mux.HandleFunc("GET /api/v1/staff/profiles", h.requireStaff(h.listStaffProfiles))
+
+	// The healthcheck page reads the live state of what the site depends on. It
+	// sends one real message and pings the cache, so the page asks with a POST
+	// and only when somebody presses the button.
+	mux.HandleFunc("POST /api/v1/staff/healthcheck", h.requireStaff(h.staffHealthcheck))
 
 	// Groups collect services under one product. The reading page is public, but
 	// naming, editing and removing a group stay with staff.

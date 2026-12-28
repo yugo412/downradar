@@ -1,0 +1,13 @@
+{{/* The delivery test the staff healthcheck page sends to the address of the
+     person who ran it. Reading it is the proof that the connection and the
+     credentials work; it says nothing about the credentials themselves. */}}
+{{define "healthcheck"}}
+<p style="margin:0 0 16px;">Hello{{if .Name}} {{.Name}}{{end}},</p>
+<p style="margin:0 0 20px;">
+  This is a test message from the staff healthcheck page. If you are reading it, the SMTP
+  connection and the credentials the site sends mail with both work.
+</p>
+<p style="margin:0;font-size:13px;color:#6f6f6f;">
+  Nothing needs to be done with this message, it can be deleted.
+</p>
+{{end}}

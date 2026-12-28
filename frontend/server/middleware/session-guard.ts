@@ -6,7 +6,7 @@
 // closed is the right behaviour when the API cannot be reached.
 const SESSION_PREFIXES = ['/account', '/alerts', '/notifications', '/manage/services']
 const ADMIN_PREFIXES = ['/users', '/tools']
-const STAFF_PREFIXES = ['/alerts/all', '/manage/services/profiles']
+const STAFF_PREFIXES = ['/alerts/all', '/manage/services/profiles', '/tools/healthcheck']
 // The add form is staff's. The group list and each group's own page are public,
 // because service pages link to them.
 const STAFF_PATHS = ['/groups/new']
@@ -23,9 +23,12 @@ export default defineEventHandler(async (event) => {
   const needsSession =
     !PUBLIC_PATHS.some((prefix) => under(path, prefix)) &&
     SESSION_PREFIXES.some((prefix) => under(path, prefix))
-  const needsAdmin = ADMIN_PREFIXES.some((prefix) => under(path, prefix))
+  // Staff wins over the admin prefix it sits under: the tools menu now holds
+  // the healthcheck, which a moderator may run, beside the broadcast only an
+  // admin may send.
   const needsStaff =
     STAFF_PREFIXES.some((prefix) => under(path, prefix)) || STAFF_PATHS.includes(path)
+  const needsAdmin = !needsStaff && ADMIN_PREFIXES.some((prefix) => under(path, prefix))
   if (!needsSession && !needsAdmin && !needsStaff) return
 
   const config = useRuntimeConfig()
