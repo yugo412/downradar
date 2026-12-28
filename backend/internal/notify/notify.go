@@ -320,22 +320,26 @@ type alertData struct {
 	Unsubscribe   string
 }
 
-// badge is a status as the email draws it: the word the site uses for it, and the
-// colours its badge is filled with. They are the theme's state colours, so an
-// email and the page it links to agree about what "Degraded" looks like.
+// badge is a status as the email draws it: the word the site uses for it and the
+// soft badge it fills. The key names the state in the template, so the shell's
+// dark block can swap in the same badge in the other theme; Color is the state's
+// own colour, used for the text and the dot, and Tint is that colour mixed into
+// the card the way the site mixes a badge. They are the theme's state colours, so
+// an email and the page it links to agree about what "Degraded" looks like.
 type badge struct {
+	Key   string
 	Label string
 	Color string
-	Ink   string
+	Tint  string
 }
 
 var badges = map[string]badge{
-	"ok":          {Label: "Operational", Color: "#007f43", Ink: "#ffffff"},
-	"maintenance": {Label: "Maintenance", Color: "#4ba8c0", Ink: "#ffffff"},
-	"degraded":    {Label: "Degraded", Color: "#ee8134", Ink: "#ffffff"},
-	"partial":     {Label: "Partial outage", Color: "#ee8134", Ink: "#ffffff"},
-	"major":       {Label: "Major outage", Color: "#e93f33", Ink: "#ffffff"},
-	"unknown":     {Label: "Unknown", Color: "#eeeeee", Ink: "#161616"},
+	"ok":          {Key: "ok", Label: "Operational", Color: "#009252", Tint: "#eaf4ed"},
+	"maintenance": {Key: "info", Label: "Maintenance", Color: "#008cc2", Tint: "#eaf4f9"},
+	"degraded":    {Key: "warning", Label: "Degraded", Color: "#d6810c", Tint: "#fcf3ea"},
+	"partial":     {Key: "warning", Label: "Partial outage", Color: "#d6810c", Tint: "#fcf3ea"},
+	"major":       {Key: "error", Label: "Major outage", Color: "#e63238", Tint: "#ffedeb"},
+	"unknown":     {Key: "unknown", Label: "Unknown", Color: "#18202b", Tint: "#bec1c5"},
 }
 
 // badgeFor is the wording the site uses for a status, so an email and the page a
@@ -345,5 +349,5 @@ func badgeFor(status string) badge {
 	if b, ok := badges[status]; ok {
 		return b
 	}
-	return badge{Label: status, Color: "#eeeeee", Ink: "#161616"}
+	return badge{Key: "unknown", Label: status, Color: "#18202b", Tint: "#bec1c5"}
 }

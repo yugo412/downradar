@@ -4,19 +4,22 @@
      fetched it. */}}
 {{define "verify"}}
 <p style="margin:0 0 16px;">Hello {{.Name}},</p>
-<p style="margin:0 0 20px;">Confirm this address to finish setting up your account.</p>
+<p style="margin:0 0 20px;line-height:1.65;">
+  Confirm this address to finish setting up your account.
+</p>
 <p style="margin:0 0 20px;">
   <a
     href="{{.URL}}"
-    style="display:inline-block;padding:10px 18px;border-radius:8px;background:#45aeee;color:#020b13;font-weight:600;text-decoration:none;"
+    class="btn"
+    style="display:inline-block;padding:11px 20px;border:1px solid #096aea;border-radius:8px;background-color:#096aea;color:#f7faff;font-size:15px;font-weight:600;line-height:1.2;text-decoration:none;"
     >Confirm my address</a
   >
 </p>
-<p style="margin:0 0 16px;font-size:13px;color:#6f6f6f;">
+<p class="muted" style="margin:0 0 16px;font-size:13px;line-height:1.6;color:#5d6570;">
   If the button does not work, open this link in a browser:<br />
-  <a href="{{.URL}}" style="color:#161616;word-break:break-all;">{{.URL}}</a>
+  <a href="{{.URL}}" class="link" style="color:#096aea;word-break:break-all;">{{.URL}}</a>
 </p>
-<p style="margin:0;font-size:13px;color:#6f6f6f;">
+<p class="muted" style="margin:0;font-size:13px;line-height:1.6;color:#5d6570;">
   Until it is confirmed your account works, but we have no way to know the address is yours.
   If you did not make an account, you can ignore this email.
 </p>

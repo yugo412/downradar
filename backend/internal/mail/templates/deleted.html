@@ -3,16 +3,16 @@
      to sign in to, and none of it can be brought back. */}}
 {{define "deleted"}}
 <p style="margin:0 0 16px;">Hello {{.Name}},</p>
-<p style="margin:0 0 20px;">
+<p style="margin:0 0 16px;line-height:1.65;">
   Your DownRadar account has been deleted. Its alerts, channels, delivery records, limits,
   sessions and sign-in links are gone with it. This cannot be undone. The data
   cannot be restored.
 </p>
-<p style="margin:0 0 20px;">
+<p style="margin:0 0 20px;line-height:1.65;">
   Services you added stay in the catalogue without your name attached.
 </p>
-<p style="margin:0 0 16px;font-size:13px;color:#6f6f6f;">
+<p class="muted" style="margin:0;font-size:13px;line-height:1.6;color:#5d6570;">
   If you did not ask for this, tell us through the
-  <a href="{{.URL}}" style="color:#161616;">contact form</a>.
+  <a href="{{.URL}}" class="link" style="color:#096aea;text-decoration:underline;">contact form</a>.
 </p>
 {{end}}

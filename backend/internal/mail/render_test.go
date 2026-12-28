@@ -16,8 +16,8 @@ func TestEveryMessageIsSetInTheShell(t *testing.T) {
 		"alert": map[string]any{
 			"VendorName": "Example", "ComponentName": "Search",
 			"What":        "Search on Example",
-			"From":        map[string]string{"Label": "Operational", "Color": "#007f43", "Ink": "#ffffff"},
-			"To":          map[string]string{"Label": "Degraded", "Color": "#ee8134", "Ink": "#ffffff"},
+			"From":        map[string]string{"Key": "ok", "Label": "Operational", "Color": "#009252", "Tint": "#eaf4ed"},
+			"To":          map[string]string{"Key": "warning", "Label": "Degraded", "Color": "#d6810c", "Tint": "#fcf3ea"},
 			"ChangedAt":   "2026-10-17 08:15 UTC",
 			"URL":         "https://downradar.info/example",
 			"Unsubscribe": "https://downradar.info/alerts/unsubscribe?token=tok",
@@ -30,7 +30,13 @@ func TestEveryMessageIsSetInTheShell(t *testing.T) {
 			t.Fatalf("Render(%s): %v", name, err)
 		}
 
-		for _, want := range []string{"<!doctype html>", "DownRadar", "Official status pages, aggregated"} {
+		for _, want := range []string{
+			"<!doctype html>",
+			"DownRadar",
+			"Official status pages, aggregated",
+			`<meta name="color-scheme" content="light dark" />`,
+			"@media (prefers-color-scheme: dark)",
+		} {
 			if !strings.Contains(body, want) {
 				t.Errorf("%s does not contain %q:\n%s", name, want, body)
 			}
@@ -41,6 +47,29 @@ func TestEveryMessageIsSetInTheShell(t *testing.T) {
 		// colour. It would be invisible in a test that only looked for words.
 		if strings.Contains(body, "ZgotmplZ") {
 			t.Errorf("%s has a value the template refused:\n%s", name, body)
+		}
+	}
+}
+
+// Both themes are in the shell, and every status badge has a dark counterpart of
+// its own: a soft badge whose tint comes from the theme cannot inherit the light
+// values in a dark inbox.
+func TestTheShellCarriesADarkBadgeForEveryState(t *testing.T) {
+	body, err := Render("alert", map[string]any{
+		"VendorName": "Example", "What": "Example",
+		"From":        map[string]string{"Key": "ok", "Label": "Operational", "Color": "#009252", "Tint": "#eaf4ed"},
+		"To":          map[string]string{"Key": "error", "Label": "Major outage", "Color": "#e63238", "Tint": "#ffedeb"},
+		"ChangedAt":   "2026-10-17 08:15 UTC",
+		"URL":         "https://downradar.info/example",
+		"Unsubscribe": "https://downradar.info/alerts/unsubscribe?token=tok",
+	})
+	if err != nil {
+		t.Fatalf("Render: %v", err)
+	}
+
+	for _, key := range []string{"ok", "info", "warning", "error", "unknown"} {
+		if !strings.Contains(body, ".chip-"+key+" {") {
+			t.Errorf("the shell has no dark rule for chip-%s", key)
 		}
 	}
 }
