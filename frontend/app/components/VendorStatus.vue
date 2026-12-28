@@ -27,7 +27,7 @@ const openIncidents = computed(() => incidents.value.filter((i) => !i.resolvedAt
 // list is already here, so the filter runs in the browser: it is instant, and the
 // page stays one cached fetch that everybody gets the same copy of.
 const search = ref('')
-const issuesOnly = ref(false)
+const statusFilter = ref<string[]>([])
 const hiddenOnly = ref(false)
 
 function localDateString(date = new Date()): string {
@@ -92,13 +92,27 @@ function isIssue(component: ComponentStatus): boolean {
 
 const hiddenCount = computed(() => matched.value.filter((c) => c.hidden).length)
 
+const visibilityMatched = computed(() =>
+  canManageServices.value && hiddenOnly.value
+    ? matched.value.filter((c) => c.hidden)
+    : matched.value,
+)
+
+// The counts on the chips are counted after the search and the hidden scope, so
+// the number next to a state always agrees with the rows underneath it.
+const statusOptions = computed(() =>
+  statusCounts(visibilityMatched.value, (c) => c.status, statusFilter.value),
+)
+
+function toggleStatus(status: string) {
+  statusFilter.value = statusFilter.value.includes(status)
+    ? statusFilter.value.filter((s) => s !== status)
+    : [...statusFilter.value, status]
+}
+
 const filteredComponents = computed(() => {
-  let list = matched.value
-  if (issuesOnly.value) list = list.filter(isIssue)
-  if (canManageServices.value && hiddenOnly.value) {
-    list = list.filter((c) => c.hidden)
-  }
-  return list
+  if (!statusFilter.value.length) return visibilityMatched.value
+  return visibilityMatched.value.filter((c) => statusFilter.value.includes(c.status))
 })
 
 const shownComponents = computed(() => filteredComponents.value)
@@ -106,13 +120,13 @@ const shownComponents = computed(() => filteredComponents.value)
 const filteringComponents = computed(
   () =>
     Boolean(needle.value) ||
-    issuesOnly.value ||
+    statusFilter.value.length > 0 ||
     (canManageServices.value && hiddenOnly.value),
 )
 
 function clearComponentFilters() {
   search.value = ''
-  issuesOnly.value = false
+  statusFilter.value = []
   hiddenOnly.value = false
 }
 
@@ -890,14 +904,6 @@ function eventIcon(status: string): string {
               </div>
 
               <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
-                <label class="flex cursor-pointer items-center gap-2 text-sm text-base-content/65">
-                  <input
-                    v-model="issuesOnly"
-                    type="checkbox"
-                    class="checkbox checkbox-sm checkbox-primary"
-                  />
-                  <span>Issues only</span>
-                </label>
                 <ClientOnly>
                   <label
                     v-if="canManageServices && (hiddenCount || hiddenOnly)"
@@ -924,6 +930,25 @@ function eventIcon(status: string): string {
                   Clear
                 </button>
               </div>
+            </div>
+
+            <div
+              class="mt-3 flex flex-wrap items-center gap-2 border-t border-base-300/70 pt-3"
+              role="group"
+              aria-label="Filter components by state"
+            >
+              <button
+                v-for="option in statusOptions"
+                :key="option.status"
+                type="button"
+                class="admin-status-chip"
+                :aria-pressed="statusFilter.includes(option.status)"
+                @click="toggleStatus(option.status)"
+              >
+                <span class="size-1.5 shrink-0 rounded-full" :class="statusDot(option.status)" />
+                {{ statusMeta(option.status).label }}
+                <span class="tabular-nums text-base-content/40">{{ option.count }}</span>
+              </button>
             </div>
           </div>
 
@@ -970,10 +995,11 @@ function eventIcon(status: string): string {
             <p class="text-sm font-medium">
               <template v-if="needle">No component matches “{{ search.trim() }}”.</template>
               <template v-else-if="hiddenOnly">No hidden components match your filters.</template>
-              <template v-else>No component has an open issue.</template>
+              <template v-else-if="statusFilter.length">No component is in the states you picked.</template>
+              <template v-else>No components match your filters.</template>
             </p>
             <p class="mt-1 text-xs leading-relaxed text-base-content/45">
-              Try another component name, or clear the search and issues filter.
+              Try another component name or state, or clear the filters.
             </p>
             <button
               type="button"
