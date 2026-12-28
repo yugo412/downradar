@@ -1,0 +1,574 @@
+{
+  "incidentEvent": {
+    "incidents": {
+      "202611180010": {
+        "id": "202611180010",
+        "clouds": {
+          "503457": {
+            "id": "503457",
+            "name": "Document Cloud",
+            "cloudProducts": [
+              "512699"
+            ]
+          },
+          "503459": {
+            "id": "503459",
+            "name": "Creative Cloud",
+            "cloudProducts": [
+              "503487",
+              "503493",
+              "536716"
+            ]
+          }
+        },
+        "products": {
+          "503487": {
+            "id": "503487",
+            "name": "Lightroom",
+            "startedOn": 1795016005,
+            "endedOn": 0,
+            "history": {
+              "1795017750": {
+                "status": "Opened",
+                "previousSeverity": "Potential",
+                "previousCustomerImpact": "None",
+                "previousOperationsImpact": "None",
+                "showEnvironment": false,
+                "id": "COM0096638",
+                "csoStatus": "Opened",
+                "previousStatus": "Discovery",
+                "messageType": "Canned",
+                "statusTime": 1795017750,
+                "messageTime": 1795017750,
+                "severity": "Minor",
+                "customerImpact": "Some",
+                "operationsImpact": "Performance",
+                "messageToken": "message.CM0003020",
+                "titleToken": "title.CM0003020",
+                "serviceImpact": {
+                  "productOfferings": [
+                    "512675"
+                  ],
+                  "productServices": [
+                    "317814"
+                  ]
+                },
+                "locationImpact": {
+                  "serviceEnvironments": [
+                    "512306"
+                  ],
+                  "serviceRegions": [
+                    "Americas"
+                  ]
+                }
+              }
+            }
+          },
+          "503493": {
+            "id": "503493",
+            "name": "Photoshop",
+            "startedOn": 1795016005,
+            "endedOn": 0,
+            "history": {
+              "1795017749": {
+                "status": "Opened",
+                "previousSeverity": "Potential",
+                "previousCustomerImpact": "None",
+                "previousOperationsImpact": "None",
+                "showEnvironment": false,
+                "id": "COM0096636",
+                "csoStatus": "Opened",
+                "previousStatus": "Discovery",
+                "messageType": "Canned",
+                "statusTime": 1795017749,
+                "messageTime": 1795017749,
+                "severity": "Minor",
+                "customerImpact": "Some",
+                "operationsImpact": "Performance",
+                "messageToken": "message.CM0003020",
+                "titleToken": "title.CM0003020",
+                "serviceImpact": {
+                  "productServices": [
+                    "128"
+                  ]
+                },
+                "locationImpact": {
+                  "serviceEnvironments": [
+                    "512065"
+                  ],
+                  "serviceRegions": [
+                    "Americas"
+                  ]
+                }
+              }
+            }
+          },
+          "512699": {
+            "id": "512699",
+            "name": "Acrobat",
+            "startedOn": 1795016005,
+            "endedOn": 0,
+            "history": {
+              "1795020820": {
+                "status": "Opened",
+                "previousSeverity": "None",
+                "previousCustomerImpact": "None",
+                "previousOperationsImpact": "None",
+                "showEnvironment": false,
+                "id": "COM0096653",
+                "csoStatus": "Opened",
+                "previousStatus": "None",
+                "messageType": "Canned",
+                "statusTime": 1795020820,
+                "messageTime": 1795020820,
+                "severity": "Minor",
+                "customerImpact": "Some",
+                "operationsImpact": "Performance",
+                "messageToken": "message.CM0001005",
+                "titleToken": "title.CM0001005",
+                "serviceImpact": {
+                  "productOfferings": [
+                    "602544"
+                  ],
+                  "productServices": [
+                    "602538"
+                  ]
+                },
+                "locationImpact": {
+                  "serviceEnvironments": [
+                    "602560"
+                  ],
+                  "serviceRegions": [
+                    "Americas"
+                  ]
+                }
+              }
+            }
+          },
+          "536716": {
+            "id": "536716",
+            "name": "Firefly",
+            "startedOn": 1795016005,
+            "endedOn": 0,
+            "history": {
+              "1795017750": {
+                "status": "Opened",
+                "previousSeverity": "Potential",
+                "previousCustomerImpact": "None",
+                "previousOperationsImpact": "None",
+                "showEnvironment": false,
+                "id": "COM0096637",
+                "csoStatus": "Opened",
+                "previousStatus": "Discovery",
+                "messageType": "Canned",
+                "statusTime": 1795017750,
+                "messageTime": 1795017750,
+                "severity": "Minor",
+                "customerImpact": "Some",
+                "operationsImpact": "Performance",
+                "messageToken": "message.CM0003020",
+                "titleToken": "title.CM0003020",
+                "serviceImpact": {
+                  "productOfferings": [
+                    "536717"
+                  ],
+                  "productServices": [
+                    "324553"
+                  ]
+                },
+                "locationImpact": {
+                  "serviceEnvironments": [
+                    "569240"
+                  ],
+                  "serviceRegions": [
+                    "APAC",
+                    "Americas",
+                    "EMEA"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "offerings": {
+          "512675": {
+            "id": "512675",
+            "name": "Lightroom Desktop",
+            "productServices": [
+              "317814"
+            ]
+          },
+          "536717": {
+            "id": "536717",
+            "name": "Firefly Website",
+            "productServices": [
+              "324553"
+            ]
+          },
+          "602544": {
+            "id": "602544",
+            "name": "Acrobat Generative AI Services",
+            "productServices": [
+              "602538"
+            ]
+          }
+        },
+        "services": {
+          "128": {
+            "id": "128",
+            "name": "Photoshop Desktop",
+            "serviceEnvironments": [
+              "512065"
+            ]
+          },
+          "317814": {
+            "id": "317814",
+            "name": "Lightroom Desktop",
+            "serviceEnvironments": [
+              "512306"
+            ]
+          },
+          "324553": {
+            "id": "324553",
+            "name": "Firefly Web Application",
+            "serviceEnvironments": [
+              "569240"
+            ]
+          },
+          "602538": {
+            "id": "602538",
+            "name": "Acrobat GenAI Services",
+            "serviceEnvironments": [
+              "602560"
+            ]
+          }
+        },
+        "environments": {
+          "512065": {
+            "id": "512065",
+            "name": "Photoshop Desktop(Production)",
+            "serviceRegions": [
+              "Americas"
+            ]
+          },
+          "512306": {
+            "id": "512306",
+            "name": "Lightroom Desktop (AWS - VA6 - Prod)",
+            "serviceRegions": [
+              "Americas"
+            ]
+          },
+          "569240": {
+            "id": "569240",
+            "name": "Firefly Web Application (Prod - Global)",
+            "serviceRegions": [
+              "Americas",
+              "EMEA",
+              "APAC"
+            ]
+          },
+          "602560": {
+            "id": "602560",
+            "name": "Acrobat GenAI Services (Prod - Americas)",
+            "serviceRegions": [
+              "Americas"
+            ]
+          }
+        },
+        "regions": {
+          "APAC": {
+            "id": "APAC",
+            "name": "APAC"
+          },
+          "Americas": {
+            "id": "Americas",
+            "name": "Americas"
+          },
+          "EMEA": {
+            "id": "EMEA",
+            "name": "EMEA"
+          }
+        }
+      },
+      "202611230003": {
+        "id": "202611230003",
+        "clouds": {
+          "503457": {
+            "id": "503457",
+            "name": "Document Cloud",
+            "cloudProducts": [
+              "512699"
+            ]
+          }
+        },
+        "products": {
+          "512699": {
+            "id": "512699",
+            "name": "Acrobat",
+            "startedOn": 1795425018,
+            "endedOn": 0,
+            "history": {
+              "1795425750": {
+                "status": "Opened",
+                "previousSeverity": "None",
+                "previousCustomerImpact": "None",
+                "previousOperationsImpact": "None",
+                "showEnvironment": false,
+                "id": "COM0097660",
+                "csoStatus": "Opened",
+                "previousStatus": "None",
+                "messageType": "Canned",
+                "statusTime": 1795425750,
+                "messageTime": 1795425750,
+                "severity": "Major",
+                "customerImpact": "Some",
+                "operationsImpact": "Availability",
+                "messageToken": "message.CM0001002",
+                "titleToken": "title.CM0001002",
+                "serviceImpact": {
+                  "productOfferings": [
+                    "602544"
+                  ],
+                  "productServices": [
+                    "602538"
+                  ]
+                },
+                "locationImpact": {
+                  "serviceEnvironments": [
+                    "602573"
+                  ],
+                  "serviceRegions": [
+                    "EMEA"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "offerings": {
+          "602544": {
+            "id": "602544",
+            "name": "Acrobat Generative AI Services",
+            "productServices": [
+              "602538"
+            ]
+          }
+        },
+        "services": {
+          "602538": {
+            "id": "602538",
+            "name": "Acrobat GenAI Services",
+            "serviceEnvironments": [
+              "602573"
+            ]
+          }
+        },
+        "environments": {
+          "602573": {
+            "id": "602573",
+            "name": "Acrobat GenAI Services (Prod - EMEA)",
+            "serviceRegions": [
+              "EMEA"
+            ]
+          }
+        },
+        "regions": {
+          "EMEA": {
+            "id": "EMEA",
+            "name": "EMEA"
+          }
+        }
+      }
+    },
+    "messages": {
+      "en": {
+        "message.CM0001001": {
+          "token": "message.CM0001001",
+          "textMessage": "Our monitoring systems have alerted to a potential issue."
+        },
+        "message.CM0001002": {
+          "token": "message.CM0001002",
+          "textMessage": "We’re investigating an availability issue."
+        },
+        "message.CM0001005": {
+          "token": "message.CM0001005",
+          "textMessage": "We’re investigating a performance issue."
+        },
+        "message.CM0001008": {
+          "token": "message.CM0001008",
+          "textMessage": "We’ve resolved the availability issue."
+        },
+        "message.CM0001011": {
+          "token": "message.CM0001011",
+          "textMessage": "We’ve resolved the performance issue."
+        },
+        "message.CM0001029": {
+          "token": "message.CM0001029",
+          "textMessage": "We’ve reduced the severity level of the performance issue and will no longer be publishing updates."
+        },
+        "message.CM0001069": {
+          "token": "message.CM0001069",
+          "textMessage": "The previously indicated issue has been determined to be non-impactful and has been closed."
+        },
+        "message.CM0003020": {
+          "token": "message.CM0003020",
+          "textMessage": "This issue has been determined to be impactful. We're investigating a performance issue."
+        },
+        "title.CM0001001": {
+          "token": "title.CM0001001",
+          "textMessage": "We’ve opened a potential issue"
+        },
+        "title.CM0001002": {
+          "token": "title.CM0001002",
+          "textMessage": "We’ve opened a major issue"
+        },
+        "title.CM0001005": {
+          "token": "title.CM0001005",
+          "textMessage": "We’ve opened a minor issue"
+        },
+        "title.CM0001008": {
+          "token": "title.CM0001008",
+          "textMessage": "We’ve closed a major issue"
+        },
+        "title.CM0001011": {
+          "token": "title.CM0001011",
+          "textMessage": "We’ve closed a minor issue"
+        },
+        "title.CM0001029": {
+          "token": "title.CM0001029",
+          "textMessage": "We've updated a closed issue"
+        },
+        "title.CM0001069": {
+          "token": "title.CM0001069",
+          "textMessage": "We’ve dismissed a minor issue"
+        },
+        "title.CM0003020": {
+          "token": "title.CM0003020",
+          "textMessage": "We've opened a minor issue"
+        }
+      }
+    }
+  },
+  "maintenanceEvent": {
+    "maintenance": {
+      "CHG006728990": {
+        "id": "CHG006728990",
+        "status": "Started",
+        "cmrStatus": "Started",
+        "scheduledDate": 1795358396,
+        "startedOn": 1795824338,
+        "completedOn": 0,
+        "type": "Normal",
+        "reminderDate": [
+          0
+        ],
+        "clouds": {
+          "503458": {
+            "id": "503458",
+            "name": "Adobe Services",
+            "cloudProducts": [
+              "503474"
+            ]
+          }
+        },
+        "products": {
+          "503474": {
+            "id": "503474",
+            "name": "Adobe Connect",
+            "history": {
+              "1795824002": {
+                "id": "COM0097563",
+                "status": "Started",
+                "cmrStatus": "Started",
+                "messageType": "Canned",
+                "messageTime": 1795824002,
+                "customerImpact": "High",
+                "operationsImpact": "Performance",
+                "messageToken": "message.CM0004070",
+                "titleToken": "title.CM0004070",
+                "serviceImpact": {
+                  "productServices": [
+                    "324399"
+                  ]
+                },
+                "locationImpact": {
+                  "serviceEnvironments": [
+                    "517542"
+                  ],
+                  "serviceRegions": [
+                    "EMEA"
+                  ]
+                },
+                "showEnvironment": true,
+                "scheduledDate": 0,
+                "startedOn": 0,
+                "completedOn": 0
+              }
+            }
+          }
+        },
+        "services": {
+          "324399": {
+            "id": "324399",
+            "name": "WebRTC",
+            "serviceEnvironments": [
+              "517542"
+            ]
+          }
+        },
+        "environments": {
+          "517542": {
+            "id": "517542",
+            "name": "Enhanced Meeting EMEA",
+            "serviceRegions": [
+              "EMEA"
+            ]
+          }
+        },
+        "regions": {
+          "EMEA": {
+            "id": "EMEA",
+            "name": "EMEA"
+          }
+        }
+      }
+    },
+    "messages": {
+      "en": {
+        "message.CM0004061": {
+          "token": "message.CM0004061",
+          "textMessage": "We’ve scheduled maintenance to improve our services. You may experience availability or service issues during the maintenance period."
+        },
+        "message.CM0004064": {
+          "token": "message.CM0004064",
+          "textMessage": "We’ve scheduled maintenance to improve our services. You may experience availability or service issues during the maintenance period."
+        },
+        "message.CM0004070": {
+          "token": "message.CM0004070",
+          "textMessage": "We’ve begun maintenance to improve our services. You may experience availability or service issues during the maintenance period."
+        },
+        "message.CM0004074": {
+          "token": "message.CM0004074",
+          "textMessage": "We’ve completed service maintenance."
+        },
+        "title.CM0004061": {
+          "token": "title.CM0004061",
+          "textMessage": "We’ve scheduled a maintenance"
+        },
+        "title.CM0004064": {
+          "token": "title.CM0004064",
+          "textMessage": "Reminder:  Upcoming maintenance"
+        },
+        "title.CM0004070": {
+          "token": "title.CM0004070",
+          "textMessage": "We’ve started a maintenance"
+        },
+        "title.CM0004074": {
+          "token": "title.CM0004074",
+          "textMessage": "We’ve completed a maintenance"
+        }
+      }
+    }
+  },
+  "globalCommEvent": {}
+}

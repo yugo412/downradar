@@ -1,0 +1,455 @@
+{
+  "incidentEvent": {
+    "incidents": {
+      "202612220026": {
+        "id": "202612220026",
+        "clouds": {
+          "503457": {
+            "id": "503457",
+            "name": "Document Cloud",
+            "cloudProducts": [
+              "512699"
+            ]
+          }
+        },
+        "products": {
+          "512699": {
+            "id": "512699",
+            "name": "Acrobat",
+            "startedOn": 1797249600,
+            "endedOn": 1798028520,
+            "history": {
+              "1798029329": {
+                "status": "Closed",
+                "previousSeverity": "None",
+                "previousCustomerImpact": "None",
+                "previousOperationsImpact": "None",
+                "showEnvironment": false,
+                "id": "COM0102190",
+                "csoStatus": "Closed",
+                "previousStatus": "Opened",
+                "messageType": "Canned",
+                "statusTime": 1798029329,
+                "messageTime": 1798029329,
+                "severity": "Minor",
+                "customerImpact": "Some",
+                "operationsImpact": "Performance",
+                "messageToken": "message.CM0001011",
+                "titleToken": "title.CM0001011",
+                "serviceImpact": {
+                  "productOfferings": [
+                    "528816"
+                  ],
+                  "productServices": [
+                    "318231"
+                  ]
+                },
+                "locationImpact": {
+                  "serviceEnvironments": [
+                    "613702"
+                  ],
+                  "serviceRegions": [
+                    "APAC",
+                    "Americas",
+                    "EMEA"
+                  ]
+                }
+              },
+              "1798029053": {
+                "status": "Opened",
+                "previousSeverity": "None",
+                "previousCustomerImpact": "None",
+                "previousOperationsImpact": "None",
+                "showEnvironment": false,
+                "id": "COM0102189",
+                "csoStatus": "Opened",
+                "previousStatus": "None",
+                "messageType": "Canned",
+                "statusTime": 1798029053,
+                "messageTime": 1798029053,
+                "severity": "Minor",
+                "customerImpact": "Some",
+                "operationsImpact": "Performance",
+                "messageToken": "message.CM0001092",
+                "titleToken": "title.CM0001092",
+                "serviceImpact": {
+                  "productOfferings": [
+                    "528816"
+                  ],
+                  "productServices": [
+                    "318231"
+                  ]
+                },
+                "locationImpact": {
+                  "serviceEnvironments": [
+                    "613702"
+                  ],
+                  "serviceRegions": [
+                    "APAC",
+                    "Americas",
+                    "EMEA"
+                  ]
+                },
+                "isStartDateChanged": true
+              }
+            }
+          }
+        },
+        "offerings": {
+          "528816": {
+            "id": "528816",
+            "name": "Adobe Scan",
+            "productServices": [
+              "318231"
+            ]
+          }
+        },
+        "services": {
+          "318231": {
+            "id": "318231",
+            "name": "Adobe Scan",
+            "serviceEnvironments": [
+              "613702"
+            ]
+          }
+        },
+        "environments": {
+          "613702": {
+            "id": "613702",
+            "name": "Adobe Scan (Prod - Global)",
+            "serviceRegions": [
+              "Americas",
+              "EMEA",
+              "APAC"
+            ]
+          }
+        },
+        "regions": {
+          "APAC": {
+            "id": "APAC",
+            "name": "APAC"
+          },
+          "Americas": {
+            "id": "Americas",
+            "name": "Americas"
+          },
+          "EMEA": {
+            "id": "EMEA",
+            "name": "EMEA"
+          }
+        }
+      }
+    },
+    "messages": {
+      "en": {
+        "message.CM0001005": {
+          "token": "message.CM0001005",
+          "textMessage": "We’re investigating a performance issue."
+        },
+        "message.CM0001011": {
+          "token": "message.CM0001011",
+          "textMessage": "We’ve resolved the performance issue."
+        },
+        "message.CM0001092": {
+          "token": "message.CM0001092",
+          "textMessage": "We’ve changed the impact start date for the performance issue."
+        },
+        "title.CM0001005": {
+          "token": "title.CM0001005",
+          "textMessage": "We’ve opened a minor issue"
+        },
+        "title.CM0001011": {
+          "token": "title.CM0001011",
+          "textMessage": "We’ve closed a minor issue"
+        },
+        "title.CM0001092": {
+          "token": "title.CM0001092",
+          "textMessage": "We've updated a minor issue"
+        }
+      }
+    }
+  },
+  "maintenanceEvent": {
+    "maintenance": {
+      "CHG006895761": {
+        "id": "CHG006895761",
+        "status": "Completed",
+        "cmrStatus": "Canceled",
+        "scheduledDate": 1796683496,
+        "startedOn": 1797876046,
+        "completedOn": 1798240578,
+        "type": "Normal",
+        "reminderDate": [
+          0
+        ],
+        "clouds": {
+          "503459": {
+            "id": "503459",
+            "name": "Creative Cloud",
+            "cloudProducts": [
+              "503487"
+            ]
+          }
+        },
+        "products": {
+          "503487": {
+            "id": "503487",
+            "name": "Lightroom",
+            "history": {
+              "1798240578": {
+                "id": "COM0102479",
+                "status": "Completed",
+                "cmrStatus": "Canceled",
+                "messageType": "Canned",
+                "messageTime": 1798240578,
+                "customerImpact": "Medium",
+                "operationsImpact": "Performance",
+                "messageToken": "message.CM0004076",
+                "titleToken": "title.CM0004076",
+                "serviceImpact": {
+                  "productOfferings": [
+                    "512701",
+                    "512703"
+                  ],
+                  "productServices": [
+                    "115",
+                    "522121",
+                    "566745"
+                  ]
+                },
+                "locationImpact": {
+                  "serviceEnvironments": [
+                    "511879",
+                    "522128",
+                    "566746"
+                  ],
+                  "serviceRegions": [
+                    "Americas"
+                  ]
+                },
+                "showEnvironment": false,
+                "scheduledDate": 0,
+                "startedOn": 0,
+                "completedOn": 0
+              },
+              "1797876051": {
+                "id": "COM0099505",
+                "status": "Started",
+                "cmrStatus": "Started",
+                "messageType": "Canned",
+                "messageTime": 1797876051,
+                "customerImpact": "Medium",
+                "operationsImpact": "Performance",
+                "messageToken": "message.CM0004071",
+                "titleToken": "title.CM0004071",
+                "serviceImpact": {
+                  "productOfferings": [
+                    "512701",
+                    "512703"
+                  ],
+                  "productServices": [
+                    "115",
+                    "522121",
+                    "566745"
+                  ]
+                },
+                "locationImpact": {
+                  "serviceEnvironments": [
+                    "511879",
+                    "522128",
+                    "566746"
+                  ],
+                  "serviceRegions": [
+                    "Americas"
+                  ]
+                },
+                "showEnvironment": false,
+                "scheduledDate": 0,
+                "startedOn": 0,
+                "completedOn": 0
+              },
+              "1797789650": {
+                "id": "COM0099504",
+                "status": "Reminder",
+                "cmrStatus": "Reminder",
+                "messageType": "Canned",
+                "messageTime": 1797789650,
+                "customerImpact": "Medium",
+                "operationsImpact": "Performance",
+                "messageToken": "message.CM0004065",
+                "titleToken": "title.CM0004065",
+                "serviceImpact": {
+                  "productOfferings": [
+                    "512701",
+                    "512703"
+                  ],
+                  "productServices": [
+                    "115",
+                    "522121",
+                    "566745"
+                  ]
+                },
+                "locationImpact": {
+                  "serviceEnvironments": [
+                    "511879",
+                    "522128",
+                    "566746"
+                  ],
+                  "serviceRegions": [
+                    "Americas"
+                  ]
+                },
+                "showEnvironment": false,
+                "scheduledDate": 0,
+                "startedOn": 0,
+                "completedOn": 0
+              },
+              "1796683496": {
+                "id": "COM0099503",
+                "status": "Scheduled",
+                "cmrStatus": "Scheduled",
+                "messageType": "Canned",
+                "messageTime": 1796683496,
+                "customerImpact": "Medium",
+                "operationsImpact": "Performance",
+                "messageToken": "message.CM0004062",
+                "titleToken": "title.CM0004062",
+                "serviceImpact": {
+                  "productOfferings": [
+                    "512701",
+                    "512703"
+                  ],
+                  "productServices": [
+                    "115",
+                    "522121",
+                    "566745"
+                  ]
+                },
+                "locationImpact": {
+                  "serviceEnvironments": [
+                    "511879",
+                    "522128",
+                    "566746"
+                  ],
+                  "serviceRegions": [
+                    "Americas"
+                  ]
+                },
+                "showEnvironment": false,
+                "scheduledDate": 0,
+                "startedOn": 0,
+                "completedOn": 0
+              }
+            }
+          }
+        },
+        "offerings": {
+          "512701": {
+            "id": "512701",
+            "name": "Lightroom Mobile",
+            "productServices": [
+              "115",
+              "522121"
+            ]
+          },
+          "512703": {
+            "id": "512703",
+            "name": "Lightroom Web",
+            "productServices": [
+              "566745"
+            ]
+          }
+        },
+        "services": {
+          "115": {
+            "id": "115",
+            "name": "Lightroom Mobile Android",
+            "serviceEnvironments": [
+              "511879"
+            ]
+          },
+          "522121": {
+            "id": "522121",
+            "name": "Lightroom Mobile iOS",
+            "serviceEnvironments": [
+              "522128"
+            ]
+          },
+          "566745": {
+            "id": "566745",
+            "name": "Lightroom Web",
+            "serviceEnvironments": [
+              "566746"
+            ]
+          }
+        },
+        "environments": {
+          "511879": {
+            "id": "511879",
+            "name": "Adobe Lightroom for mobile (AWS - VA6 - Prod)",
+            "serviceRegions": [
+              "Americas"
+            ]
+          },
+          "522128": {
+            "id": "522128",
+            "name": "Lightroom Mobile iOS (AWS - VA6 - Prod)",
+            "serviceRegions": [
+              "Americas"
+            ]
+          },
+          "566746": {
+            "id": "566746",
+            "name": "Lightroom Web (AWS - OR2 - Prod)",
+            "serviceRegions": [
+              "Americas"
+            ]
+          }
+        },
+        "regions": {
+          "Americas": {
+            "id": "Americas",
+            "name": "Americas"
+          }
+        }
+      }
+    },
+    "messages": {
+      "en": {
+        "message.CM0004062": {
+          "token": "message.CM0004062",
+          "textMessage": "We’ve scheduled maintenance to improve our services. You may experience slow performance during the maintenance period."
+        },
+        "message.CM0004065": {
+          "token": "message.CM0004065",
+          "textMessage": "We’ve scheduled maintenance to improve our services. You may experience slow performance during the maintenance period."
+        },
+        "message.CM0004071": {
+          "token": "message.CM0004071",
+          "textMessage": "We’ve begun maintenance to improve our services. You may experience slow performance during the maintenance period."
+        },
+        "message.CM0004076": {
+          "token": "message.CM0004076",
+          "textMessage": "We’ve canceled maintenance planned for {startDateTime} - {endDateTime}"
+        },
+        "title.CM0004062": {
+          "token": "title.CM0004062",
+          "textMessage": "We’ve scheduled a maintenance"
+        },
+        "title.CM0004065": {
+          "token": "title.CM0004065",
+          "textMessage": "Reminder:  Upcoming maintenance"
+        },
+        "title.CM0004071": {
+          "token": "title.CM0004071",
+          "textMessage": "We’ve started a maintenance"
+        },
+        "title.CM0004076": {
+          "token": "title.CM0004076",
+          "textMessage": "We’ve canceled a maintenance"
+        }
+      }
+    }
+  },
+  "globalCommEvent": {}
+}

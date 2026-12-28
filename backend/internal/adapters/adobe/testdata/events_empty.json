@@ -1,0 +1,15 @@
+{
+  "incidentEvent": {
+    "incidents": {},
+    "messages": {
+      "en": {}
+    }
+  },
+  "maintenanceEvent": {
+    "maintenance": {},
+    "messages": {
+      "en": {}
+    }
+  },
+  "globalCommEvent": {}
+}
