@@ -67,8 +67,8 @@ services:
     environment:
       DATABASE_URL: postgres://${POSTGRES_USER:-downradar}:${POSTGRES_PASSWORD:-downradar}@db:5432/${POSTGRES_DB:-downradar}?sslmode=disable
       # The application's own cache and ephemeral state. It holds the
-      # consecutive failed poll count, so a brief network timeout does not turn
-      # into a staff notice.
+      # consecutive failed poll count and the rate limit counters, whose key
+      # expiry is the automatic unblock.
       REDIS_URL: redis://redis:6379/0
       HTTP_ADDR: ":8080"
       SERVICES_FILE: /etc/downradar/services.yaml
@@ -81,8 +81,10 @@ services:
       INTERNAL_TOKEN: ${INTERNAL_TOKEN:-}
       RATE_LIMIT_PER_MINUTE: ${RATE_LIMIT_PER_MINUTE:-120}
       RATE_LIMIT_BURST: ${RATE_LIMIT_BURST:-30}
+      RATE_LIMIT_WINDOW: ${RATE_LIMIT_WINDOW:-1m}
       SUGGEST_RATE_LIMIT_PER_HOUR: ${SUGGEST_RATE_LIMIT_PER_HOUR:-6}
       SUGGEST_RATE_LIMIT_BURST: ${SUGGEST_RATE_LIMIT_BURST:-5}
+      SUGGEST_RATE_LIMIT_WINDOW: ${SUGGEST_RATE_LIMIT_WINDOW:-1h}
       # The dev site is served over plain http on localhost, so a Secure cookie
       # would be dropped by the browser and signing in would silently fail.
       SESSION_COOKIE_SECURE: "false"
@@ -90,10 +92,19 @@ services:
       SESSION_TTL: ${SESSION_TTL:-720h}
       LOGIN_RATE_LIMIT_PER_HOUR: ${LOGIN_RATE_LIMIT_PER_HOUR:-20}
       LOGIN_RATE_LIMIT_BURST: ${LOGIN_RATE_LIMIT_BURST:-5}
+      LOGIN_RATE_LIMIT_WINDOW: ${LOGIN_RATE_LIMIT_WINDOW:-1h}
       PASSWORD_RATE_LIMIT_PER_HOUR: ${PASSWORD_RATE_LIMIT_PER_HOUR:-20}
       PASSWORD_RATE_LIMIT_BURST: ${PASSWORD_RATE_LIMIT_BURST:-5}
+      PASSWORD_RATE_LIMIT_WINDOW: ${PASSWORD_RATE_LIMIT_WINDOW:-1h}
       LINK_RATE_LIMIT_PER_HOUR: ${LINK_RATE_LIMIT_PER_HOUR:-6}
       LINK_RATE_LIMIT_BURST: ${LINK_RATE_LIMIT_BURST:-5}
+      LINK_RATE_LIMIT_WINDOW: ${LINK_RATE_LIMIT_WINDOW:-1h}
+      ACCOUNT_RATE_LIMIT_PER_HOUR: ${ACCOUNT_RATE_LIMIT_PER_HOUR:-5}
+      ACCOUNT_RATE_LIMIT_BURST: ${ACCOUNT_RATE_LIMIT_BURST:-10}
+      ACCOUNT_RATE_LIMIT_WINDOW: ${ACCOUNT_RATE_LIMIT_WINDOW:-1h}
+      CONTACT_RATE_LIMIT_PER_HOUR: ${CONTACT_RATE_LIMIT_PER_HOUR:-6}
+      CONTACT_RATE_LIMIT_BURST: ${CONTACT_RATE_LIMIT_BURST:-5}
+      CONTACT_RATE_LIMIT_WINDOW: ${CONTACT_RATE_LIMIT_WINDOW:-1h}
       RAW_PAYLOAD_MIN_INTERVAL: ${RAW_PAYLOAD_MIN_INTERVAL:-1h}
       RAW_PAYLOAD_RETENTION_DAYS: ${RAW_PAYLOAD_RETENTION_DAYS:-7}
       # Alerts go out over SMTP. Mailpit catches them in development and shows
@@ -137,8 +148,10 @@ services:
       ALERT_SEND_INTERVAL: ${ALERT_SEND_INTERVAL:-5s}
       ALERT_RATE_LIMIT_PER_HOUR: ${ALERT_RATE_LIMIT_PER_HOUR:-6}
       ALERT_RATE_LIMIT_BURST: ${ALERT_RATE_LIMIT_BURST:-5}
+      ALERT_RATE_LIMIT_WINDOW: ${ALERT_RATE_LIMIT_WINDOW:-1h}
       ALERT_TEST_RATE_LIMIT_PER_HOUR: ${ALERT_TEST_RATE_LIMIT_PER_HOUR:-60}
       ALERT_TEST_RATE_LIMIT_BURST: ${ALERT_TEST_RATE_LIMIT_BURST:-10}
+      ALERT_TEST_RATE_LIMIT_WINDOW: ${ALERT_TEST_RATE_LIMIT_WINDOW:-1h}
       # The generated sentence above a vendor's incidents. All four values are
       # required; the key belongs in .env and is never committed. The switch
       # turns it off even while the values are set, and also hides a stored

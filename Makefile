@@ -38,9 +38,9 @@ reset: ## Stop containers AND delete all data (database, caches, node_modules)
 restart-api: ## Restart the api process (does NOT reload .env, use `make reload`)
 > $(COMPOSE) restart api
 
-reset-limits: ## Clear the in-memory rate limit buckets
-> @echo "Rate limit buckets live in memory, so restarting the api clears them."
-> $(COMPOSE) restart api >/dev/null
+reset-limits: ## Clear the Redis rate limit keys
+> @echo "Rate limit buckets live in Redis under downradar:ratelimit:, and normally expire on their own."
+> $(COMPOSE) exec redis sh -c "redis-cli --scan --pattern 'downradar:ratelimit:*' | xargs -r redis-cli del"
 > @echo "Done. The next requests from your IP will be allowed again."
 
 logs: ## Follow logs from every service

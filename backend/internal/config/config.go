@@ -22,14 +22,19 @@ type Config struct {
 	RequestTimeout          time.Duration
 	RateLimitPerMinute      int
 	RateLimitBurst          int
+	RateLimitWindow         time.Duration
 	SuggestPerHour          int
 	SuggestBurst            int
+	SuggestWindow           time.Duration
 	LoginPerHour            int
 	LoginBurst              int
+	LoginWindow             time.Duration
 	LinkPerHour             int
 	LinkBurst               int
+	LinkWindow              time.Duration
 	PasswordPerHour         int
 	PasswordBurst           int
+	PasswordWindow          time.Duration
 	SessionCookie           string
 	SessionTTL              time.Duration
 	SessionCookieSecure     bool
@@ -54,16 +59,20 @@ type Config struct {
 	ContactEmail            string
 	AlertPerHour            int
 	AlertBurst              int
+	AlertWindow             time.Duration
 	AlertTestPerHour        int
 	AlertTestBurst          int
+	AlertTestWindow         time.Duration
+	AccountPerHour          int
+	AccountBurst            int
+	AccountWindow           time.Duration
+	ContactPerHour          int
+	ContactBurst            int
+	ContactWindow           time.Duration
 	AlertLimitPerSubscriber int
 	MonitorLimitPerAccount  int
 	MonitorComponentLimit   int
 	AppKey                  string
-	AccountPerHour          int
-	AccountBurst            int
-	ContactPerHour          int
-	ContactBurst            int
 	AlertSendInterval       time.Duration
 	SummaryEnabled          bool
 	OpenAIAPIKey            string
@@ -90,14 +99,19 @@ func Load() Config {
 		RequestTimeout:          envDuration("REQUEST_TIMEOUT", 20*time.Second),
 		RateLimitPerMinute:      envInt("RATE_LIMIT_PER_MINUTE", 120),
 		RateLimitBurst:          envInt("RATE_LIMIT_BURST", 30),
+		RateLimitWindow:         envDuration("RATE_LIMIT_WINDOW", time.Minute),
 		SuggestPerHour:          envInt("SUGGEST_RATE_LIMIT_PER_HOUR", 6),
 		SuggestBurst:            envInt("SUGGEST_RATE_LIMIT_BURST", 5),
+		SuggestWindow:           envDuration("SUGGEST_RATE_LIMIT_WINDOW", time.Hour),
 		LoginPerHour:            envInt("LOGIN_RATE_LIMIT_PER_HOUR", 20),
 		LoginBurst:              envInt("LOGIN_RATE_LIMIT_BURST", 5),
+		LoginWindow:             envDuration("LOGIN_RATE_LIMIT_WINDOW", time.Hour),
 		LinkPerHour:             envInt("LINK_RATE_LIMIT_PER_HOUR", 6),
 		LinkBurst:               envInt("LINK_RATE_LIMIT_BURST", 5),
+		LinkWindow:              envDuration("LINK_RATE_LIMIT_WINDOW", time.Hour),
 		PasswordPerHour:         envInt("PASSWORD_RATE_LIMIT_PER_HOUR", 20),
 		PasswordBurst:           envInt("PASSWORD_RATE_LIMIT_BURST", 5),
+		PasswordWindow:          envDuration("PASSWORD_RATE_LIMIT_WINDOW", time.Hour),
 		SessionCookie:           env("SESSION_COOKIE", "dr_session"),
 		SessionTTL:              envDuration("SESSION_TTL", 30*24*time.Hour),
 		SessionCookieSecure:     envBool("SESSION_COOKIE_SECURE", true),
@@ -122,16 +136,20 @@ func Load() Config {
 		ContactEmail:            env("CONTACT_EMAIL", "support@downradar.info"),
 		AlertPerHour:            envInt("ALERT_RATE_LIMIT_PER_HOUR", 6),
 		AlertBurst:              envInt("ALERT_RATE_LIMIT_BURST", 5),
+		AlertWindow:             envDuration("ALERT_RATE_LIMIT_WINDOW", time.Hour),
 		AlertTestPerHour:        envInt("ALERT_TEST_RATE_LIMIT_PER_HOUR", 60),
 		AlertTestBurst:          envInt("ALERT_TEST_RATE_LIMIT_BURST", 10),
+		AlertTestWindow:         envDuration("ALERT_TEST_RATE_LIMIT_WINDOW", time.Hour),
 		AlertLimitPerSubscriber: envInt("ALERT_LIMIT_PER_SUBSCRIBER", 10),
 		MonitorLimitPerAccount:  envInt("MONITOR_LIMIT_PER_ACCOUNT", 5),
 		MonitorComponentLimit:   envInt("MONITOR_COMPONENT_LIMIT", 10),
 		AppKey:                  env("APP_KEY", ""),
 		AccountPerHour:          envInt("ACCOUNT_RATE_LIMIT_PER_HOUR", 5),
 		AccountBurst:            envInt("ACCOUNT_RATE_LIMIT_BURST", 10),
+		AccountWindow:           envDuration("ACCOUNT_RATE_LIMIT_WINDOW", time.Hour),
 		ContactPerHour:          envInt("CONTACT_RATE_LIMIT_PER_HOUR", 6),
 		ContactBurst:            envInt("CONTACT_RATE_LIMIT_BURST", 5),
+		ContactWindow:           envDuration("CONTACT_RATE_LIMIT_WINDOW", time.Hour),
 		AlertSendInterval:       envDuration("ALERT_SEND_INTERVAL", 30*time.Second),
 		SummaryEnabled:          envBool("SUMMARY_ENABLED", true),
 		OpenAIAPIKey:            env("OPENAI_API_KEY", ""),

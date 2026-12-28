@@ -99,16 +99,23 @@ The stack is `db`, `redis`, `api` and `web`. Postgres keeps its data in the
 before starting the api. The web server reaches the api as `http://api:8080`
 instead of the host loopback.
 
-Redis holds short-lived counters the api shares across restarts. The only
-one so far is the consecutive failed poll count: a vendor enters the staff
-notification feed only after `POLL_FAILURE_THRESHOLD` failed polls in a row
-(three by default), a successful poll clears the streak, and a failure that
-continues does not repeat the notice. `POLL_FAILURE_COUNTER_TTL` (48h by
-default, above the longest wait a page can ask for) is refreshed on every
-failure and starts a quiet streak over. The api reaches Redis through
-`REDIS_URL`; if Redis is not configured or does not answer, the api logs it and
-keeps the same count in memory for the rest of the process, so a Redis outage
-does not bring back one notice per failed poll.
+Redis holds short-lived counters the api shares across restarts. One is the
+consecutive failed poll count: a vendor enters the staff notification feed only
+after `POLL_FAILURE_THRESHOLD` failed polls in a row (three by default), a
+successful poll clears the streak, and a failure that continues does not repeat
+the notice. `POLL_FAILURE_COUNTER_TTL` (48h by default, above the longest wait a
+page can ask for) is refreshed on every failure and starts a quiet streak over.
+The other is the rate limit counters: each bucket is a fixed window in Redis
+with the limit from the environment, a one second burst window, and a TTL equal
+to the window. The TTL is never refreshed on a later request, so the expiry is
+the reset and a blocked client is allowed again automatically with no admin
+action. Keys live under `downradar:ratelimit:` and emails are hashed before they
+become part of a key. The api reaches Redis through `REDIS_URL`; if Redis is not
+configured or does not answer, the api logs it and keeps the same counters in
+memory for the rest of the process, so a Redis outage still has limits, though
+they are per api process and reset on restart, and the api does not fail closed.
+Each rate limit window can be changed with the matching `*_RATE_LIMIT_WINDOW`
+setting, such as `LOGIN_RATE_LIMIT_WINDOW` or `RATE_LIMIT_WINDOW`.
 
 Deploys are named by commit, so rolling back is dispatching the deploy workflow
 with an earlier tag; the image is shipped as it is, without a rebuild:
