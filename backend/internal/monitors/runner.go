@@ -3,6 +3,7 @@ package monitors
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"math/rand/v2"
 	"time"
@@ -11,6 +12,7 @@ import (
 
 	"downradar.info/backend/internal/adapters"
 	"downradar.info/backend/internal/checks"
+	"downradar.info/backend/internal/live"
 	"downradar.info/backend/internal/store"
 )
 
@@ -29,6 +31,7 @@ const (
 type Runner struct {
 	store       *store.Store
 	checks      *checks.Registry
+	live        *live.Hub
 	concurrency int
 	tick        time.Duration
 	log         *slog.Logger
@@ -72,6 +75,13 @@ func (r *Runner) Run(ctx context.Context) {
 		case <-time.After(r.wait()):
 		}
 	}
+}
+
+// WithLive turns on the feed the open pages read, so a monitor check reaches
+// the board without the reader reloading it.
+func (r *Runner) WithLive(hub *live.Hub) *Runner {
+	r.live = hub
+	return r
 }
 
 func (r *Runner) wait() time.Duration {
@@ -134,11 +144,35 @@ func (r *Runner) checkMonitor(ctx context.Context, monitor store.DueMonitor) {
 	}
 
 	checkedAt := r.now().UTC()
-	if _, err := r.store.ApplyMonitorResults(ctx, monitor.ID, checkedAt, results); err != nil {
+	changed, err := r.store.ApplyMonitorResults(ctx, monitor.ID, checkedAt, results)
+	if err != nil {
 		if ctx.Err() == nil {
 			r.log.Error("failed to store monitor check", "monitor", monitor.Slug, "error", err)
 		}
+		return
 	}
+	r.publishMonitor(ctx, monitor.ID, monitor.Slug, changed)
+}
+
+// publishMonitor hands the fresh row to the live feed. A monitor that is no
+// longer public has nothing for a page to show, which is not a failure.
+func (r *Runner) publishMonitor(ctx context.Context, serviceID int64, slug string, statusChanged bool) {
+	if r.live == nil {
+		return
+	}
+	summary, err := r.store.VendorSummaryByID(ctx, serviceID)
+	if err != nil {
+		if !errors.Is(err, store.ErrNotFound) {
+			r.log.Warn("failed to read the monitor for the live feed", "monitor", slug, "error", err)
+		}
+		return
+	}
+	r.live.Publish(live.Event{
+		Type:          "vendor",
+		Slug:          summary.Slug,
+		StatusChanged: statusChanged,
+		Vendor:        summary,
+	})
 }
 
 func (r *Runner) checkComponent(ctx context.Context, component store.MonitorCheck) store.MonitorCheckResult {

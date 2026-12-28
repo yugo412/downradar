@@ -114,7 +114,12 @@ func (s *Store) ApplyReport(ctx context.Context, serviceID int64, rep adapters.R
 		if inc.SourceID == "" {
 			continue
 		}
-		if _, err := tx.Exec(ctx, `
+		// The row the page shows is only rewritten when something about the
+		// incident actually moved. A poll that brings back the same incident
+		// returns no row, which is how the poller knows the incident list does
+		// not need re-reading.
+		var touched int
+		err := tx.QueryRow(ctx, `
 			insert into incidents (service_id, source_id, name, status, impact,
 			                       started_at, resolved_at, url, updated_at)
 			values ($1, $2, $3, $4, $5, $6, $7, $8, now())
@@ -124,12 +129,23 @@ func (s *Store) ApplyReport(ctx context.Context, serviceID int64, rep adapters.R
 				impact      = excluded.impact,
 				resolved_at = excluded.resolved_at,
 				url         = excluded.url,
-				updated_at  = now()`,
+				updated_at  = now()
+			where (incidents.name, incidents.status, incidents.impact,
+			       incidents.resolved_at, incidents.url)
+			      is distinct from
+			      (excluded.name, excluded.status, excluded.impact,
+			       excluded.resolved_at, excluded.url)
+			returning 1`,
 			serviceID, inc.SourceID, inc.Name, inc.Status, nullify(inc.Impact),
 			nullTime(inc.StartedAt), inc.ResolvedAt, nullify(inc.URL),
-		); err != nil {
+		).Scan(&touched)
+		if errors.Is(err, pgx.ErrNoRows) {
+			continue
+		}
+		if err != nil {
 			return false, fmt.Errorf("apply: upsert incident %s: %w", inc.SourceID, err)
 		}
+		changed = true
 	}
 
 	if _, err := tx.Exec(ctx,

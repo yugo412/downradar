@@ -24,6 +24,15 @@ export default defineNuxtConfig({
     },
   },
 
+  // The live feed at /live is a WebSocket handed down from the API. Nitro only
+  // listens for upgrades when this is on; without it the page falls back to its
+  // refresh control, which is what a deployment without the setting would do.
+  nitro: {
+    experimental: {
+      websocket: true,
+    },
+  },
+
   // Pages are rendered per request. The data under them is polled every few
   // minutes, and with the site still small it is not worth handing anyone a
   // render from up to a minute ago, which is what the old page cache did.

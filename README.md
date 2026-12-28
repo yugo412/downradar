@@ -297,6 +297,16 @@ there is nothing to unsubscribe from. They are served by the site from routes
 that read the API the way a page does, and are cached for a minute. The alert page
 offers both shapes with a copy button.
 
+## Live updates
+
+The board and a service page keep themselves current over a WebSocket at
+`/live`. The API publishes each vendor the poller or a monitor check has just
+stored at `/api/v1/live`, and the Nuxt server holds one connection to that feed
+and republishes it to every page it serves, so the API carries one socket per web
+process rather than one per visitor. A page replaces the row it already has and,
+when the status changed, reads the change feed and the incident details again.
+The refresh control is shown only while the feed is down.
+
 ## MCP
 
 The catalogue is also a read-only Model Context Protocol server at
