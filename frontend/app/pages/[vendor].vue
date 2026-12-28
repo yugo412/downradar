@@ -41,16 +41,22 @@ const isMonitor = computed(() => vendor.value?.kind === 'monitor')
 // which actions the page may offer them.
 const ownerId = ref<number | undefined>(undefined)
 const ownsVendor = ref(false)
+// The profile that reads the page is staff information, so it comes from the
+// management row rather than the public vendor payload. That row is already
+// asked for to find the owner, and it is only answered for staff or the owner.
+const serviceProfile = ref('')
 watch(
   [loaded, user],
   async () => {
     ownerId.value = undefined
     ownsVendor.value = false
+    serviceProfile.value = ''
     if (!loaded.value || !user.value || !vendor.value) return
     try {
       const res = await $fetch<{ service: AdminService }>(
         `/api/v1/services/${slug.value}`,
       )
+      if (canManageServices.value) serviceProfile.value = res.service.profile
       if (res.service.ownerId === user.value.id) {
         ownerId.value = res.service.ownerId
         ownsVendor.value = true
@@ -380,6 +386,13 @@ if (vendor.value) {
                       >
                         {{ sourceLabel }}
                       </a>
+                    </span>
+                  </template>
+                  <template v-if="serviceProfile && !isMonitor">
+                    <span class="size-1 rounded-full bg-base-content/20" />
+                    <span>
+                      Profile:
+                      <span class="font-medium text-base-content/70">{{ serviceProfile }}</span>
                     </span>
                   </template>
                 </p>
