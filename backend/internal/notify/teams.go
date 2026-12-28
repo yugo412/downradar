@@ -109,6 +109,7 @@ func (n *Notifier) TestTeams(ctx context.Context, serviceID int64, webhookURL st
 		ServiceID:        serviceID,
 		VendorName:       snapshot.Name,
 		VendorSlug:       snapshot.Slug,
+		VendorRegion:     snapshot.Region,
 		VendorVisibility: snapshot.Visibility,
 		VendorKind:       snapshot.Kind,
 		FromStatus:       "ok",
@@ -126,9 +127,10 @@ func (n *Notifier) TestTeams(ctx context.Context, serviceID int64, webhookURL st
 // the facts say what moved, and the actions open the vendor page or stop the
 // alert.
 func (n *Notifier) teamsMessage(alert store.PendingAlert, test bool) teamsPayload {
-	what := alert.VendorName
+	label := vendorLabel(alert.VendorName, alert.VendorRegion)
+	what := label
 	if alert.ComponentName != "" && alert.ComponentName != alert.VendorName {
-		what = fmt.Sprintf("%s on %s", alert.ComponentName, alert.VendorName)
+		what = fmt.Sprintf("%s on %s", alert.ComponentName, label)
 	}
 
 	from := badgeFor(alert.FromStatus)
@@ -164,7 +166,7 @@ func (n *Notifier) teamsMessage(alert store.PendingAlert, test bool) teamsPayloa
 		}}, body...)
 	}
 
-	facts := []teamsFact{{Title: "Service", Value: alert.VendorName}}
+	facts := []teamsFact{{Title: "Service", Value: vendorLabel(alert.VendorName, alert.VendorRegion)}}
 	if alert.ComponentName != "" && alert.ComponentName != alert.VendorName {
 		facts = append(facts, teamsFact{Title: "Component", Value: alert.ComponentName})
 	}

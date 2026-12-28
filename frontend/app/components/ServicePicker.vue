@@ -103,7 +103,10 @@ onBeforeUnmount(() => clearTimeout(timer))
         >
           <VendorLogo :src="service.logoUrl" :name="service.name" :size="24" />
           <span class="min-w-0 flex-1">
-            <span class="block truncate text-xs font-semibold">{{ service.name }}</span>
+            <span class="block truncate text-xs font-semibold">
+              {{ serviceDisplayName(service) }}
+              <span v-if="service.region" class="suggestion-code ml-1">{{ service.region }}</span>
+            </span>
             <span v-if="service.groupName" class="mt-0.5 block text-[11px] text-base-content/45">
               In {{ service.groupName }}
             </span>

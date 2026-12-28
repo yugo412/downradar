@@ -10,6 +10,11 @@ const fields = [
   { name: 'ownerName', type: 'string', desc: "Display name of a public monitor's owner. Absent on a status page." },
   { name: 'pollIntervalSeconds', type: 'number', desc: 'Check cadence of a monitor. Absent on a status page.' },
   { name: 'category', type: 'string', desc: 'Optional grouping label, curated by hand.' },
+  {
+    name: 'region',
+    type: 'string',
+    desc: 'Optional display and search metadata: a region code, city, country or continent. Absent when the service is not regional.',
+  },
   { name: 'logoUrl', type: 'string', desc: 'Optional logo. May be absent.' },
   { name: 'status', type: 'string', desc: 'One of the status values listed below.' },
   { name: 'changedAt', type: 'string | null', desc: 'When the status last changed. Not the last check time.' },
@@ -114,7 +119,7 @@ useSeoMeta({
         <p class="mt-3 text-sm opacity-70">
           The connector offers four tools: <code class="font-mono">list_vendors</code>
           returns every service, <code class="font-mono">search_vendors</code> finds
-          one by name or current status, <code class="font-mono">get_vendor</code>
+          one by name, slug, region or current status, <code class="font-mono">get_vendor</code>
           reads a service with its generated summary, components and incidents, and
           <code class="font-mono">recent_changes</code> follows the public change
           feed. They read the same public data as the JSON endpoints and share the

@@ -53,7 +53,7 @@ func sampleReader() *fakeReader {
 	polled := changed.Add(5 * time.Minute)
 	return &fakeReader{
 		vendors: []store.VendorSummary{
-			{Slug: "elastic", Name: "Elastic", URL: "https://status.elastic.co", Status: "partial", ChangedAt: &changed, Components: 2, Degraded: 1, LastPolledAt: &polled},
+			{Slug: "elastic", Name: "Elastic", URL: "https://status.elastic.co", Region: "eu-west-1", Status: "partial", ChangedAt: &changed, Components: 2, Degraded: 1, LastPolledAt: &polled},
 			{Slug: "github", Name: "GitHub", URL: "https://www.githubstatus.com", Status: "ok", ChangedAt: &changed, Components: 3, LastPolledAt: &polled},
 			{Slug: "strava", Name: "Strava", URL: "https://status.strava.com", Status: "ok", ChangedAt: &changed, Components: 1, LastPolledAt: &polled},
 		},
@@ -201,6 +201,14 @@ func TestSearchVendors(t *testing.T) {
 	name := decodeContent[searchVendorsOutput](t, callTool(t, session, "search_vendors", map[string]any{"query": "GIT"}))
 	if name.Matched != 1 || name.Count != 1 || name.Vendors[0].Slug != "github" {
 		t.Errorf("name search = %+v, want only github", name)
+	}
+
+	region := decodeContent[searchVendorsOutput](t, callTool(t, session, "search_vendors", map[string]any{"query": "EU-WEST"}))
+	if region.Matched != 1 || region.Count != 1 || region.Vendors[0].Slug != "elastic" {
+		t.Errorf("region search = %+v, want only elastic", region)
+	}
+	if region.Vendors[0].Region != "eu-west-1" {
+		t.Errorf("region = %q, want eu-west-1 in the answer", region.Vendors[0].Region)
 	}
 
 	status := decodeContent[searchVendorsOutput](t, callTool(t, session, "search_vendors", map[string]any{"status": "ok"}))

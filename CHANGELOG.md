@@ -8,6 +8,8 @@ semantic versioning.
 
 ### Added
 
+- Services keep an optional region beside their name and endpoint, shown on the
+  service page and searchable in the directory, the admin list and MCP search.
 - Signed-in accounts can create HTTP monitors for their own sites, with one or
   more URL checks, a schedule and a public or private page.
 - Public monitors take alerts through the same channels as a vendor, and the

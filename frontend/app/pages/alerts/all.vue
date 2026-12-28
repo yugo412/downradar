@@ -104,7 +104,8 @@ const filtered = computed(() => {
     return (
       alert.subscriberName.toLowerCase().includes(needle) ||
       alert.subscriberEmail.toLowerCase().includes(needle) ||
-      alert.vendorName.toLowerCase().includes(needle)
+      alert.vendorName.toLowerCase().includes(needle) ||
+      (alert.vendorRegion ?? '').toLowerCase().includes(needle)
     )
   })
 })
@@ -149,7 +150,7 @@ function sortField(alert: StaffAlert, key: SortKey): string | number {
     case 'subscriber':
       return `${alert.subscriberName} ${alert.subscriberEmail}`
     case 'service':
-      return alert.vendorName
+      return `${alert.vendorName} ${alert.vendorRegion ?? ''}`
     case 'arrives':
       return arrives(alert)
     case 'added':
@@ -504,6 +505,9 @@ watch(
                         class="text-xs font-semibold text-base-content hover:text-primary"
                       >
                         {{ alert.vendorName }}
+                        <span v-if="alert.vendorRegion" class="suggestion-code ml-1">
+                          {{ alert.vendorRegion }}
+                        </span>
                       </NuxtLink>
                       <div class="mt-1">
                         <StatusBadge :status="alert.vendorStatus" size="xs" />
@@ -578,6 +582,9 @@ watch(
                     class="text-xs font-semibold text-base-content hover:text-primary"
                   >
                     {{ alert.vendorName }}
+                    <span v-if="alert.vendorRegion" class="suggestion-code ml-1">
+                      {{ alert.vendorRegion }}
+                    </span>
                   </NuxtLink>
                   <div class="mt-1">
                     <StatusBadge :status="alert.vendorStatus" size="xs" />

@@ -214,7 +214,9 @@ const created = computed(() => String(route.query.created ?? ''))
 // say what became of it. A vendor that no profile could read is saved as
 // no_match and waits for an adapter, which is worth explaining there.
 const createdService = computed(() => allServices.value.find((s) => s.slug === created.value) ?? null)
-const createdName = computed(() => createdService.value?.name ?? created.value)
+const createdName = computed(() =>
+  createdService.value ? serviceDisplayName(createdService.value) : created.value,
+)
 const createdParked = computed(() => createdService.value?.status === 'no_match')
 
 // Sorting happens here rather than in the query, because every row is already in
@@ -255,7 +257,7 @@ function sortBy(key: SortKey) {
 function sortField(service: AdminService, key: SortKey): string | number {
   switch (key) {
     case 'name':
-      return service.name
+      return serviceDisplayName(service)
     case 'status':
       return serviceStatusRank(service.status, service.active)
     case 'profile':
@@ -423,15 +425,15 @@ function detailLink(service: AdminService) {
 function removalMessage(service: AdminService | null) {
   if (!service) return ''
   if (service.kind === 'monitor') {
-    return `${service.name} is taken off the site and stops being checked. Its history is kept.`
+    return `${serviceDisplayName(service)} is taken off the site and stops being checked. Its history is kept.`
   }
   if (service.status === 'proposed') {
-    return `${service.name} was only a suggestion, so it is deleted for good. Nothing else is affected.`
+    return `${serviceDisplayName(service)} was only a suggestion, so it is deleted for good. Nothing else is affected.`
   }
   if (!canManageServices.value) {
-    return `${service.name} is taken off the site and stops being checked. Its history is kept, and staff can restore it.`
+    return `${serviceDisplayName(service)} is taken off the site and stops being checked. Its history is kept, and staff can restore it.`
   }
-  return `${service.name} is taken off the site and stops being polled. Its history is kept, and you can restore it from the Removed filter.`
+  return `${serviceDisplayName(service)} is taken off the site and stops being polled. Its history is kept, and you can restore it from the Removed filter.`
 }
 
 async function confirmRemove() {
@@ -453,7 +455,7 @@ async function confirmRemove() {
 
 function purgeMessage(service: AdminService | null) {
   if (!service) return ''
-  return `${service.name} is deleted for good, along with everything it has recorded: its components, its status events, its poll runs and every alert pointing at it, including alerts that belong to other people. Nothing brings it back.`
+  return `${serviceDisplayName(service)} is deleted for good, along with everything it has recorded: its components, its status events, its poll runs and every alert pointing at it, including alerts that belong to other people. Nothing brings it back.`
 }
 
 async function confirmPurge() {
@@ -486,7 +488,7 @@ async function rejectService(service: AdminService) {
       method: 'PATCH',
       body: { status: 'rejected' },
     })
-    actionNotice.value = `${service.name} is rejected.`
+    actionNotice.value = `${serviceDisplayName(service)} is rejected.`
     await refresh()
   } catch (err) {
     actionError.value = apiError(err, 'Could not reject the service.')
@@ -530,8 +532,8 @@ async function togglePin(service: AdminService) {
       body: { pinned: !service.pinned },
     })
     actionNotice.value = res.pinned
-      ? `${service.name} is pinned to the top of the board.`
-      : `${service.name} is no longer pinned.`
+      ? `${serviceDisplayName(service)} is pinned to the top of the board.`
+      : `${serviceDisplayName(service)} is no longer pinned.`
     await refresh()
   } catch (err) {
     actionError.value = apiError(err)
@@ -552,16 +554,16 @@ async function togglePolling(service: AdminService) {
     })
     if (service.kind === 'monitor') {
       actionNotice.value = service.paused
-        ? `${service.name} is being checked again.`
-        : `${service.name} is paused. Checks stop and the last known state is kept.`
+        ? `${serviceDisplayName(service)} is being checked again.`
+        : `${serviceDisplayName(service)} is paused. Checks stop and the last known state is kept.`
     } else {
       actionNotice.value = service.paused
         ? service.status === 'no_match'
-          ? `${service.name} will be checked for a profile again.`
-          : `${service.name} is being polled again.`
+          ? `${serviceDisplayName(service)} will be checked for a profile again.`
+          : `${serviceDisplayName(service)} is being polled again.`
         : service.status === 'no_match'
-          ? `${service.name} is paused. Detection will not run until it is resumed.`
-          : `${service.name} is paused. Its page keeps the last known state and says it may be out of date.`
+          ? `${serviceDisplayName(service)} is paused. Detection will not run until it is resumed.`
+          : `${serviceDisplayName(service)} is paused. Its page keeps the last known state and says it may be out of date.`
     }
     await refresh()
   } catch (err) {
@@ -584,7 +586,7 @@ async function retryDetection(service: AdminService) {
       { method: 'POST' },
     )
     actionNotice.value =
-      `${service.name} is read by ${result.profile.name} now, so it is live and being polled.`
+      `${serviceDisplayName(service)} is read by ${result.profile.name} now, so it is live and being polled.`
     await refresh()
   } catch (err) {
     actionError.value = apiError(err)
@@ -732,8 +734,8 @@ async function onSaved() {
               v-model="searchInput"
               type="search"
               class="input h-10 w-full pl-9 text-sm"
-              placeholder="Search by name, slug, or url"
-              aria-label="Search services by name, slug, or url"
+              placeholder="Search by name, slug, region, or url"
+              aria-label="Search services by name, slug, region, or url"
               autocomplete="off"
             />
           </label>
@@ -941,7 +943,8 @@ async function onSaved() {
                       :to="detailLink(s)"
                       class="font-semibold leading-snug text-base-content hover:text-primary"
                     >
-                      {{ s.name }}
+                      {{ serviceDisplayName(s) }}
+                      <span v-if="s.region" class="suggestion-code ml-1">{{ s.region }}</span>
                     </NuxtLink>
                     <NuxtLink
                       :to="`/${s.slug}`"

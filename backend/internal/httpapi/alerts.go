@@ -407,10 +407,14 @@ func (h *handlers) subscribeAlert(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if elsewhere != nil {
+			name := elsewhere.Name
+			if elsewhere.Region != "" {
+				name = fmt.Sprintf("%s (%s)", elsewhere.Name, elsewhere.Region)
+			}
 			writeJSON(w, http.StatusConflict, map[string]string{
 				"error": fmt.Sprintf(
 					"That address already has an alert for %s. Unsubscribe from that one first, or sign in to add more.",
-					elsewhere.Name),
+					name),
 			})
 			return
 		}
@@ -1283,6 +1287,7 @@ func (h *handlers) getAlert(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{
 		"vendorSlug":     view.VendorSlug,
 		"vendorName":     view.VendorName,
+		"vendorRegion":   view.VendorRegion,
 		"kind":           view.Kind,
 		"destination":    maskDestination(view.Kind, view.Email),
 		"createdAt":      view.CreatedAt,
@@ -1382,6 +1387,7 @@ func (h *handlers) listStaffAlerts(w http.ResponseWriter, r *http.Request) {
 			"guest":            alert.Guest,
 			"vendorSlug":       alert.VendorSlug,
 			"vendorName":       alert.VendorName,
+			"vendorRegion":     alert.VendorRegion,
 			"vendorStatus":     alert.VendorStatus,
 			"vendorVisibility": alert.VendorVisibility,
 			"vendorKind":       alert.VendorKind,
@@ -1414,6 +1420,7 @@ func (h *handlers) listUserAlerts(w http.ResponseWriter, r *http.Request) {
 			"id":               alert.ID,
 			"vendorSlug":       alert.VendorSlug,
 			"vendorName":       alert.VendorName,
+			"vendorRegion":     alert.VendorRegion,
 			"vendorStatus":     alert.VendorStatus,
 			"vendorVisibility": alert.VendorVisibility,
 			"vendorKind":       alert.VendorKind,

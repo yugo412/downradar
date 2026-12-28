@@ -96,6 +96,7 @@ func (n *Notifier) TestDiscord(ctx context.Context, serviceID int64, webhookURL 
 		ServiceID:        serviceID,
 		VendorName:       snapshot.Name,
 		VendorSlug:       snapshot.Slug,
+		VendorRegion:     snapshot.Region,
 		VendorVisibility: snapshot.Visibility,
 		VendorKind:       snapshot.Kind,
 		FromStatus:       "ok",
@@ -146,9 +147,10 @@ func (n *Notifier) WelcomeDiscord(ctx context.Context, webhookURL, vendorName, v
 
 // discordMessage writes the post. A test says so and carries no way out.
 func (n *Notifier) discordMessage(alert store.PendingAlert, test bool) discordPayload {
-	what := alert.VendorName
+	label := vendorLabel(alert.VendorName, alert.VendorRegion)
+	what := label
 	if alert.ComponentName != "" && alert.ComponentName != alert.VendorName {
-		what = fmt.Sprintf("%s on %s", alert.ComponentName, alert.VendorName)
+		what = fmt.Sprintf("%s on %s", alert.ComponentName, label)
 	}
 
 	from := badgeFor(alert.FromStatus)

@@ -29,6 +29,7 @@ func TestCreateServiceIsPublishedAndPollable(t *testing.T) {
 		URL:                   "https://status.example.com",
 		Profile:               "statuspage-v2",
 		Category:              "testing",
+		Region:                "zz-region-1",
 		Aliases:               []string{"zz test"},
 		PollIntervalSeconds:   300,
 		ActiveIntervalSeconds: 60,
@@ -50,6 +51,9 @@ func TestCreateServiceIsPublishedAndPollable(t *testing.T) {
 	}
 	if created.Profile != "statuspage-v2" || created.PollIntervalSeconds != 300 {
 		t.Errorf("profile/interval = %q/%d", created.Profile, created.PollIntervalSeconds)
+	}
+	if created.Region != "zz-region-1" {
+		t.Errorf("region = %q, want zz-region-1", created.Region)
 	}
 	if len(created.Aliases) != 1 {
 		t.Errorf("aliases = %v", created.Aliases)
@@ -82,9 +86,20 @@ func TestCreateServiceIsPublishedAndPollable(t *testing.T) {
 		if len(v.Aliases) != 1 || v.Aliases[0] != "zz test" {
 			t.Errorf("listed aliases = %v, want the alias the home search reads", v.Aliases)
 		}
+		if v.Region != "zz-region-1" {
+			t.Errorf("listed region = %q, want zz-region-1", v.Region)
+		}
 	}
 	if !listed {
 		t.Error("a published service must be listed with its aliases")
+	}
+
+	detail, err := st.GetVendor(ctx, slug, Public())
+	if err != nil {
+		t.Fatalf("GetVendor: %v", err)
+	}
+	if detail.Region != "zz-region-1" {
+		t.Errorf("detail region = %q, want zz-region-1", detail.Region)
 	}
 }
 
@@ -133,13 +148,37 @@ func TestAdminListServicesFilters(t *testing.T) {
 	}
 }
 
+func TestAdminListServicesSearchesRegion(t *testing.T) {
+	st := integrationStore(t)
+	ctx := context.Background()
+
+	region := strings.ReplaceAll(uniqueName("region"), " ", "-")
+	slug, err := st.CreateService(ctx, NewService{
+		Name: uniqueName("regional"), URL: "https://status.example.com",
+		Profile: "statuspage-v2", Region: region,
+		PollIntervalSeconds: 300, ActiveIntervalSeconds: 60,
+	})
+	if err != nil {
+		t.Fatalf("CreateService: %v", err)
+	}
+	t.Cleanup(func() { dropServices(context.Background(), st, slug) })
+
+	found, err := st.AdminListServices(ctx, "all", region, staffViewer())
+	if err != nil {
+		t.Fatalf("AdminListServices: %v", err)
+	}
+	if !containsSlug(found, slug) {
+		t.Errorf("a search for the region %q did not find the service", region)
+	}
+}
+
 func TestUpdateServicePatchSemantics(t *testing.T) {
 	st := integrationStore(t)
 	ctx := context.Background()
 
 	slug, err := st.CreateService(ctx, NewService{
 		Name: uniqueName("patched"), URL: "https://status.example.com",
-		Profile: "statuspage-v2", Category: "testing",
+		Profile: "statuspage-v2", Category: "testing", Region: "zz-region-1",
 		PollIntervalSeconds: 300, ActiveIntervalSeconds: 60,
 	})
 	if err != nil {
@@ -149,7 +188,8 @@ func TestUpdateServicePatchSemantics(t *testing.T) {
 
 	newName := "Renamed Service"
 	newCategory := ""
-	if err := st.UpdateService(ctx, slug, ServicePatch{Name: &newName, Category: &newCategory}); err != nil {
+	newRegion := ""
+	if err := st.UpdateService(ctx, slug, ServicePatch{Name: &newName, Category: &newCategory, Region: &newRegion}); err != nil {
 		t.Fatalf("UpdateService: %v", err)
 	}
 
@@ -162,6 +202,9 @@ func TestUpdateServicePatchSemantics(t *testing.T) {
 	}
 	if updated.Category != "" {
 		t.Errorf("category = %q, want it cleared", updated.Category)
+	}
+	if updated.Region != "" {
+		t.Errorf("region = %q, want it cleared", updated.Region)
 	}
 	// Fields that were not in the patch must survive.
 	if updated.URL != "https://status.example.com" || updated.Profile != "statuspage-v2" {

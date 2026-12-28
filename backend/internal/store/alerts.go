@@ -81,6 +81,7 @@ type AlertView struct {
 	UserID           *int64     `json:"-"`
 	VendorSlug       string     `json:"vendorSlug"`
 	VendorName       string     `json:"vendorName"`
+	VendorRegion     string     `json:"vendorRegion,omitempty"`
 	VendorStatus     string     `json:"vendorStatus,omitempty"`
 	VendorVisibility string     `json:"vendorVisibility,omitempty"`
 	VendorKind       string     `json:"vendorKind,omitempty"`
@@ -162,7 +163,7 @@ type StaffAlertView struct {
 // again. A row shows its channel kinds, its email address and what it watches.
 func (s *Store) UserAlerts(ctx context.Context, userID int64) ([]AlertView, error) {
 	rows, err := s.pool.Query(ctx, `
-		select a.id, v.slug, v.name, coalesce(ss.status, 'unknown'), v.visibility, v.kind,
+		select a.id, v.slug, v.name, coalesce(v.region, ''), coalesce(ss.status, 'unknown'), v.visibility, v.kind,
 		       coalesce(ch.address, ''), a.created_at,
 		       case when ch.total > 0 and ch.ended < ch.total and ch.live = 0
 		            then ch.last_paused end,
@@ -210,7 +211,7 @@ func (s *Store) UserAlerts(ctx context.Context, userID int64) ([]AlertView, erro
 	var out []AlertView
 	for rows.Next() {
 		var v AlertView
-		if err := rows.Scan(&v.ID, &v.VendorSlug, &v.VendorName, &v.VendorStatus,
+		if err := rows.Scan(&v.ID, &v.VendorSlug, &v.VendorName, &v.VendorRegion, &v.VendorStatus,
 			&v.VendorVisibility, &v.VendorKind,
 			&v.Email, &v.CreatedAt, &v.PausedAt, &v.UnsubscribedAt,
 			&v.WholeService, &v.Components, &v.EmailPaused, &v.WebhookPaused,
@@ -227,7 +228,7 @@ func (s *Store) UserAlerts(ctx context.Context, userID int64) ([]AlertView, erro
 // the address they subscribed with stands in for their name.
 func (s *Store) StaffAlerts(ctx context.Context) ([]StaffAlertView, error) {
 	rows, err := s.pool.Query(ctx, `
-		select a.id, v.slug, v.name, coalesce(ss.status, 'unknown'), v.visibility, v.kind,
+		select a.id, v.slug, v.name, coalesce(v.region, ''), coalesce(ss.status, 'unknown'), v.visibility, v.kind,
 		       a.created_at,
 		       case when ch.total > 0 and ch.ended < ch.total and ch.live = 0
 		            then ch.last_paused end,
@@ -273,7 +274,7 @@ func (s *Store) StaffAlerts(ctx context.Context) ([]StaffAlertView, error) {
 	var out []StaffAlertView
 	for rows.Next() {
 		var v StaffAlertView
-		if err := rows.Scan(&v.ID, &v.VendorSlug, &v.VendorName, &v.VendorStatus,
+		if err := rows.Scan(&v.ID, &v.VendorSlug, &v.VendorName, &v.VendorRegion, &v.VendorStatus,
 			&v.VendorVisibility, &v.VendorKind,
 			&v.CreatedAt, &v.PausedAt, &v.UnsubscribedAt,
 			&v.WholeService, &v.Components, &v.Channels,
@@ -487,6 +488,7 @@ type PendingAlert struct {
 	UserID           *int64
 	VendorName       string
 	VendorSlug       string
+	VendorRegion     string
 	VendorVisibility string
 	VendorKind       string
 	ComponentName    string
@@ -1793,8 +1795,9 @@ func setAlertTargets(ctx context.Context, tx pgx.Tx, subscriptionID, serviceID i
 
 // VendorRef names a vendor, which is all a caller needs to point somebody at it.
 type VendorRef struct {
-	Name string
-	Slug string
+	Name   string
+	Slug   string
+	Region string
 }
 
 // AlertElsewhere returns the other vendor an address is already subscribed to,
@@ -1803,7 +1806,7 @@ type VendorRef struct {
 func (s *Store) AlertElsewhere(ctx context.Context, email string, serviceID int64) (*VendorRef, error) {
 	var ref VendorRef
 	err := s.pool.QueryRow(ctx, `
-		select v.name, v.slug
+		select v.name, v.slug, coalesce(v.region, '')
 		from alert_channels c
 		join alert_subscriptions a on a.id = c.subscription_id
 		join services v on v.id = a.service_id
@@ -1811,7 +1814,7 @@ func (s *Store) AlertElsewhere(ctx context.Context, email string, serviceID int6
 		  and a.service_id <> $2
 		  and v.active and v.status = 'published' and v.visibility = 'public'
 		order by c.id
-		limit 1`, email, serviceID).Scan(&ref.Name, &ref.Slug)
+		limit 1`, email, serviceID).Scan(&ref.Name, &ref.Slug, &ref.Region)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -1850,13 +1853,13 @@ func (s *Store) WatchedServiceCount(ctx context.Context, userID int64) (int, err
 func (s *Store) AlertByToken(ctx context.Context, token string) (*AlertView, error) {
 	var view AlertView
 	err := s.pool.QueryRow(ctx, `
-		select v.slug, v.name, c.address, c.kind, c.created_at,
+		select v.slug, v.name, coalesce(v.region, ''), c.address, c.kind, c.created_at,
 		       c.paused_at, c.unsubscribed_at, a.user_id
 		from alert_channels c
 		join alert_subscriptions a on a.id = c.subscription_id
 		join services v on v.id = a.service_id
 		where c.token = $1`, token,
-	).Scan(&view.VendorSlug, &view.VendorName, &view.Email, &view.Kind,
+	).Scan(&view.VendorSlug, &view.VendorName, &view.VendorRegion, &view.Email, &view.Kind,
 		&view.CreatedAt, &view.PausedAt, &view.UnsubscribedAt, &view.UserID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, ErrNotFound
@@ -1914,7 +1917,7 @@ func (s *Store) UserAlert(ctx context.Context, userID, serviceID int64) (*AlertV
 	var larkRaw []byte
 	var ntfyRaw []byte
 	err := s.pool.QueryRow(ctx, `
-		select a.id, v.slug, v.name, coalesce(ch.address, ''), a.created_at,
+		select a.id, v.slug, v.name, coalesce(v.region, ''), coalesce(ch.address, ''), a.created_at,
 		       case when ch.total > 0 and ch.ended < ch.total and ch.live = 0
 		            then ch.last_paused end,
 		       case when ch.total > 0 and ch.ended = ch.total
@@ -2000,7 +2003,7 @@ func (s *Store) UserAlert(ctx context.Context, userID, serviceID int64) (*AlertV
 		  )
 		order by a.id
 		limit 1`, userID, serviceID,
-	).Scan(&view.ID, &view.VendorSlug, &view.VendorName, &view.Email,
+	).Scan(&view.ID, &view.VendorSlug, &view.VendorName, &view.VendorRegion, &view.Email,
 		&view.CreatedAt, &view.PausedAt, &view.UnsubscribedAt,
 		&view.WholeService, &view.ComponentIDs,
 		&webhookAddress, &webhookSettings,
@@ -2123,7 +2126,7 @@ func (s *Store) UnsubscribeUserAlert(ctx context.Context, userID, serviceID int6
 func (s *Store) PendingAlerts(ctx context.Context, maxAttempts, limit int) ([]PendingAlert, error) {
 	rows, err := s.pool.Query(ctx, `
 		select d.id, c.id, a.id, c.kind, c.address, c.settings, d.service_id,
-		       coalesce(d.component_id, 0), s.name, s.slug, s.visibility, s.kind,
+		       coalesce(d.component_id, 0), s.name, s.slug, coalesce(s.region, ''), s.visibility, s.kind,
 		       coalesce(cm.name, ''), c.token, a.user_id,
 		       d.from_status, d.to_status, d.changed_at, d.attempts,
 		       coalesce(sm.summary, ''), sm.generated_at
@@ -2149,7 +2152,7 @@ func (s *Store) PendingAlerts(ctx context.Context, maxAttempts, limit int) ([]Pe
 		var address string
 		var settings []byte
 		if err := rows.Scan(&p.ID, &p.ChannelID, &p.SubscriptionID, &p.Kind, &address, &settings, &p.ServiceID,
-			&p.ComponentID, &p.VendorName, &p.VendorSlug, &p.VendorVisibility, &p.VendorKind,
+			&p.ComponentID, &p.VendorName, &p.VendorSlug, &p.VendorRegion, &p.VendorVisibility, &p.VendorKind,
 			&p.ComponentName, &p.Token, &p.UserID,
 			&p.FromStatus, &p.ToStatus, &p.ChangedAt, &p.Attempts,
 			&p.GeneratedSummary, &p.SummaryGeneratedAt); err != nil {
@@ -2218,6 +2221,7 @@ type ServiceComponent struct {
 type ServiceSnapshot struct {
 	Name       string
 	Slug       string
+	Region     string
 	Visibility string
 	Kind       string
 	Status     string
@@ -2229,10 +2233,10 @@ type ServiceSnapshot struct {
 func (s *Store) ServiceSnapshot(ctx context.Context, serviceID int64) (ServiceSnapshot, error) {
 	var snapshot ServiceSnapshot
 	err := s.pool.QueryRow(ctx, `
-		select s.name, s.slug, s.visibility, s.kind, coalesce(ss.status, 'unknown')
+		select s.name, s.slug, coalesce(s.region, ''), s.visibility, s.kind, coalesce(ss.status, 'unknown')
 		from services s
 		left join service_state ss on ss.service_id = s.id
-		where s.id = $1`, serviceID).Scan(&snapshot.Name, &snapshot.Slug, &snapshot.Visibility, &snapshot.Kind, &snapshot.Status)
+		where s.id = $1`, serviceID).Scan(&snapshot.Name, &snapshot.Slug, &snapshot.Region, &snapshot.Visibility, &snapshot.Kind, &snapshot.Status)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return snapshot, ErrNotFound
 	}

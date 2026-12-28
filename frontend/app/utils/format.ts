@@ -142,9 +142,15 @@ export function nameWithoutRegion(name: string): string {
 
 // Some services carry their region in the name, while others carry it only in
 // the checked status page address, such as Alibaba's ?region=eu-west-3. The
-// card shows the code from either place, and nothing when the service is not
-// regional.
-export function serviceRegionCode(service: { name: string; url?: string | null }): string {
+// stored region is the answer when it is set; the older places stay as a
+// fallback so a row that has not been split yet still shows its code.
+export function serviceRegionCode(service: {
+  name: string
+  region?: string | null
+  url?: string | null
+}): string {
+  const stored = service.region?.trim()
+  if (stored) return stored
   const named = regionCode(service.name)
   if (named) return named
   if (!service.url) return ''
@@ -153,6 +159,35 @@ export function serviceRegionCode(service: { name: string; url?: string | null }
   } catch {
     return ''
   }
+}
+
+// The name that belongs beside the region. A name without a stored region
+// keeps the older behaviour and loses the bracketed tail it used to show as a
+// region; a stored one only strips a tail that repeats it.
+export function serviceDisplayName(service: {
+  name: string
+  region?: string | null
+}): string {
+  const tail = regionCode(service.name)
+  if (!tail) return service.name
+  const stored = service.region?.trim().toLowerCase()
+  // A name without a stored region keeps the older behaviour: any bracketed
+  // tail was the region. A stored region only strips a tail that repeats it.
+  if (!stored || tail.toLowerCase() === stored) return nameWithoutRegion(service.name)
+  return service.name
+}
+
+// The name as one line, with the region beside it. Meta titles and other places
+// that cannot draw a separate chip use this; the pages that can show the region
+// on its own use serviceDisplayName and serviceRegionCode instead.
+export function serviceFullName(service: {
+  name: string
+  region?: string | null
+  url?: string | null
+}): string {
+  const name = serviceDisplayName(service)
+  const region = serviceRegionCode(service)
+  return region ? `${name} (${region})` : name
 }
 
 // The words and the colours a health status is shown with. They live here so the

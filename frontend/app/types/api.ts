@@ -7,6 +7,9 @@ export interface Vendor {
   ownerName?: string
   pollIntervalSeconds?: number
   category?: string
+  // Display and search metadata, kept apart from the name and the adapter
+  // endpoint: a region code, city, country or continent.
+  region?: string
   logoUrl?: string
   status: Health
   changedAt?: string | null
@@ -225,6 +228,7 @@ export interface AdminService {
   name: string
   url: string
   category?: string
+  region?: string
   logoUrl?: string
   profile: string
   endpoint?: string
@@ -322,6 +326,7 @@ export interface ServiceCreated {
 export interface AlertSubscription {
   vendorSlug: string
   vendorName: string
+  vendorRegion?: string
   kind: string
   destination: string
   createdAt: string
@@ -437,6 +442,7 @@ export interface AccountAlert {
   id: number
   vendorSlug: string
   vendorName: string
+  vendorRegion?: string
   vendorStatus: Health
   vendorVisibility?: Visibility
   vendorKind?: ServiceKind
@@ -458,6 +464,7 @@ export interface FeedNotification {
   body: string
   serviceSlug?: string
   serviceName?: string
+  serviceRegion?: string
   serviceVisibility?: Visibility
   serviceKind?: ServiceKind
   alertId?: number
@@ -476,6 +483,7 @@ export interface StaffAlert {
   guest: boolean
   vendorSlug: string
   vendorName: string
+  vendorRegion?: string
   vendorStatus: Health
   vendorVisibility?: Visibility
   vendorKind?: ServiceKind
@@ -493,6 +501,7 @@ export interface ServicePayload {
   url: string
   profile: string
   category: string
+  region: string
   logoUrl: string
   aliases: string[]
   // Staff only: the group this service belongs to, or null to leave it. Absent

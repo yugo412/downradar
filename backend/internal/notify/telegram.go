@@ -94,6 +94,7 @@ func (n *Notifier) TestTelegram(ctx context.Context, serviceID int64, botToken, 
 		ServiceID:        serviceID,
 		VendorName:       snapshot.Name,
 		VendorSlug:       snapshot.Slug,
+		VendorRegion:     snapshot.Region,
 		VendorVisibility: snapshot.Visibility,
 		VendorKind:       snapshot.Kind,
 		FromStatus:       "ok",
@@ -114,14 +115,15 @@ func (n *Notifier) TestTelegram(ctx context.Context, serviceID int64, botToken, 
 // telegramText is the message one delivery carries. A test says that it is one
 // and carries no way out, because nothing has been saved to stop yet.
 func (n *Notifier) telegramText(alert store.PendingAlert, test bool) (string, error) {
-	what := alert.VendorName
+	label := vendorLabel(alert.VendorName, alert.VendorRegion)
+	what := label
 	if alert.ComponentName != "" {
-		what = fmt.Sprintf("%s on %s", alert.ComponentName, alert.VendorName)
+		what = fmt.Sprintf("%s on %s", alert.ComponentName, label)
 	}
 
 	data := telegramData{
 		Test:       test,
-		VendorName: alert.VendorName,
+		VendorName: vendorLabel(alert.VendorName, alert.VendorRegion),
 		What:       what,
 		From:       badgeFor(alert.FromStatus).Label,
 		To:         badgeFor(alert.ToStatus).Label,

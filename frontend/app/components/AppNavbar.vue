@@ -400,7 +400,9 @@ async function onSignOut() {
                               {{ item.title }}
                             </span>
                             <span class="mt-0.5 block text-[11px] text-base-content/45">
-                              {{ item.serviceName || 'DownRadar' }} ·
+                              {{ item.serviceName || 'DownRadar' }}
+                              <span v-if="item.serviceRegion" class="suggestion-code">{{ item.serviceRegion }}</span>
+                              ·
                               <LiveAgo :at="item.createdAt" />
                             </span>
                           </span>

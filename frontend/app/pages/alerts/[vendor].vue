@@ -18,8 +18,10 @@ const { data: vendor, error: vendorError } = await useFetch<VendorDetail>(
 
 // The header says the name and region the way the detail page does, so a service
 // with a region in its name does not repeat it in the title.
-const displayName = computed(() => nameWithoutRegion(vendor.value?.name ?? ''))
-const region = computed(() => regionCode(vendor.value?.name ?? ''))
+const displayName = computed(() =>
+  vendor.value ? serviceDisplayName(vendor.value) : '',
+)
+const region = computed(() => (vendor.value ? serviceRegionCode(vendor.value) : ''))
 const isMonitor = computed(() => vendor.value?.kind === 'monitor')
 
 const componentList = computed(() => vendor.value?.componentsList ?? [])
@@ -1326,7 +1328,7 @@ async function refreshCalls() {
                 :to="`/${vendor.slug}`"
                 class="transition-colors hover:text-primary"
               >
-                {{ vendor.name }}
+                {{ displayName }}
               </NuxtLink>
               <span v-else>Service</span>
             </li>
@@ -1360,17 +1362,20 @@ async function refreshCalls() {
             :to="`/${vendor.slug}`"
             class="inline-flex items-center gap-1.5 text-xs font-semibold text-base-content/50 transition-colors hover:text-primary"
           >
-            Back to {{ vendor.name }}
+            Back to {{ displayName }}
           </NuxtLink>
           <div class="mt-4 flex flex-col gap-3.5 sm:flex-row sm:items-start sm:gap-4">
-            <VendorLogo :src="vendor.logoUrl" :name="vendor.name" :size="56" />
+            <VendorLogo :src="vendor.logoUrl" :name="displayName" :size="56" />
             <div class="min-w-0 flex-1">
               <h1
                 class="text-[1.85rem] leading-[1.12] font-bold tracking-[-0.03em] sm:text-4xl"
               >
                 Alerts for {{ displayName }}
-                <span v-if="region" class="whitespace-nowrap font-semibold text-base-content/35">
-                  ({{ region }})
+                <span
+                  v-if="region"
+                  class="ml-1.5 inline-flex items-center rounded-md bg-base-200 px-2 py-0.5 align-middle font-mono text-xs font-semibold text-base-content/55 sm:text-sm"
+                >
+                  {{ region }}
                 </span>
               </h1>
               <p class="mt-2 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm text-base-content/50">
@@ -1566,7 +1571,7 @@ async function refreshCalls() {
                             v-model:whole="whole"
                             v-model:picked="picked"
                             :slug="slug"
-                            :name="vendor.name"
+                            :name="displayName"
                             :status="vendor.status"
                             :components="vendor.componentsList ?? []"
                           />
@@ -1586,7 +1591,7 @@ async function refreshCalls() {
                       v-if="saved"
                       tone="success"
                       role="status"
-                      :title="`Alert saved for ${vendor.name}`"
+                      :title="`Alert saved for ${serviceFullName(vendor)}`"
                       class="mt-4"
                     >
                       <template v-if="emailsOn">
@@ -2804,7 +2809,7 @@ webhook-signature: v1,g0hM9SsE+OTPJTGt/tmIKtSyZlE3uFJELVlNIOLJ1OE=</pre>
                     aria-labelledby="tab-rss"
                   >
                     <h3 class="text-base font-bold tracking-tight">RSS / JSON feed</h3>
-                    <AlertFeed class="mt-1 w-full" :slug="slug" :name="vendor.name" />
+                    <AlertFeed class="mt-1 w-full" :slug="slug" :name="displayName" />
                   </div>
                 </div>
               </div>
@@ -2819,7 +2824,7 @@ webhook-signature: v1,g0hM9SsE+OTPJTGt/tmIKtSyZlE3uFJELVlNIOLJ1OE=</pre>
                   </span>
                   <h3 class="mt-3 text-sm font-bold tracking-tight">1 · Status changes</h3>
                   <p class="mt-1 text-xs leading-relaxed text-base-content/50">
-                    We check {{ isMonitor ? 'this monitor' : vendor.name }} every
+                    We check {{ isMonitor ? 'this monitor' : serviceFullName(vendor) }} every
                     {{ pollMinutes }} minutes by default{{ isMonitor ? '' : ', and every 5 minutes while an incident is open' }}.
                     The interval can be changed per service or profile; a change in either
                     direction triggers the alert.
@@ -2861,7 +2866,7 @@ webhook-signature: v1,g0hM9SsE+OTPJTGt/tmIKtSyZlE3uFJELVlNIOLJ1OE=</pre>
                 <div class="mt-3">
                   <div class="glance-row">
                     <span class="text-base-content/45">Service</span>
-                    <span class="text-right font-medium">{{ vendor.name }}</span>
+                    <span class="text-right font-medium">{{ serviceFullName(vendor) }}</span>
                   </div>
                   <div class="glance-row">
                     <span class="text-base-content/45">Current status</span>
@@ -2948,12 +2953,12 @@ webhook-signature: v1,g0hM9SsE+OTPJTGt/tmIKtSyZlE3uFJELVlNIOLJ1OE=</pre>
                     class="sidebar-link-row"
                   >
                     <span class="min-w-0">
-                      <span class="block text-sm font-semibold">{{ service.name }}</span>
+                      <span class="block text-sm font-semibold">{{ serviceDisplayName(service) }}</span>
                       <span
-                        v-if="regionCode(service.name)"
+                        v-if="serviceRegionCode(service)"
                         class="mt-0.5 block font-mono text-[10px] text-base-content/35"
                       >
-                        {{ regionCode(service.name) }}
+                        {{ serviceRegionCode(service) }}
                       </span>
                     </span>
                     <StatusBadge :status="service.status" size="xs" />

@@ -78,6 +78,12 @@ const channel = computed(() => {
   return { title: 'Email alerts', what: 'emails', where: data.value?.destination ?? 'an address' }
 })
 
+const vendorLabel = computed(() => {
+  const vendor = data.value
+  if (!vendor) return ''
+  return vendor.vendorRegion ? `${vendor.vendorName} (${vendor.vendorRegion})` : vendor.vendorName
+})
+
 const busy = ref(false)
 const problem = ref('')
 const stopped = ref(false)
@@ -160,17 +166,17 @@ async function unsubscribe() {
 
       <template v-else-if="data">
         <p v-if="stopped || data.unsubscribedAt" class="mt-3 text-sm">
-          You will not get any more {{ channel.what }} about {{ data.vendorName }}.
+          You will not get any more {{ channel.what }} about {{ vendorLabel }}.
         </p>
 
         <template v-else>
           <p class="mt-3 text-sm opacity-80">
             <template v-if="paused">
-              The {{ channel.what }} about <strong>{{ data.vendorName }}</strong> are
+              The {{ channel.what }} about <strong>{{ vendorLabel }}</strong> are
               paused. Nothing is going out, and nothing has been taken away.
             </template>
             <template v-else>
-              The {{ channel.what }} about <strong>{{ data.vendorName }}</strong> go to
+              The {{ channel.what }} about <strong>{{ vendorLabel }}</strong> go to
               {{ channel.where }}. They can be paused for a while, or stopped for good.
             </template>
           </p>

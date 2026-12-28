@@ -27,9 +27,12 @@ type VendorSummary struct {
 	URL      string   `json:"url"`
 	Aliases  []string `json:"aliases,omitempty"`
 	Category string   `json:"category,omitempty"`
-	LogoURL  string   `json:"logoUrl,omitempty"`
-	Status   string   `json:"status"`
-	Kind     string   `json:"kind,omitempty"`
+	// Region is display and search metadata: a code, city, country or continent
+	// kept apart from the name and from the adapter endpoint.
+	Region  string `json:"region,omitempty"`
+	LogoURL string `json:"logoUrl,omitempty"`
+	Status  string `json:"status"`
+	Kind    string `json:"kind,omitempty"`
 	// OwnerName is the display name of a user monitor's owner; status pages do
 	// not expose an owner. PollIntervalSeconds is the monitor cadence.
 	OwnerName           string     `json:"ownerName,omitempty"`
@@ -109,6 +112,7 @@ func (s *Store) ListVendors(ctx context.Context) ([]VendorSummary, error) {
 		       s.name,
 		       coalesce(s.url, ''),
 		       coalesce(s.category, ''),
+		       coalesce(s.region, ''),
 		       coalesce(s.logo_url, ''),
 		       coalesce(ss.status, 'unknown'),
 		       ss.changed_at,
@@ -147,7 +151,7 @@ func scanVendorSummaries(rows pgx.Rows) ([]VendorSummary, error) {
 	var out []VendorSummary
 	for rows.Next() {
 		var v VendorSummary
-		if err := rows.Scan(&v.Slug, &v.Name, &v.URL, &v.Category, &v.LogoURL, &v.Status,
+		if err := rows.Scan(&v.Slug, &v.Name, &v.URL, &v.Category, &v.Region, &v.LogoURL, &v.Status,
 			&v.ChangedAt, &v.LastPolledAt, &v.Components, &v.Degraded, &v.Pinned, &v.Kind,
 			&v.OwnerName, &v.PollIntervalSeconds, &v.Aliases, &v.GroupSlug, &v.GroupName); err != nil {
 			return nil, fmt.Errorf("read: scan vendor: %w", err)
@@ -166,6 +170,7 @@ func (s *Store) OwnedVendors(ctx context.Context, userID int64) ([]VendorSummary
 		       s.name,
 		       coalesce(s.url, ''),
 		       coalesce(s.category, ''),
+		       coalesce(s.region, ''),
 		       coalesce(s.logo_url, ''),
 		       coalesce(ss.status, 'unknown'),
 		       ss.changed_at,
@@ -211,7 +216,8 @@ func (s *Store) GetVendor(ctx context.Context, slug string, viewer Viewer) (*Ven
 	var groupSlug, groupName, groupLogoURL string
 
 	err := s.pool.QueryRow(ctx, `
-		select s.id, s.slug, s.name, coalesce(s.url, ''), coalesce(s.category, ''), coalesce(s.logo_url, ''),
+		select s.id, s.slug, s.name, coalesce(s.url, ''), coalesce(s.category, ''), coalesce(s.region, ''),
+		       coalesce(s.logo_url, ''),
 		       coalesce(ss.status, 'unknown'), ss.changed_at, s.last_polled_at, s.paused,
 		       s.pinned_at is not null, s.kind,
 		       case when s.kind = $4 then coalesce(u.name, '') else '' end,
@@ -228,7 +234,7 @@ func (s *Store) GetVendor(ctx context.Context, slug string, viewer Viewer) (*Ven
 		  and (s.visibility = 'public'
 		       or ($2::bigint > 0 and s.owner_id = $2)
 		       or $3::boolean)`, slug, viewer.UserID, viewer.IsStaff, ServiceKindMonitor,
-	).Scan(&serviceID, &v.Slug, &v.Name, &v.URL, &v.Category, &v.LogoURL, &v.Status, &v.ChangedAt, &v.LastPolledAt, &v.Paused,
+	).Scan(&serviceID, &v.Slug, &v.Name, &v.URL, &v.Category, &v.Region, &v.LogoURL, &v.Status, &v.ChangedAt, &v.LastPolledAt, &v.Paused,
 		&v.Pinned, &v.Kind, &v.OwnerName, &v.PollIntervalSeconds, &summaryText, &summaryAt, &summaryModel, &summaryHash,
 		&v.Aliases, &groupSlug, &groupName, &groupLogoURL)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -377,13 +383,14 @@ type Stats struct {
 // where to where, and when. Its id is the event's own, which identifies a feed
 // item, and the vendor travels with it since a site-wide feed needs its name.
 type ChangeView struct {
-	ID         int64     `json:"id"`
-	VendorSlug string    `json:"vendorSlug"`
-	VendorName string    `json:"vendorName"`
-	Component  string    `json:"component,omitempty"`
-	From       string    `json:"from,omitempty"`
-	To         string    `json:"to"`
-	ChangedAt  time.Time `json:"changedAt"`
+	ID           int64     `json:"id"`
+	VendorSlug   string    `json:"vendorSlug"`
+	VendorName   string    `json:"vendorName"`
+	VendorRegion string    `json:"vendorRegion,omitempty"`
+	Component    string    `json:"component,omitempty"`
+	From         string    `json:"from,omitempty"`
+	To           string    `json:"to"`
+	ChangedAt    time.Time `json:"changedAt"`
 }
 
 // RecentChanges is the newest changes across the catalogue, newest first, for the
@@ -391,7 +398,7 @@ type ChangeView struct {
 // first sighting has nothing before it, so it is not news anybody was told.
 func (s *Store) RecentChanges(ctx context.Context, limit int) ([]ChangeView, error) {
 	rows, err := s.pool.Query(ctx, `
-		select e.id, v.slug, v.name, coalesce(c.name, ''),
+		select e.id, v.slug, v.name, coalesce(v.region, ''), coalesce(c.name, ''),
 		       coalesce(e.previous_status, ''), e.status, e.changed_at
 		from status_events e
 		join services v on v.id = e.service_id
@@ -409,7 +416,7 @@ func (s *Store) RecentChanges(ctx context.Context, limit int) ([]ChangeView, err
 	var out []ChangeView
 	for rows.Next() {
 		var c ChangeView
-		if err := rows.Scan(&c.ID, &c.VendorSlug, &c.VendorName, &c.Component,
+		if err := rows.Scan(&c.ID, &c.VendorSlug, &c.VendorName, &c.VendorRegion, &c.Component,
 			&c.From, &c.To, &c.ChangedAt); err != nil {
 			return nil, fmt.Errorf("read: scan change: %w", err)
 		}

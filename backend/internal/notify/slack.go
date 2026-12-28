@@ -101,6 +101,7 @@ func (n *Notifier) TestSlack(ctx context.Context, serviceID int64, webhookURL st
 		ServiceID:        serviceID,
 		VendorName:       snapshot.Name,
 		VendorSlug:       snapshot.Slug,
+		VendorRegion:     snapshot.Region,
 		VendorVisibility: snapshot.Visibility,
 		VendorKind:       snapshot.Kind,
 		FromStatus:       "ok",
@@ -164,9 +165,10 @@ func (n *Notifier) WelcomeSlack(ctx context.Context, webhookURL, vendorName, ven
 // slackMessage is the message one delivery carries. A test says that it is one
 // and carries no way out, because nothing has been saved to stop yet.
 func (n *Notifier) slackMessage(alert store.PendingAlert, test bool) (slackPayload, error) {
-	what := alert.VendorName
+	label := vendorLabel(alert.VendorName, alert.VendorRegion)
+	what := label
 	if alert.ComponentName != "" && alert.ComponentName != alert.VendorName {
-		what = fmt.Sprintf("%s on %s", alert.ComponentName, alert.VendorName)
+		what = fmt.Sprintf("%s on %s", alert.ComponentName, label)
 	}
 
 	from := badgeFor(alert.FromStatus)

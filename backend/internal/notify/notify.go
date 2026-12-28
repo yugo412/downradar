@@ -77,6 +77,16 @@ func (n *Notifier) pageURL(slug, visibility string) string {
 	return fmt.Sprintf("%s/%s", n.publicURL, slug)
 }
 
+// vendorLabel is how a message names a service: its name, with the region in
+// parentheses when it has one. The site draws the region on its own; a plain
+// sentence cannot.
+func vendorLabel(name, region string) string {
+	if region != "" {
+		return fmt.Sprintf("%s (%s)", name, region)
+	}
+	return name
+}
+
 // pageLinkLabel keeps a monitor message from calling itself a status page.
 func pageLinkLabel(kind string) string {
 	if kind == store.ServiceKindMonitor {
@@ -193,7 +203,7 @@ func (n *Notifier) recordChannelAttempt(ctx context.Context, channelID int64, de
 // that fails again is the same event, so only the first one is announced.
 func (n *Notifier) notifyAlertFailure(ctx context.Context, alert store.PendingAlert, deliveryErr error) {
 	n.notifyStaffDelivery(ctx, alert,
-		fmt.Sprintf("Alert delivery failed for %s", alert.VendorName),
+		fmt.Sprintf("Alert delivery failed for %s", vendorLabel(alert.VendorName, alert.VendorRegion)),
 		fmt.Sprintf("An alert delivered by %s failed: %s.", alert.Kind, deliveryErr))
 }
 
@@ -201,7 +211,7 @@ func (n *Notifier) notifyAlertFailure(ctx context.Context, alert store.PendingAl
 // attempt. An alert that worked first time is not an event.
 func (n *Notifier) notifyAlertRecovery(ctx context.Context, alert store.PendingAlert) {
 	n.notifyStaffDelivery(ctx, alert,
-		fmt.Sprintf("Alert delivery recovered for %s", alert.VendorName),
+		fmt.Sprintf("Alert delivery recovered for %s", vendorLabel(alert.VendorName, alert.VendorRegion)),
 		fmt.Sprintf("An alert delivered by %s went through again.", alert.Kind))
 }
 
@@ -229,9 +239,10 @@ func (n *Notifier) notifySubscriber(ctx context.Context, alert store.PendingAler
 		return
 	}
 
-	what := alert.VendorName
+	label := vendorLabel(alert.VendorName, alert.VendorRegion)
+	what := label
 	if alert.ComponentName != "" {
-		what = fmt.Sprintf("%s on %s", alert.ComponentName, alert.VendorName)
+		what = fmt.Sprintf("%s on %s", alert.ComponentName, label)
 	}
 	title := fmt.Sprintf("%s is now %s", what, badgeFor(alert.ToStatus).Label)
 	body := fmt.Sprintf("The status changed from %s to %s.",
@@ -271,9 +282,10 @@ func (n *Notifier) sendEmail(ctx context.Context, alert store.PendingAlert) erro
 // the way out. A subscriber who picked components is told which one moved, not
 // just the vendor, and the wording itself lives in the email template.
 func (n *Notifier) message(alert store.PendingAlert) (string, string, error) {
-	what := alert.VendorName
+	label := vendorLabel(alert.VendorName, alert.VendorRegion)
+	what := label
 	if alert.ComponentName != "" {
-		what = fmt.Sprintf("%s on %s", alert.ComponentName, alert.VendorName)
+		what = fmt.Sprintf("%s on %s", alert.ComponentName, label)
 	}
 
 	subject := fmt.Sprintf("%s is now %s", what, badgeFor(alert.ToStatus).Label)
@@ -287,7 +299,7 @@ func (n *Notifier) message(alert store.PendingAlert) (string, string, error) {
 	}
 
 	body, err := mail.Render("alert", alertData{
-		VendorName:    alert.VendorName,
+		VendorName:    vendorLabel(alert.VendorName, alert.VendorRegion),
 		ComponentName: alert.ComponentName,
 		Summary:       summary,
 		What:          what,

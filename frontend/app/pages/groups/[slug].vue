@@ -137,12 +137,16 @@ function clearFilters() {
   filter.value = 'all'
 }
 
-function serviceCode(service: { name: string; url?: string | null }): string {
+function serviceCode(service: {
+  name: string
+  region?: string | null
+  url?: string | null
+}): string {
   return serviceRegionCode(service)
 }
 
-function serviceTitle(service: { name: string }): string {
-  return nameWithoutRegion(service.name) || service.name
+function serviceTitle(service: { name: string; region?: string | null }): string {
+  return serviceDisplayName(service) || service.name
 }
 
 function componentLine(service: {
@@ -179,6 +183,7 @@ const matched = computed(() => {
         service.slug,
         service.category ?? '',
         serviceRegionCode(service),
+        service.region ?? '',
         ...(service.aliases ?? []),
       ]
         .join(' ')
