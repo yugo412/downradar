@@ -1,17 +1,83 @@
 {{/* The shell every email is set in. It carries what they all share: the brand,
      the surface the message is written on, and the page colour behind it. The
-     colours are the site's own theme, written out as hex because a mail client
-     does not read oklch: base-200 is the page, base-100 the card, base-300 the
-     border, and the dot is the site's error colour. */}}
+     values are the site's own FlyonUI themes written out as hex, because a mail
+     client does not read oklch: base-200 is the page, base-100 the card, base-300
+     the border, and the state colours are the ones the site's soft badges use.
+     Light is written inline so a client that drops the style block still gets a
+     readable email; the block below only carries the dark counterpart and is
+     chosen the way the site chooses a theme. */}}
 {{define "shell"}}<!doctype html>
 <html lang="en">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="color-scheme" content="light" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="supported-color-schemes" content="light dark" />
+    <title>DownRadar</title>
+    <style>
+      /* The dark theme of the site, kept to the few surfaces an email has. */
+      @media (prefers-color-scheme: dark) {
+        .page {
+          background-color: #0b1017 !important;
+          color: #e3e8ef !important;
+        }
+        .card {
+          background-color: #141a23 !important;
+          border-color: #2c333f !important;
+          color: #e3e8ef !important;
+        }
+        .panel {
+          background-color: #0b1017 !important;
+          border-color: #2c333f !important;
+        }
+        .brand-name,
+        .heading {
+          color: #e3e8ef !important;
+        }
+        .brand-tagline,
+        .footer {
+          color: #8b96a5 !important;
+        }
+        .muted {
+          color: #9aa5b3 !important;
+        }
+        .faint {
+          color: #8b96a5 !important;
+        }
+        .btn {
+          background-color: #4c99f8 !important;
+          border-color: #4c99f8 !important;
+          color: #060f1e !important;
+        }
+        .link {
+          color: #4c99f8 !important;
+        }
+        .chip-ok {
+          background-color: #172528 !important;
+          color: #32b36e !important;
+        }
+        .chip-info {
+          background-color: #172431 !important;
+          color: #43b2e1 !important;
+        }
+        .chip-warning {
+          background-color: #252427 !important;
+          color: #f5ae42 !important;
+        }
+        .chip-error {
+          background-color: #282027 !important;
+          color: #f45a56 !important;
+        }
+        .chip-unknown {
+          background-color: #404750 !important;
+          color: #e3e8ef !important;
+        }
+      }
+    </style>
   </head>
   <body
-    style="margin:0;padding:24px 16px;background:#eeeeee;color:#161616;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;"
+    class="page"
+    style="margin:0;padding:32px 16px;background-color:#f4f7fa;color:#18202b;font-family:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;-webkit-text-size-adjust:100%;"
   >
     <table
       role="presentation"
@@ -19,22 +85,72 @@
       cellspacing="0"
       border="0"
       width="100%"
-      style="max-width:520px;margin:0 auto;"
+      style="border-collapse:collapse;"
     >
       <tr>
-        <td style="padding:0 0 14px;">
-          <span
-            style="display:inline-block;width:8px;height:8px;border-radius:999px;background:#e93f33;vertical-align:middle;"
-          ></span>
-          <span style="font-size:17px;font-weight:600;letter-spacing:-0.01em;vertical-align:middle;"
-            >DownRadar</span
+        <td align="center">
+          <table
+            role="presentation"
+            cellpadding="0"
+            cellspacing="0"
+            border="0"
+            width="100%"
+            style="width:100%;max-width:560px;border-collapse:collapse;"
           >
-          <div style="font-size:12px;color:#6f6f6f;">Official status pages, aggregated</div>
-        </td>
-      </tr>
-      <tr>
-        <td style="background:#ffffff;border:1px solid #dedede;border-radius:8px;padding:24px;">
-          {{.Body}}
+            <tr>
+              <td style="padding:0 2px 18px;">
+                <table role="presentation" cellpadding="0" cellspacing="0" border="0">
+                  <tr>
+                    <td style="padding-right:12px;vertical-align:middle;">
+                      <span
+                        style="display:inline-block;width:38px;height:38px;border-radius:12px;background-color:#2563eb;background-image:linear-gradient(145deg,#60a5fa 0%,#2563eb 55%,#1d4ed8 100%);text-align:center;line-height:38px;vertical-align:middle;"
+                      >
+                        <span
+                          style="display:inline-block;width:20px;height:20px;border:2px solid rgba(255,255,255,0.55);border-radius:999px;line-height:16px;vertical-align:middle;text-align:center;"
+                        >
+                          <span
+                            style="display:inline-block;width:7px;height:7px;border-radius:999px;background-color:#ffffff;vertical-align:middle;"
+                          ></span>
+                        </span>
+                      </span>
+                    </td>
+                    <td style="vertical-align:middle;">
+                      <div
+                        class="brand-name"
+                        style="font-size:17px;font-weight:700;letter-spacing:-0.02em;line-height:1.2;color:#18202b;"
+                      >
+                        DownRadar
+                      </div>
+                      <div
+                        class="brand-tagline"
+                        style="margin-top:3px;font-size:11px;font-weight:500;line-height:1.3;color:#7b8491;"
+                      >
+                        Official status pages, aggregated
+                      </div>
+                    </td>
+                  </tr>
+                </table>
+              </td>
+            </tr>
+            <tr>
+              <td
+                class="card"
+                style="background-color:#ffffff;border:1px solid #dee3eb;border-radius:14px;padding:28px;color:#18202b;"
+              >
+                {{.Body}}
+              </td>
+            </tr>
+            <tr>
+              <td
+                class="footer"
+                style="padding:18px 4px 0;text-align:center;font-size:11px;line-height:1.6;color:#8b96a5;"
+              >
+                <span style="font-weight:600;">DownRadar</span>
+                <span> &middot; Official status pages, aggregated</span>
+                <div style="margin-top:2px;">Know before your users do.</div>
+              </td>
+            </tr>
+          </table>
         </td>
       </tr>
     </table>
