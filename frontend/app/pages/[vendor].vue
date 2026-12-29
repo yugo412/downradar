@@ -389,7 +389,7 @@ if (vendor.value) {
                   </span>
                 </h1>
                 <p
-                  class="mt-2 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm text-base-content/50"
+                  class="mt-2 flex flex-col items-start gap-1 text-sm text-base-content/50 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-2.5 sm:gap-y-1"
                 >
                   <template v-if="vendor.group">
                     <span>
@@ -401,19 +401,19 @@ if (vendor.value) {
                         {{ vendor.group.name }}
                       </NuxtLink>
                     </span>
-                    <span class="size-1 rounded-full bg-base-content/20" />
+                    <span class="hidden size-1 rounded-full bg-base-content/20 sm:inline-block" />
                   </template>
                   <template v-else-if="isMonitor">
                     <span>User monitor</span>
-                    <span class="size-1 rounded-full bg-base-content/20" />
+                    <span class="hidden size-1 rounded-full bg-base-content/20 sm:inline-block" />
                   </template>
                   <template v-else-if="vendor.category">
                     <span class="capitalize">{{ vendor.category }}</span>
-                    <span class="size-1 rounded-full bg-base-content/20" />
+                    <span class="hidden size-1 rounded-full bg-base-content/20 sm:inline-block" />
                   </template>
                   <span>{{ componentTotal }} components</span>
                   <template v-if="sourceLabel && !isMonitor">
-                    <span class="size-1 rounded-full bg-base-content/20" />
+                    <span class="hidden size-1 rounded-full bg-base-content/20 sm:inline-block" />
                     <span>
                       Source:
                       <a
@@ -427,7 +427,7 @@ if (vendor.value) {
                     </span>
                   </template>
                   <template v-if="serviceProfile && !isMonitor">
-                    <span class="size-1 rounded-full bg-base-content/20" />
+                    <span class="hidden size-1 rounded-full bg-base-content/20 sm:inline-block" />
                     <span>
                       Profile:
                       <span class="font-medium text-base-content/70">{{ serviceProfile }}</span>
