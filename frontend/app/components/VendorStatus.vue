@@ -1105,7 +1105,7 @@ function eventIcon(status: string): string {
                               class="shrink-0 rounded-full"
                               :class="[statusDot(c.status), isIssue(c) ? 'size-2' : 'size-1.5']"
                             />
-                            <div class="min-w-0">
+                            <div class="min-w-0 flex-1">
                               <p class="font-medium text-base-content">
                                 <button
                                   type="button"
@@ -1157,6 +1157,33 @@ function eventIcon(status: string): string {
                                   </span>
                                 </div>
                               </ClientOnly>
+                              <div
+                                v-if="historyIsOpen(c.sourceId)"
+                                :id="historyDomId(c.sourceId)"
+                                class="mt-2 md:hidden"
+                              >
+                                <p class="text-[10px] font-bold uppercase tracking-[0.08em] text-base-content/40">
+                                  60-day history
+                                </p>
+                                <div
+                                  class="uptime-cell history-inline mt-1"
+                                  role="img"
+                                  :aria-label="historyAria(c.name, historyByComponent[c.sourceId] ?? null)"
+                                  :aria-busy="historyLoadingBars ? 'true' : undefined"
+                                >
+                                  <div
+                                    class="uptime-bar uptime-mini"
+                                    :aria-busy="historyLoadingBars ? 'true' : undefined"
+                                  >
+                                    <span
+                                      v-for="bucket in barFor(c.sourceId)"
+                                      :key="bucket.key"
+                                      :class="historyBarClass(bucket.status)"
+                                      :title="bucket.label"
+                                    />
+                                  </div>
+                                </div>
+                              </div>
                             </div>
                           </div>
                         </td>
@@ -1181,36 +1208,6 @@ function eventIcon(status: string): string {
                                 :class="historyBarClass(bucket.status)"
                                 :title="bucket.label"
                               />
-                            </div>
-                          </div>
-                        </td>
-                      </tr>
-                      <tr
-                        v-if="historyIsOpen(c.sourceId)"
-                        :id="historyDomId(c.sourceId)"
-                        class="history-row md:hidden"
-                      >
-                        <td colspan="4">
-                          <div class="flex items-center gap-3 pl-5">
-                            <span
-                              class="shrink-0 text-[10px] font-bold uppercase tracking-[0.08em] text-base-content/40"
-                            >
-                              60-day history
-                            </span>
-                            <div class="uptime-cell min-w-0 flex-1">
-                              <div
-                                class="uptime-bar uptime-mini"
-                                role="img"
-                                :aria-label="historyAria(c.name, historyByComponent[c.sourceId] ?? null)"
-                                :aria-busy="historyLoadingBars ? 'true' : undefined"
-                              >
-                                <span
-                                  v-for="bucket in barFor(c.sourceId)"
-                                  :key="bucket.key"
-                                  :class="historyBarClass(bucket.status)"
-                                  :title="bucket.label"
-                                />
-                              </div>
                             </div>
                           </div>
                         </td>
