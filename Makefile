@@ -2,7 +2,9 @@
 # easy to lose when a file is copied, pasted or reformatted.
 .RECIPEPREFIX = >
 
-COMPOSE := docker compose -f compose.dev.yml
+# compose.override.yml is gitignored and loaded when present, e.g. on the US dev
+# server where it renames the project and container names and keeps ports local.
+COMPOSE := docker compose $(addprefix -f ,compose.dev.yml $(wildcard compose.override.yml))
 
 .DEFAULT_GOAL := help
 
@@ -12,7 +14,7 @@ COMPOSE := docker compose -f compose.dev.yml
 # anything.
 .PHONY: help dev up reload rebuild down reset restart-api reset-limits logs \
         logs-api logs-web ps psql sql shell-api shell-web test test-local fmt \
-        vet tidy deploy mail
+        vet verify tidy deploy mail
 
 help:
 > @grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-16s\033[0m %s\n", $$1, $$2}'
@@ -78,6 +80,15 @@ fmt: ## Format Go code
 
 vet: ## Run go vet
 > cd backend && go vet ./...
+
+verify: ## Run the local build gate: backend check and frontend build inside the containers
+> @$(COMPOSE) exec -T api sh -c 'test -z "$$(gofmt -l .)"'
+> $(COMPOSE) exec -T api go vet ./...
+> $(COMPOSE) exec -T api go build ./...
+> @$(COMPOSE) exec -T db psql -U downradar -d downradar -c 'drop database if exists downradar_verify with (force)' -c 'create database downradar_verify' >/dev/null
+> @$(COMPOSE) exec -T api sh -c 'DATABASE_URL="$${DATABASE_URL%/*}/downradar_verify?sslmode=disable" go test -p 1 ./...'
+> @$(COMPOSE) exec -T db psql -U downradar -d downradar -c 'drop database if exists downradar_verify with (force)' >/dev/null
+> $(COMPOSE) exec -T web npx nuxt build
 
 tidy: ## Tidy go.mod and go.sum
 > cd backend && go mod tidy
