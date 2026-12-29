@@ -1027,6 +1027,12 @@ html[data-theme="dark"] .tab-count-badge.is-alert {
 .components-table tbody tr:hover td {
   background: color-mix(in oklab, var(--color-base-200) 45%, transparent);
 }
+.components-table tbody tr.history-row:hover td {
+  background: transparent;
+}
+.components-table tbody tr.history-row td {
+  padding-top: 0;
+}
 
 .sidebar-link-row {
   display: flex;

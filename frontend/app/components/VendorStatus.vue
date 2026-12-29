@@ -646,6 +646,33 @@ function toggleGroup(key: string) {
   }
 }
 
+// On a phone the 60-day history column is hidden, so each row can reveal its
+// own bar below the component name. The state is per component and starts
+// closed so the list stays compact; desktop keeps the column as it is.
+const openHistory = ref<Record<string, boolean>>({})
+
+function historyDomId(sourceId: string): string {
+  return `component-history-${sourceId.replace(/[^a-zA-Z0-9_-]+/g, '-')}`
+}
+
+function historyIsOpen(sourceId: string): boolean {
+  return Boolean(openHistory.value[sourceId])
+}
+
+function toggleHistory(sourceId: string) {
+  openHistory.value = {
+    ...openHistory.value,
+    [sourceId]: !openHistory.value[sourceId],
+  }
+}
+
+watch(
+  () => props.vendor.slug,
+  () => {
+    openHistory.value = {}
+  },
+)
+
 // A vendor that reports component groups gets a heading row per group, in the
 // order the API sent them. Rows stay in the provider's order within each group,
 // and a vendor with no groups keeps one unheaded flat list.
@@ -1070,79 +1097,125 @@ function eventIcon(status: string): string {
                     </tr>
                   </thead>
                   <tbody>
-                    <tr v-for="c in section.components" :key="c.sourceId" class="component-row">
-                      <td>
-                        <div class="flex items-center gap-2.5">
-                          <span
-                            class="shrink-0 rounded-full"
-                            :class="[statusDot(c.status), isIssue(c) ? 'size-2' : 'size-1.5']"
-                          />
-                          <div class="min-w-0">
-                            <p class="font-medium text-base-content">
-                              {{ c.name }}
-                              <span v-if="c.hidden" class="badge badge-soft badge-secondary badge-xs ml-1">
-                                Hidden
-                              </span>
-                              <ClientOnly>
-                                <button
-                                  v-if="canManageServices"
-                                  type="button"
-                                  class="ml-1.5 align-middle text-[11px] font-medium text-base-content/35 hover:text-primary"
-                                  :disabled="hideBusy === c.sourceId"
-                                  :aria-label="
-                                    c.hidden
-                                      ? `Show ${c.name} on the page`
-                                      : `Hide ${c.name} from the page`
-                                  "
-                                  @click="setComponentHidden(c, !c.hidden)"
-                                >
-                                  <span
-                                    v-if="hideBusy === c.sourceId"
-                                    class="loading loading-spinner loading-xs"
-                                  />
-                                  {{ c.hidden ? 'Show' : 'Hide' }}
-                                </button>
-                              </ClientOnly>
-                            </p>
-                            <ClientOnly>
-                              <div
-                                v-if="c.url && isOwner"
-                                class="mt-0.5 font-mono text-[11px] break-all text-base-content/45"
-                              >
-                                {{ c.url }}
-                                <span class="badge badge-soft badge-secondary badge-xs">
-                                  Visible only to you
-                                </span>
-                              </div>
-                            </ClientOnly>
-                          </div>
-                        </div>
-                      </td>
-                      <td class="align-top">
-                        <StatusBadge :status="c.status" size="sm" />
-                      </td>
-                      <td class="hidden text-xs whitespace-nowrap text-base-content/45 sm:table-cell">
-                        <LiveAgo v-if="c.changedAt" :at="c.changedAt" />
-                        <span v-else class="text-base-content/35">none</span>
-                      </td>
-                      <td class="hidden md:table-cell">
-                        <div class="uptime-cell">
-                          <div
-                            class="uptime-bar uptime-mini"
-                            role="img"
-                            :aria-label="historyAria(c.name, historyByComponent[c.sourceId] ?? null)"
-                            :aria-busy="historyLoadingBars ? 'true' : undefined"
-                          >
+                    <template v-for="c in section.components" :key="c.sourceId">
+                      <tr class="component-row">
+                        <td>
+                          <div class="flex items-center gap-2.5">
                             <span
-                              v-for="bucket in barFor(c.sourceId)"
-                              :key="bucket.key"
-                              :class="historyBarClass(bucket.status)"
-                              :title="bucket.label"
+                              class="shrink-0 rounded-full"
+                              :class="[statusDot(c.status), isIssue(c) ? 'size-2' : 'size-1.5']"
                             />
+                            <div class="min-w-0">
+                              <p class="font-medium text-base-content">
+                                <button
+                                  type="button"
+                                  class="inline-flex items-center gap-1 text-left md:hidden"
+                                  :aria-expanded="historyIsOpen(c.sourceId)"
+                                  :aria-controls="historyDomId(c.sourceId)"
+                                  @click="toggleHistory(c.sourceId)"
+                                >
+                                  <AppIcon
+                                    name="chevron-right"
+                                    class="size-3.5 shrink-0 text-base-content/35 transition-transform"
+                                    :class="historyIsOpen(c.sourceId) ? 'rotate-90' : ''"
+                                  />
+                                  <span>{{ c.name }}</span>
+                                </button>
+                                <span class="hidden md:inline">{{ c.name }}</span>
+                                <span v-if="c.hidden" class="badge badge-soft badge-secondary badge-xs ml-1">
+                                  Hidden
+                                </span>
+                                <ClientOnly>
+                                  <button
+                                    v-if="canManageServices"
+                                    type="button"
+                                    class="ml-1.5 align-middle text-[11px] font-medium text-base-content/35 hover:text-primary"
+                                    :disabled="hideBusy === c.sourceId"
+                                    :aria-label="
+                                      c.hidden
+                                        ? `Show ${c.name} on the page`
+                                        : `Hide ${c.name} from the page`
+                                    "
+                                    @click="setComponentHidden(c, !c.hidden)"
+                                  >
+                                    <span
+                                      v-if="hideBusy === c.sourceId"
+                                      class="loading loading-spinner loading-xs"
+                                    />
+                                    {{ c.hidden ? 'Show' : 'Hide' }}
+                                  </button>
+                                </ClientOnly>
+                              </p>
+                              <ClientOnly>
+                                <div
+                                  v-if="c.url && isOwner"
+                                  class="mt-0.5 font-mono text-[11px] break-all text-base-content/45"
+                                >
+                                  {{ c.url }}
+                                  <span class="badge badge-soft badge-secondary badge-xs">
+                                    Visible only to you
+                                  </span>
+                                </div>
+                              </ClientOnly>
+                            </div>
                           </div>
-                        </div>
-                      </td>
-                    </tr>
+                        </td>
+                        <td class="align-top">
+                          <StatusBadge :status="c.status" size="sm" />
+                        </td>
+                        <td class="hidden text-xs whitespace-nowrap text-base-content/45 sm:table-cell">
+                          <LiveAgo v-if="c.changedAt" :at="c.changedAt" />
+                          <span v-else class="text-base-content/35">none</span>
+                        </td>
+                        <td class="hidden md:table-cell">
+                          <div class="uptime-cell">
+                            <div
+                              class="uptime-bar uptime-mini"
+                              role="img"
+                              :aria-label="historyAria(c.name, historyByComponent[c.sourceId] ?? null)"
+                              :aria-busy="historyLoadingBars ? 'true' : undefined"
+                            >
+                              <span
+                                v-for="bucket in barFor(c.sourceId)"
+                                :key="bucket.key"
+                                :class="historyBarClass(bucket.status)"
+                                :title="bucket.label"
+                              />
+                            </div>
+                          </div>
+                        </td>
+                      </tr>
+                      <tr
+                        v-if="historyIsOpen(c.sourceId)"
+                        :id="historyDomId(c.sourceId)"
+                        class="history-row md:hidden"
+                      >
+                        <td colspan="4">
+                          <div class="flex items-center gap-3 pl-5">
+                            <span
+                              class="shrink-0 text-[10px] font-bold uppercase tracking-[0.08em] text-base-content/40"
+                            >
+                              60-day history
+                            </span>
+                            <div class="uptime-cell min-w-0 flex-1">
+                              <div
+                                class="uptime-bar uptime-mini"
+                                role="img"
+                                :aria-label="historyAria(c.name, historyByComponent[c.sourceId] ?? null)"
+                                :aria-busy="historyLoadingBars ? 'true' : undefined"
+                              >
+                                <span
+                                  v-for="bucket in barFor(c.sourceId)"
+                                  :key="bucket.key"
+                                  :class="historyBarClass(bucket.status)"
+                                  :title="bucket.label"
+                                />
+                              </div>
+                            </div>
+                          </div>
+                        </td>
+                      </tr>
+                    </template>
                   </tbody>
                 </table>
               </div>
