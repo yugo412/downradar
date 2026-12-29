@@ -227,7 +227,7 @@ function sendAnother() {
                 Browse all services
               </NuxtLink>
               <NuxtLink
-                to="/api"
+                to="/api#api"
                 class="flex items-center justify-between gap-2 rounded-lg px-2 py-1.5 font-medium hover:bg-base-200"
               >
                 Status API docs

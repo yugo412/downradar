@@ -62,6 +62,73 @@ const example = `{
   ]
 }`
 
+type DocsTab = 'api' | 'mcp'
+
+const tabs: { id: DocsTab; label: string; icon: string }[] = [
+  { id: 'api', label: 'API', icon: 'code' },
+  { id: 'mcp', label: 'MCP', icon: 'radio' },
+]
+
+const route = useRoute()
+const router = useRouter()
+const activeTab = ref<DocsTab>('api')
+
+// The hash picks the tab, so #api and #mcp are deep links and reloads keep the
+// same panel. No hash means the API tab, the first one.
+function tabFromHash(hash: string): DocsTab {
+  return hash.replace(/^#/, '').toLowerCase() === 'mcp' ? 'mcp' : 'api'
+}
+
+function syncFromLocation() {
+  if (!import.meta.client) return
+  activeTab.value = tabFromHash(window.location.hash)
+}
+
+function selectTab(id: DocsTab) {
+  activeTab.value = id
+  if (!import.meta.client) return
+  const hash = `#${id}`
+  if (route.hash === hash && window.location.hash === hash) return
+  void router.push({ path: route.path, query: route.query, hash })
+}
+
+// The arrow keys, Home and End move between the two tabs, following the
+// horizontal tab pattern.
+function onTabKeydown(event: KeyboardEvent, index: number) {
+  let next = -1
+  if (event.key === 'ArrowRight') next = (index + 1) % tabs.length
+  else if (event.key === 'ArrowLeft') next = (index - 1 + tabs.length) % tabs.length
+  else if (event.key === 'Home') next = 0
+  else if (event.key === 'End') next = tabs.length - 1
+  if (next === -1) return
+
+  event.preventDefault()
+  const target = tabs[next]
+  selectTab(target.id)
+  nextTick(() => {
+    document.getElementById(`docs-tab-${target.id}`)?.focus()
+  })
+}
+
+watch(
+  () => route.hash,
+  (hash) => {
+    if (!import.meta.client) return
+    activeTab.value = tabFromHash(hash || window.location.hash)
+  },
+)
+
+onMounted(() => {
+  syncFromLocation()
+  window.addEventListener('hashchange', syncFromLocation)
+  window.addEventListener('popstate', syncFromLocation)
+})
+
+onBeforeUnmount(() => {
+  window.removeEventListener('hashchange', syncFromLocation)
+  window.removeEventListener('popstate', syncFromLocation)
+})
+
 useSeoMeta({
   title: 'Public API',
   description:
@@ -116,7 +183,43 @@ useSeoMeta({
         </div>
       </div>
 
-      <div class="mt-6 rounded-2xl border border-base-300 bg-base-100 p-5 shadow-sm sm:p-6 lg:p-8">
+      <div class="mt-6">
+        <div
+          class="tabs tabs-bordered detail-tabs w-full overflow-x-auto"
+          role="tablist"
+          aria-label="API and MCP documentation"
+        >
+          <button
+            v-for="(tab, index) in tabs"
+            :id="`docs-tab-${tab.id}`"
+            :key="tab.id"
+            type="button"
+            role="tab"
+            class="tab gap-2 whitespace-nowrap"
+            :class="{ 'tab-active': activeTab === tab.id }"
+            :aria-selected="activeTab === tab.id"
+            :aria-controls="`docs-panel-${tab.id}`"
+            :tabindex="activeTab === tab.id ? 0 : -1"
+            @click="selectTab(tab.id)"
+            @keydown="onTabKeydown($event, index)"
+          >
+            <AppIcon :name="tab.icon" class="size-3.5" />
+            {{ tab.label }}
+            <span class="text-[11px] font-medium text-base-content/40">
+              {{ tab.id === 'api' ? 'JSON' : 'Streamable HTTP' }}
+            </span>
+          </button>
+        </div>
+      </div>
+
+      <section
+        id="docs-panel-api"
+        v-show="activeTab === 'api'"
+        role="tabpanel"
+        aria-labelledby="docs-tab-api"
+        tabindex="0"
+        class="mt-4 rounded-2xl border border-base-300 bg-base-100 p-5 shadow-sm sm:p-6 lg:p-8"
+      >
         <div class="space-y-8">
           <section aria-labelledby="endpoints-title">
             <h2 id="endpoints-title" class="text-base font-bold tracking-tight">Endpoints</h2>
@@ -150,28 +253,6 @@ useSeoMeta({
               <code class="doc-code">url</code> is the checked address, its components are the
               checks, and its status is whether they answered from where DownRadar runs. It is not
               an official status page.
-            </p>
-          </section>
-
-          <section id="mcp" class="scroll-mt-8 border-t border-base-300/70 pt-8" aria-labelledby="mcp-title">
-            <h2 id="mcp-title" class="text-base font-bold tracking-tight">MCP server</h2>
-            <p class="mt-3 text-sm leading-relaxed text-base-content/60">
-              Assistants that speak the Model Context Protocol can read the same catalogue through a
-              read-only connector. Configure the client for Streamable HTTP with this address; the
-              endpoint is stateless and answers with JSON.
-            </p>
-            <div class="endpoint-row mt-4">
-              <span class="badge badge-soft badge-primary badge-sm font-mono">POST</span>
-              <code class="break-all text-xs font-semibold">{{ base }}/api/v1/mcp</code>
-            </div>
-            <p class="mt-4 text-sm leading-relaxed text-base-content/60">
-              The connector offers four tools:
-              <code class="doc-code">list_vendors</code> returns every service,
-              <code class="doc-code">search_vendors</code> finds one by name, slug, region or current
-              status, <code class="doc-code">get_vendor</code> reads a service with its generated
-              summary, components and incidents, and
-              <code class="doc-code">recent_changes</code> follows the public change feed. They read
-              the same public data as the JSON endpoints and share the read rate limit below.
             </p>
           </section>
 
@@ -347,7 +428,58 @@ useSeoMeta({
             </p>
           </section>
         </div>
-      </div>
+      </section>
+
+      <section
+        id="docs-panel-mcp"
+        v-show="activeTab === 'mcp'"
+        role="tabpanel"
+        aria-labelledby="docs-tab-mcp"
+        tabindex="0"
+        class="mt-4 rounded-2xl border border-base-300 bg-base-100 p-5 shadow-sm sm:p-6 lg:p-8"
+      >
+        <section aria-labelledby="mcp-title">
+          <div class="flex items-center gap-2.5">
+            <span
+              class="grid size-9 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary"
+            >
+              <AppIcon name="radio" class="size-4" />
+            </span>
+            <h2 id="mcp-title" class="text-base font-bold tracking-tight">MCP server</h2>
+          </div>
+          <p class="mt-3 text-sm leading-relaxed text-base-content/60">
+            Assistants that speak the Model Context Protocol can read the same catalogue through a
+            read-only connector. Configure the client for Streamable HTTP with this address; the
+            endpoint is stateless and answers with JSON.
+          </p>
+          <div class="endpoint-row mt-4">
+            <span class="badge badge-soft badge-primary badge-sm font-mono">POST</span>
+            <code class="break-all text-xs font-semibold">{{ base }}/api/v1/mcp</code>
+          </div>
+          <p class="mt-4 text-sm leading-relaxed text-base-content/60">
+            The connector offers four tools:
+            <code class="doc-code">list_vendors</code> returns every service,
+            <code class="doc-code">search_vendors</code> finds one by name, slug, region or current
+            status, <code class="doc-code">get_vendor</code> reads a service with its generated
+            summary, components and incidents, and
+            <code class="doc-code">recent_changes</code> follows the public change feed. They read
+            the same public data as the JSON endpoints and share the read rate limit in the API
+            tab.
+          </p>
+          <p class="mt-4 rounded-xl border border-base-300/70 bg-base-200/35 p-3.5 text-xs leading-relaxed text-base-content/50">
+            Read the
+            <button
+              type="button"
+              class="font-medium text-primary hover:underline"
+              @click="selectTab('api')"
+            >
+              API tab
+            </button>
+            for the shared rate limits, caching, fields and status values.
+          </p>
+        </section>
+      </section>
     </div>
   </div>
 </template>
+

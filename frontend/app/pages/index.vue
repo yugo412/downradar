@@ -880,7 +880,7 @@ useSeoMeta({
                 MCP feature
               </NuxtLink>
               <NuxtLink
-                to="/api"
+                to="/api#api"
                 class="inline-flex items-center gap-1.5 transition-colors hover:text-primary"
               >
                 <AppIcon name="code" class="size-3.5" />
@@ -1219,7 +1219,7 @@ useSeoMeta({
                 <span class="live-dot" aria-hidden="true"></span>Latest poll
               </span>
               <NuxtLink
-                to="/api"
+                to="/api#api"
                 class="hidden items-center gap-1 text-xs font-semibold text-primary hover:underline sm:inline-flex"
               >
                 Status API
@@ -1309,7 +1309,7 @@ useSeoMeta({
               </div>
               <div class="flex flex-wrap items-center gap-2">
                 <span class="badge badge-soft badge-success badge-sm">No key required</span>
-                <NuxtLink to="/api" class="btn btn-outline btn-xs h-7">Full docs</NuxtLink>
+                <NuxtLink to="/api#api" class="btn btn-outline btn-xs h-7">Full docs</NuxtLink>
               </div>
             </div>
 

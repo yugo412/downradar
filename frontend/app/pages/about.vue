@@ -65,7 +65,7 @@ useSeoMeta({
           </li>
           <li>
             <strong>Take the data elsewhere.</strong> The
-            <NuxtLink to="/api" class="link">public API</NuxtLink> serves the same status as read-only
+            <NuxtLink to="/api#api" class="link">public API</NuxtLink> serves the same status as read-only
             JSON, and an MCP server offers it to AI assistants. Both are free and need no key, and
             the JSON API is happy to be cached.
           </li>

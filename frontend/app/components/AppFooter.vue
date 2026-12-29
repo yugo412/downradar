@@ -7,7 +7,7 @@ const productLinks = [
   { label: 'Cloud groups', to: '/groups' },
   { label: 'Active incidents', to: '/#active-incidents' },
   { label: 'Incidents', to: '/#incidents' },
-  { label: 'Status API', to: '/api' },
+  { label: 'Status API', to: '/api#api' },
   { label: 'MCP server', to: '/api#mcp' },
 ]
 
