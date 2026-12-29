@@ -18,6 +18,7 @@ import (
 	_ "downradar.info/backend/internal/adapters/emailvalidation"
 	_ "downradar.info/backend/internal/adapters/exoscale"
 	_ "downradar.info/backend/internal/adapters/flashduty"
+	_ "downradar.info/backend/internal/adapters/garmin"
 	_ "downradar.info/backend/internal/adapters/google"
 	_ "downradar.info/backend/internal/adapters/heroku"
 	_ "downradar.info/backend/internal/adapters/hetzner"
