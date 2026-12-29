@@ -15,6 +15,7 @@ interface LivePeer {
 // heartbeats, so the page cannot mistake a live upstream for a dead one.
 const peers = new Set<LivePeer>()
 let upstream: WebSocket | null = null
+let hello: string | null = null
 let retryTimer: ReturnType<typeof setTimeout> | undefined
 let retries = 0
 
@@ -33,6 +34,14 @@ function broadcast(payload: string) {
     } catch {
       peers.delete(peer)
     }
+  }
+}
+
+function isHello(payload: string) {
+  try {
+    return (JSON.parse(payload) as { type?: string }).type === 'hello'
+  } catch {
+    return false
   }
 }
 
@@ -67,12 +76,18 @@ function connect() {
   })
 
   socket.addEventListener('message', (event) => {
-    if (typeof event.data === 'string') broadcast(event.data)
+    if (typeof event.data !== 'string') return
+    // The API sends hello once, when the upstream socket opens. Every page
+    // that joins later still needs one to trust the relay, so it is kept for
+    // peers that attach while this upstream is open.
+    if (isHello(event.data)) hello = event.data
+    broadcast(event.data)
   })
 
   socket.addEventListener('close', () => {
     if (upstream !== socket) return
     upstream = null
+    hello = null
     // The feed is gone, so the pages are told their connection ended. They show
     // the refresh control and reconnect on their own schedule.
     closePeers(1012, 'live feed closed')
@@ -87,6 +102,14 @@ function connect() {
 
 export function attachLivePeer(peer: LivePeer) {
   peers.add(peer)
+  if (hello) {
+    try {
+      peer.send(hello)
+    } catch {
+      peers.delete(peer)
+      return
+    }
+  }
   connect()
 }
 
@@ -100,6 +123,7 @@ export function detachLivePeer(peer: LivePeer) {
     retryTimer = undefined
   }
   retries = 0
+  hello = null
   const socket = upstream
   upstream = null
   if (socket) socket.close()
