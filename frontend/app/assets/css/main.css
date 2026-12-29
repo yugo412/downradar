@@ -1069,10 +1069,6 @@ html[data-theme="dark"] .tab-count-badge.is-alert {
 .uptime-cell.history-inline {
   width: 100%;
 }
-.components-table tbody tr.history-row td {
-  padding-top: 0;
-}
-
 .sidebar-link-row {
   display: flex;
   align-items: center;
@@ -1153,7 +1149,7 @@ html[data-theme="dark"] .tab-count-badge.is-alert {
 .uptime-bar.uptime-mini {
   width: 4.25rem;
   height: 0.9rem;
-  gap: 1px;
+  gap: 0.5px;
   border-radius: 0.2rem;
 }
 .uptime-mini > span {

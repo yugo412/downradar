@@ -361,9 +361,9 @@ function historyAria(name: string, history: ComponentHistory | null): string {
 
 type HistoryBucket = { key: string; status: string; label: string }
 
-// The preview draws twenty blocks in the mini bar, so sixty recorded days are
-// folded into twenty three-day blocks; a block shows the worst state in it.
-const HISTORY_BUCKET_COUNT = 20
+// The preview draws one block per recorded day, so a 60-day history shows
+// sixty bars; a longer history is still folded into sixty blocks.
+const HISTORY_BUCKET_COUNT = 60
 
 function bucketsOf(history: ComponentHistory): HistoryBucket[] {
   const days = history.days
@@ -1109,14 +1109,14 @@ function eventIcon(status: string): string {
                               <p class="font-medium text-base-content">
                                 <button
                                   type="button"
-                                  class="inline-flex items-center gap-1 text-left md:hidden"
+                                  class="inline-flex items-start gap-1 text-left md:hidden"
                                   :aria-expanded="historyIsOpen(c.sourceId)"
                                   :aria-controls="`${historyDomId(c.sourceId)} ${historyDomId(c.sourceId)}-wide`"
                                   @click="toggleHistory(c.sourceId)"
                                 >
                                   <AppIcon
                                     name="chevron-right"
-                                    class="size-3.5 shrink-0 text-base-content/35 transition-transform"
+                                    class="mt-0.5 size-3.5 shrink-0 text-base-content/35 transition-transform"
                                     :class="historyIsOpen(c.sourceId) ? 'rotate-90' : ''"
                                   />
                                   <span>{{ c.name }}</span>
