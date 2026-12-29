@@ -1091,7 +1091,7 @@ function eventIcon(status: string): string {
                   <thead>
                     <tr>
                       <th scope="col">Component</th>
-                      <th scope="col" class="hidden sm:table-cell">State</th>
+                      <th scope="col">State</th>
                       <th scope="col" class="hidden sm:table-cell">Since</th>
                       <th scope="col" class="hidden md:table-cell">60-day history</th>
                     </tr>
@@ -1111,7 +1111,7 @@ function eventIcon(status: string): string {
                                   type="button"
                                   class="inline-flex items-center gap-1 text-left md:hidden"
                                   :aria-expanded="historyIsOpen(c.sourceId)"
-                                  :aria-controls="historyDomId(c.sourceId)"
+                                  :aria-controls="`${historyDomId(c.sourceId)} ${historyDomId(c.sourceId)}-wide`"
                                   @click="toggleHistory(c.sourceId)"
                                 >
                                   <AppIcon
@@ -1157,37 +1157,10 @@ function eventIcon(status: string): string {
                                   </span>
                                 </div>
                               </ClientOnly>
-                              <div
-                                v-if="historyIsOpen(c.sourceId)"
-                                :id="historyDomId(c.sourceId)"
-                                class="mt-2 md:hidden"
-                              >
-                                <p class="text-[10px] font-bold uppercase tracking-[0.08em] text-base-content/40">
-                                  60-day history
-                                </p>
-                                <div
-                                  class="uptime-cell history-inline mt-1"
-                                  role="img"
-                                  :aria-label="historyAria(c.name, historyByComponent[c.sourceId] ?? null)"
-                                  :aria-busy="historyLoadingBars ? 'true' : undefined"
-                                >
-                                  <div
-                                    class="uptime-bar uptime-mini"
-                                    :aria-busy="historyLoadingBars ? 'true' : undefined"
-                                  >
-                                    <span
-                                      v-for="bucket in barFor(c.sourceId)"
-                                      :key="bucket.key"
-                                      :class="historyBarClass(bucket.status)"
-                                      :title="bucket.label"
-                                    />
-                                  </div>
-                                </div>
-                              </div>
                             </div>
                           </div>
                         </td>
-                        <td class="hidden align-top sm:table-cell">
+                        <td class="align-top">
                           <StatusBadge :status="c.status" size="sm" />
                         </td>
                         <td class="hidden text-xs whitespace-nowrap text-base-content/45 sm:table-cell">
@@ -1212,9 +1185,64 @@ function eventIcon(status: string): string {
                           </div>
                         </td>
                       </tr>
-                      <tr class="component-status-row sm:hidden">
-                        <td>
-                          <StatusBadge :status="c.status" size="sm" />
+                      <!-- The expanded history spans every column visible at
+                           each breakpoint: two on phones, three from sm. -->
+                      <tr
+                        v-if="historyIsOpen(c.sourceId)"
+                        :id="historyDomId(c.sourceId)"
+                        class="history-row sm:hidden"
+                      >
+                        <td colspan="2">
+                          <p class="text-[10px] font-bold uppercase tracking-[0.08em] text-base-content/40">
+                            60-day history
+                          </p>
+                          <div
+                            class="uptime-cell history-inline mt-1"
+                            role="img"
+                            :aria-label="historyAria(c.name, historyByComponent[c.sourceId] ?? null)"
+                            :aria-busy="historyLoadingBars ? 'true' : undefined"
+                          >
+                            <div
+                              class="uptime-bar uptime-mini"
+                              :aria-busy="historyLoadingBars ? 'true' : undefined"
+                            >
+                              <span
+                                v-for="bucket in barFor(c.sourceId)"
+                                :key="bucket.key"
+                                :class="historyBarClass(bucket.status)"
+                                :title="bucket.label"
+                              />
+                            </div>
+                          </div>
+                        </td>
+                      </tr>
+                      <tr
+                        v-if="historyIsOpen(c.sourceId)"
+                        :id="`${historyDomId(c.sourceId)}-wide`"
+                        class="history-row hidden sm:table-row md:hidden"
+                      >
+                        <td colspan="3">
+                          <p class="text-[10px] font-bold uppercase tracking-[0.08em] text-base-content/40">
+                            60-day history
+                          </p>
+                          <div
+                            class="uptime-cell history-inline mt-1"
+                            role="img"
+                            :aria-label="historyAria(c.name, historyByComponent[c.sourceId] ?? null)"
+                            :aria-busy="historyLoadingBars ? 'true' : undefined"
+                          >
+                            <div
+                              class="uptime-bar uptime-mini"
+                              :aria-busy="historyLoadingBars ? 'true' : undefined"
+                            >
+                              <span
+                                v-for="bucket in barFor(c.sourceId)"
+                                :key="bucket.key"
+                                :class="historyBarClass(bucket.status)"
+                                :title="bucket.label"
+                              />
+                            </div>
+                          </div>
                         </td>
                       </tr>
                     </template>

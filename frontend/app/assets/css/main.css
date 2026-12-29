@@ -1030,12 +1030,8 @@ html[data-theme="dark"] .tab-count-badge.is-alert {
 .uptime-cell.history-inline {
   width: 100%;
 }
-.components-table tbody tr.component-status-row td {
+.components-table tbody tr.history-row td {
   padding-top: 0;
-}
-.component-status-row .badge {
-  width: 100%;
-  justify-content: center;
 }
 
 .sidebar-link-row {
