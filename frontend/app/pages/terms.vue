@@ -9,14 +9,14 @@ useSeoMeta({
 </script>
 
 <template>
-  <LegalPage title="Terms of Service" :updated="updated">
+  <LegalPage title="Terms of Service" :updated="updated" icon="shield">
     <p>
       These terms govern your use of DownRadar. By using the site, you agree to
       them. If you do not agree, please do not use the site.
     </p>
 
     <section>
-      <h2 class="text-lg font-semibold">The service</h2>
+      <h2 class="text-base font-bold tracking-tight text-base-content">The service</h2>
       <p class="mt-3">
         DownRadar gathers status information published by other services and
         presents it in one place. It is not affiliated with those services, and
@@ -36,8 +36,8 @@ useSeoMeta({
       </p>
     </section>
 
-    <section>
-      <h2 class="text-lg font-semibold">Accounts</h2>
+    <section class="border-t border-base-300/70 pt-8">
+      <h2 class="text-base font-bold tracking-tight text-base-content">Accounts</h2>
       <p class="mt-3">
         Give accurate information, keep your password and sign-in links to
         yourself, and take responsibility for activity under your account. We may
@@ -46,8 +46,8 @@ useSeoMeta({
       </p>
     </section>
 
-    <section>
-      <h2 class="text-lg font-semibold">User monitors</h2>
+    <section class="border-t border-base-300/70 pt-8">
+      <h2 class="text-base font-bold tracking-tight text-base-content">User monitors</h2>
       <p class="mt-3">
         You may create monitors only for sites you own or are authorised to check.
         Do not point a monitor at private or internal systems that belong to
@@ -63,8 +63,8 @@ useSeoMeta({
       </p>
     </section>
 
-    <section>
-      <h2 class="text-lg font-semibold">Alerts and notifications</h2>
+    <section class="border-t border-base-300/70 pt-8">
+      <h2 class="text-base font-bold tracking-tight text-base-content">Alerts and notifications</h2>
       <p class="mt-3">
         Alert delivery depends on email providers, webhooks, Telegram, Slack,
         Discord, Teams, Lark, ntfy and the networks between them, so it is not guaranteed.
@@ -82,8 +82,8 @@ useSeoMeta({
       </p>
     </section>
 
-    <section>
-      <h2 class="text-lg font-semibold">Acceptable use</h2>
+    <section class="border-t border-base-300/70 pt-8">
+      <h2 class="text-base font-bold tracking-tight text-base-content">Acceptable use</h2>
       <ul class="mt-3 list-disc space-y-2 pl-5">
         <li>Do not use the site for unlawful, abusive or fraudulent activity.</li>
         <li>Do not try to break into accounts, probe or bypass access controls.</li>
@@ -92,8 +92,8 @@ useSeoMeta({
       </ul>
     </section>
 
-    <section>
-      <h2 class="text-lg font-semibold">Content and ownership</h2>
+    <section class="border-t border-base-300/70 pt-8">
+      <h2 class="text-base font-bold tracking-tight text-base-content">Content and ownership</h2>
       <p class="mt-3">
         The site's design, code and written content belong to DownRadar or the
         people who provided them. Status data belongs to the service that
@@ -103,8 +103,8 @@ useSeoMeta({
       </p>
     </section>
 
-    <section>
-      <h2 class="text-lg font-semibold">Third-party services</h2>
+    <section class="border-t border-base-300/70 pt-8">
+      <h2 class="text-base font-bold tracking-tight text-base-content">Third-party services</h2>
       <p class="mt-3">
         Links and integrations with GitHub, Google, Telegram, Slack, Discord,
         Teams, Lark, ntfy and other services are governed by those services' own terms
@@ -112,8 +112,8 @@ useSeoMeta({
       </p>
     </section>
 
-    <section>
-      <h2 class="text-lg font-semibold">Disclaimer</h2>
+    <section class="border-t border-base-300/70 pt-8">
+      <h2 class="text-base font-bold tracking-tight text-base-content">Disclaimer</h2>
       <p class="mt-3">
         To the fullest extent permitted by law, the site is provided without
         warranties of any kind, including accuracy, availability and fitness for a
@@ -121,8 +121,8 @@ useSeoMeta({
       </p>
     </section>
 
-    <section>
-      <h2 class="text-lg font-semibold">Limitation of liability</h2>
+    <section class="border-t border-base-300/70 pt-8">
+      <h2 class="text-base font-bold tracking-tight text-base-content">Limitation of liability</h2>
       <p class="mt-3">
         To the fullest extent permitted by law, DownRadar is not liable for
         indirect, incidental or consequential loss, or for loss of data, profits
@@ -131,8 +131,8 @@ useSeoMeta({
       </p>
     </section>
 
-    <section>
-      <h2 class="text-lg font-semibold">Changes</h2>
+    <section class="border-t border-base-300/70 pt-8">
+      <h2 class="text-base font-bold tracking-tight text-base-content">Changes</h2>
       <p class="mt-3">
         These terms may change as the site does. The date at the bottom of the
         page says when they last changed. Continuing to use the site after a
@@ -140,11 +140,11 @@ useSeoMeta({
       </p>
     </section>
 
-    <section>
-      <h2 class="text-lg font-semibold">Contact</h2>
+    <section class="border-t border-base-300/70 pt-8">
+      <h2 class="text-base font-bold tracking-tight text-base-content">Contact</h2>
       <p class="mt-3">
         Questions about these terms can go through the
-        <NuxtLink to="/contact" class="link">contact form</NuxtLink>.
+        <NuxtLink to="/contact" class="font-medium text-primary hover:underline">contact form</NuxtLink>.
       </p>
     </section>
   </LegalPage>
