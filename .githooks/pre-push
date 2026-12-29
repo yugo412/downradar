@@ -1,0 +1,8 @@
+#!/bin/sh
+# Run the local build gate before every push. A failing check aborts the push.
+# Set SKIP_VERIFY=1 only when the containers cannot be reached.
+if [ "${SKIP_VERIFY:-0}" = "1" ]; then
+	echo "pre-push: SKIP_VERIFY=1, skipping make verify" >&2
+	exit 0
+fi
+exec make verify
