@@ -54,10 +54,7 @@ async function refreshDetail() {
   }
 }
 
-const {
-  connected: liveConnected,
-  unavailable: liveUnavailable,
-} = useLiveFeed((event) => {
+const { connected: liveConnected } = useLiveFeed((event) => {
   if (event.type === 'vendor' && event.slug === slug.value) {
     clearTimeout(liveRefresh.value)
     liveRefresh.value = setTimeout(() => {
@@ -599,20 +596,9 @@ if (vendor.value) {
               >
                 Live
               </span>
-              <button
-                v-else-if="liveUnavailable"
-                type="button"
-                class="btn btn-text btn-xs h-6 shrink-0 gap-1 px-1.5 text-[11px] font-semibold text-primary"
-                :disabled="refreshingLive"
-                @click="refreshDetail"
-              >
-                <AppIcon
-                  name="refresh"
-                  class="size-3"
-                  :class="{ 'animate-spin': refreshingLive }"
-                />
-                Refresh
-              </button>
+              <!-- The page follows polls over the live feed; a dropped socket
+                   reconnects on its own and re-reads this service once it is
+                   back, so there is no manual refresh to press here. -->
             </div>
           </div>
         </section>

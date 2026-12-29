@@ -277,8 +277,6 @@ const providerCount = computed(() => {
   return hosts.size
 })
 
-const monitorCount = computed(() => vendors.value.filter((v) => v.kind === 'monitor').length)
-
 const incidentVendors = computed(() =>
   vendors.value
     .filter((v) => INCIDENT_STATES.includes(v.status))
@@ -857,10 +855,11 @@ useSeoMeta({
             <div v-if="searchHints.length" class="mt-3 flex flex-wrap items-center gap-2 text-xs">
               <span class="mr-0.5 text-base-content/40">Try:</span>
               <NuxtLink
-                v-for="hint in searchHints"
+                v-for="(hint, index) in searchHints"
                 :key="hint.slug"
                 :to="`/${hint.slug}`"
                 class="suggestion-chip"
+                :class="index >= 3 ? 'hidden sm:inline-flex' : ''"
               >
                 {{ serviceDisplayName(hint) }}
               </NuxtLink>
@@ -874,12 +873,11 @@ useSeoMeta({
                 Official status pages
               </span>
               <NuxtLink
-                v-if="monitorCount"
-                to="/monitors"
+                to="/api#mcp"
                 class="inline-flex items-center gap-1.5 transition-colors hover:text-primary"
               >
-                <AppIcon name="radio" class="size-3.5" />
-                {{ monitorCount }} user {{ monitorCount === 1 ? 'monitor' : 'monitors' }}
+                <AppIcon name="terminal" class="size-3.5" />
+                MCP feature
               </NuxtLink>
               <NuxtLink
                 to="/api"
@@ -1051,9 +1049,6 @@ useSeoMeta({
             </span>
             <div class="min-w-0">
               <div class="flex flex-wrap items-center gap-2">
-                <span class="badge badge-soft badge-warning badge-xs gap-1">
-                  <span class="badge-dot"></span>Pinned
-                </span>
                 <h2 id="pinned-title" class="text-sm font-bold tracking-tight text-base-content">
                   Pinned services
                 </h2>

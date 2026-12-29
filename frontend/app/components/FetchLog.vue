@@ -85,7 +85,7 @@ watch(
       </div>
 
       <div v-else class="overflow-x-auto">
-        <table class="admin-table no-sticky w-full text-left">
+        <table class="admin-table no-sticky w-full min-w-[36rem] text-left">
           <thead>
             <tr>
               <th scope="col" class="min-w-[9rem]">Fetched</th>

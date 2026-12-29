@@ -37,10 +37,6 @@ const companyLinks = [
             Official status pages and user-run HTTP monitors, aggregated in one calm place.
             Know before your users do.
           </p>
-          <p class="mt-5 flex items-center gap-2 text-xs text-base-content/40">
-            <span class="live-dot" aria-hidden="true"></span>
-            Status pages polled every 15 minutes
-          </p>
         </div>
 
         <div>
