@@ -699,3 +699,18 @@ profiles:
     poll_interval_seconds: 900
     active_interval_seconds: 300
     visible: false
+
+  # COROS publishes its server and integration status on its own status page.
+  # The page is a Vue shell over /api/server/status, whose JSON needs the
+  # csrfToken cookie the page sets and the same value in x-csrf-token. Each
+  # service is one region (US, CN or EU), named by its endpoint, whose
+  # components are the platform integrations reported for that region. The
+  # page publishes current state only, with no incident history. Hidden
+  # because it can only ever be COROS's page and needs the region endpoint, so
+  # it stays out of the detect queue.
+  coros:
+    kind: coros
+    description: COROS's status page, read per region from its csrf-token-protected JSON API.
+    poll_interval_seconds: 900
+    active_interval_seconds: 300
+    visible: false
