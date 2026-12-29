@@ -448,9 +448,9 @@ async function onSignOut() {
             <ClientOnly>
               <div
                 v-if="openMenu === 'nav'"
-                class="order-3 mt-3 w-full basis-full overflow-hidden rounded-xl border border-base-300/70 bg-base-100 transition-[height] duration-300 lg:hidden"
+                class="order-3 mt-3 mb-4 w-full basis-full overflow-hidden rounded-xl border border-base-300/70 bg-base-100 transition-[height] duration-300 lg:hidden"
               >
-                <div class="flex flex-col gap-1 px-2 pt-3 pb-3">
+                <div class="flex flex-col gap-1 px-2 pt-3 pb-8">
                   <NuxtLink v-if="user" to="/alerts" class="nav-link justify-start pl-4">
                     Alerts
                   </NuxtLink>
