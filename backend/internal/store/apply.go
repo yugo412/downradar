@@ -156,9 +156,9 @@ func (s *Store) ApplyReport(ctx context.Context, serviceID int64, rep adapters.R
 	}
 
 	if _, err := tx.Exec(ctx, `
-		insert into poll_runs (service_id, ok, http_status, components_found, unknown_statuses)
-		values ($1, true, $2, $3, $4)`,
-		serviceID, rep.HTTPStatus, len(rep.Components), unknownStatuses,
+		insert into poll_runs (service_id, ok, http_status, components_found, unknown_statuses, duration_ms)
+		values ($1, true, $2, $3, $4, $5)`,
+		serviceID, rep.HTTPStatus, len(rep.Components), unknownStatuses, rep.DurationMS,
 	); err != nil {
 		return false, fmt.Errorf("apply: insert poll_run: %w", err)
 	}

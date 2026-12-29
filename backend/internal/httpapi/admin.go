@@ -476,7 +476,7 @@ func (h *handlers) retryDetection(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		h.log.Info("no profile matched", "slug", current.Slug, "by", h.user(r).Email, "error", err)
-		attempts, paused, parkErr := h.store.ParkDetection(r.Context(), current.ID, err.Error())
+		attempts, paused, parkErr := h.store.ParkDetection(r.Context(), current.ID, err.Error(), nil)
 		if parkErr != nil {
 			h.fail(w, r, parkErr)
 			return

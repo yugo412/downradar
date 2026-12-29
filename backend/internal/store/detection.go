@@ -99,7 +99,7 @@ func (s *Store) ResetDetectionAttempts(ctx context.Context, id int64) error {
 // failures are counted in a row, and the row is paused once the count reaches
 // DetectionAttemptLimit. Both halves share a transaction, so a read that found
 // nothing is still recorded.
-func (s *Store) ParkDetection(ctx context.Context, id int64, reason string) (attempts int, paused bool, err error) {
+func (s *Store) ParkDetection(ctx context.Context, id int64, reason string, durationMS *int) (attempts int, paused bool, err error) {
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
 		return 0, false, fmt.Errorf("services: park detection %d: %w", id, err)
@@ -107,8 +107,8 @@ func (s *Store) ParkDetection(ctx context.Context, id int64, reason string) (att
 	defer func() { _ = tx.Rollback(ctx) }()
 
 	if _, err := tx.Exec(ctx, `
-		insert into poll_runs (service_id, ok, error)
-		values ($1, false, $2)`, id, reason); err != nil {
+		insert into poll_runs (service_id, ok, error, duration_ms)
+		values ($1, false, $2, $3)`, id, reason, durationMS); err != nil {
 		return 0, false, fmt.Errorf("services: park detection %d: %w", id, err)
 	}
 	err = tx.QueryRow(ctx, `

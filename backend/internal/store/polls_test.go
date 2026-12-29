@@ -33,9 +33,10 @@ func TestRecentPollRunsNewestFirst(t *testing.T) {
 
 	now := time.Now().Truncate(time.Millisecond)
 	slow := 1500
+	fast := 85
 	insert(true, "", nil, now.Add(-3*time.Minute))
 	insert(false, "unexpected status 503", &slow, now.Add(-time.Minute))
-	insert(true, "", nil, now)
+	insert(true, "", &fast, now)
 
 	runs, err := st.RecentPollRuns(ctx, slug, 10)
 	if err != nil {
@@ -57,8 +58,11 @@ func TestRecentPollRunsNewestFirst(t *testing.T) {
 	if runs[1].DurationMS == nil || *runs[1].DurationMS != slow {
 		t.Errorf("duration = %v, want %d", runs[1].DurationMS, slow)
 	}
-	if runs[0].DurationMS != nil {
-		t.Errorf("duration on a successful run = %d, want none", *runs[0].DurationMS)
+	if runs[0].DurationMS == nil || *runs[0].DurationMS != fast {
+		t.Errorf("duration on a successful run = %v, want %d", runs[0].DurationMS, fast)
+	}
+	if runs[2].DurationMS != nil {
+		t.Errorf("duration on an older successful run = %d, want none", *runs[2].DurationMS)
 	}
 	if got := runs[0].FetchedAt.UTC().Truncate(time.Millisecond); !got.Equal(now.UTC()) {
 		t.Errorf("newest run fetched at %v, want %v", got, now)

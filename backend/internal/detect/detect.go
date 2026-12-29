@@ -91,7 +91,8 @@ func (d *Detector) probe(ctx context.Context, c catalog.Candidate, name, pageURL
 	attemptCtx, cancel := context.WithTimeout(ctx, attemptTimeout)
 	defer cancel()
 
-	return adapter.Fetch(attemptCtx, adapters.Target{
+	start := time.Now()
+	report, err := adapter.Fetch(attemptCtx, adapters.Target{
 		Name:                  name,
 		URL:                   pageURL,
 		Profile:               c.Name,
@@ -101,4 +102,10 @@ func (d *Detector) probe(ctx context.Context, c catalog.Candidate, name, pageURL
 		ActiveIntervalSeconds: c.Profile.ActiveIntervalSeconds,
 		Spec:                  c.Profile.Spec,
 	})
+	if err != nil {
+		return report, err
+	}
+	durationMS := int(time.Since(start).Milliseconds())
+	report.DurationMS = &durationMS
+	return report, nil
 }

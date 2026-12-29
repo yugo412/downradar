@@ -435,7 +435,7 @@ func TestMonitorIsExcludedFromStatusPagePaths(t *testing.T) {
 	if err := st.ResetDetectionAttempts(ctx, serviceID); !errors.Is(err, ErrNotFound) {
 		t.Errorf("ResetDetectionAttempts on a monitor = %v, want ErrNotFound", err)
 	}
-	if _, _, err := st.ParkDetection(ctx, serviceID, "no adapter"); !errors.Is(err, ErrNotFound) {
+	if _, _, err := st.ParkDetection(ctx, serviceID, "no adapter", nil); !errors.Is(err, ErrNotFound) {
 		t.Errorf("ParkDetection on a monitor = %v, want ErrNotFound", err)
 	}
 	if _, err := st.ApplyReport(ctx, serviceID, reportWith(adapters.HealthOK)); !errors.Is(err, ErrNotMonitor) {
