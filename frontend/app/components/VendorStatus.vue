@@ -1252,7 +1252,7 @@ function eventIcon(status: string): string {
                       :class="i.resolvedAt ? 'badge-success' : 'badge-warning'"
                     >
                       <span class="badge-dot" />
-                      {{ i.resolvedAt ? 'Resolved' : i.status }}
+                      {{ i.resolvedAt ? 'Resolved' : incidentStatusLabel(i.status) }}
                     </span>
                     <time
                       v-if="i.startedAt"

@@ -208,6 +208,37 @@ export function statusMeta(status: string): { label: string; cls: string; ink: s
   return STATUS_META[status] ?? STATUS_META.unknown!
 }
 
+// Incident statuses arrive as a provider's own word or as an adapter's stored
+// token such as in_progress. They are shown beside the active-incident count
+// and in the timeline, where a visitor needs a readable phrase rather than the
+// stored value.
+const INCIDENT_STATUS_LABELS: Record<string, string> = {
+  in_progress: 'In progress',
+  inprogress: 'In progress',
+  ongoing: 'Ongoing',
+  investigating: 'Investigating',
+  identified: 'Identified',
+  monitoring: 'Monitoring',
+  scheduled: 'Scheduled',
+  resolved: 'Resolved',
+  completed: 'Completed',
+  finished: 'Completed',
+  canceled: 'Canceled',
+  cancelled: 'Canceled',
+  maintenance: 'Maintenance',
+  postmortem: 'Postmortem',
+}
+
+export function incidentStatusLabel(status?: string | null): string {
+  const raw = (status ?? '').trim()
+  if (!raw) return ''
+  const key = raw.toLowerCase().replace(/[\s-]+/g, '_')
+  const known = INCIDENT_STATUS_LABELS[key]
+  if (known) return known
+  const words = raw.replace(/[_-]+/g, ' ').replace(/\s+/g, ' ').trim().toLowerCase()
+  return words ? words.charAt(0).toUpperCase() + words.slice(1) : ''
+}
+
 // The states a page can name. Kept beside the words they are shown with, so a URL
 // naming one the app does not know is dropped rather than left as a picked filter
 // with nothing under it.

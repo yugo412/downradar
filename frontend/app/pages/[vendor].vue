@@ -506,7 +506,7 @@ if (vendor.value) {
             >
               <span>{{ openIncidents.length > 1 ? `${openIncidents.length} active incidents` : 'Active incident' }}</span>
               <span class="size-1 rounded-full bg-current opacity-40" />
-              <span>{{ latestOpenIncident.status }}</span>
+              <span>{{ incidentStatusLabel(latestOpenIncident.status) }}</span>
               <span class="size-1 rounded-full bg-current opacity-40" />
               <span class="normal-case tracking-normal text-base-content/45">
                 Started <LiveAgo :at="latestOpenIncident.startedAt" />
@@ -556,7 +556,7 @@ if (vendor.value) {
             <div class="mt-1 text-2xl font-bold tracking-tight">{{ openIncidents.length }}</div>
             <div class="mt-0.5 text-xs" :class="openIncidents.length ? 'text-warn-strong' : 'text-base-content/45'">
               <template v-if="latestOpenIncident">
-                {{ latestOpenIncident.status }} <LiveAgo :at="latestOpenIncident.startedAt" />
+                {{ incidentStatusLabel(latestOpenIncident.status) }} <LiveAgo :at="latestOpenIncident.startedAt" />
               </template>
               <template v-else>Nothing is open</template>
             </div>

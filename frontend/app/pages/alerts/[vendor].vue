@@ -2876,7 +2876,8 @@ webhook-signature: v1,g0hM9SsE+OTPJTGt/tmIKtSyZlE3uFJELVlNIOLJ1OE=</pre>
                     <span class="text-base-content/45">Active incident</span>
                     <span class="text-right font-medium">
                       <template v-if="openIncidents.length">
-                        {{ openIncidents.length }} · {{ latestOpenIncident?.status ?? 'open' }}
+                        {{ openIncidents.length }} ·
+                        {{ incidentStatusLabel(latestOpenIncident?.status) || 'Open' }}
                       </template>
                       <template v-else>None</template>
                     </span>
