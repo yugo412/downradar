@@ -623,19 +623,6 @@ function groupBreakdown(section: ComponentGroup): string {
   return parts.length ? `${total} ${noun} · ${parts.join(' · ')}` : `${total} ${noun} · all operational`
 }
 
-function groupIcon(name: string): string {
-  const value = name.toLowerCase()
-  if (/comput|ec2|server|container|function|kubernetes|lambda|vm|instance|worker/.test(value)) {
-    return 'server'
-  }
-  if (/stor|block|object|file|backup|disk|bucket/.test(value)) return 'layers'
-  if (/data|sql|db|cache|warehouse|search|analytic/.test(value)) return 'database'
-  if (/net|dns|vpc|cdn|route|gateway|load|deliver|traffic/.test(value)) return 'network'
-  if (/sec|iam|auth|key|guard|ident|access/.test(value)) return 'shield'
-  if (/mgmt|management|monitor|observ|log|metric|billing|account/.test(value)) return 'sliders'
-  return 'server'
-}
-
 // Group headers toggle their rows. Every group starts open; the state is kept
 // per group key and only applied when the group is not being filtered, so a
 // match inside a previously collapsed group is still shown.
@@ -1020,43 +1007,38 @@ function eventIcon(status: string): string {
             >
               <div
                 v-if="section.name"
-                class="flex items-center justify-between gap-3 px-4 py-3.5 sm:px-5"
+                class="flex flex-wrap items-start justify-between gap-x-3 gap-y-2 border-l-[3px] px-4 py-3.5 sm:px-5"
+                :class="
+                  severity(section.worst) > 2
+                    ? 'border-warning bg-warn-soft'
+                    : severity(section.worst) > 0
+                      ? 'border-info bg-info/5'
+                      : 'border-base-300 bg-base-200/40'
+                "
               >
-                <div class="flex min-w-0 items-center gap-3">
-                  <span
-                    class="grid size-8 shrink-0 place-items-center rounded-lg"
-                    :class="
-                      severity(section.worst) > 2
-                        ? 'bg-warn-soft text-warn-strong'
-                        : 'bg-base-200 text-base-content/55'
-                    "
+                <div class="min-w-0 flex-1">
+                  <h3
+                    :id="`${groupDomId(section.key)}-title`"
+                    class="text-sm font-bold tracking-tight"
                   >
-                    <AppIcon :name="groupIcon(section.name)" class="size-4" />
-                  </span>
-                  <div class="min-w-0">
-                    <h3
-                      :id="`${groupDomId(section.key)}-title`"
-                      class="text-sm font-bold tracking-tight"
+                    <button
+                      type="button"
+                      class="group flex w-full items-center gap-1.5 text-left transition-colors hover:text-primary"
+                      :aria-expanded="groupIsOpen(section.key)"
+                      :aria-controls="`${groupDomId(section.key)}-rows`"
+                      @click="toggleGroup(section.key)"
                     >
-                      <button
-                        type="button"
-                        class="group flex w-full items-center gap-1.5 text-left transition-colors hover:text-primary"
-                        :aria-expanded="groupIsOpen(section.key)"
-                        :aria-controls="`${groupDomId(section.key)}-rows`"
-                        @click="toggleGroup(section.key)"
-                      >
-                        <AppIcon
-                          name="chevron-down"
-                          class="size-3.5 shrink-0 text-base-content/35 transition-transform group-hover:text-primary"
-                          :class="groupIsOpen(section.key) ? '' : '-rotate-90'"
-                        />
-                        <span>{{ section.name }}</span>
-                      </button>
-                    </h3>
-                    <p class="mt-0.5 text-[11px] text-base-content/40">
-                      {{ groupBreakdown(section) }}
-                    </p>
-                  </div>
+                      <AppIcon
+                        name="chevron-down"
+                        class="size-3.5 shrink-0 text-base-content/35 transition-transform group-hover:text-primary"
+                        :class="groupIsOpen(section.key) ? '' : '-rotate-90'"
+                      />
+                      <span>{{ section.name }}</span>
+                    </button>
+                  </h3>
+                  <p class="mt-0.5 pl-5 text-[11px] text-base-content/40">
+                    {{ groupBreakdown(section) }}
+                  </p>
                 </div>
                 <div class="shrink-0">
                   <StatusBadge
@@ -1122,9 +1104,6 @@ function eventIcon(status: string): string {
                                 </button>
                               </ClientOnly>
                             </p>
-                            <p class="mt-0.5 text-[11px] text-base-content/40">
-                              {{ c.group || vendor.category || 'Service' }}
-                            </p>
                             <ClientOnly>
                               <div
                                 v-if="c.url && isOwner"
@@ -1139,7 +1118,7 @@ function eventIcon(status: string): string {
                           </div>
                         </div>
                       </td>
-                      <td>
+                      <td class="align-top">
                         <StatusBadge :status="c.status" size="sm" />
                       </td>
                       <td class="hidden text-xs whitespace-nowrap text-base-content/45 sm:table-cell">

@@ -354,7 +354,7 @@ useSeoMeta({
             v-model="queryInput"
             type="search"
             class="input h-10 w-full pl-9 pr-10 text-sm"
-            placeholder="Search name, slug, group or region code (try “us-east-1”)"
+            placeholder="Search services or regions"
             aria-label="Search all services"
             autocomplete="off"
             spellcheck="false"
@@ -382,12 +382,16 @@ useSeoMeta({
       <div
         class="mt-4 flex flex-col gap-3 border-t border-base-300/60 pt-3.5 xl:flex-row xl:items-center xl:justify-between"
       >
-        <div class="join flex-wrap" role="group" aria-label="Filter by status">
+        <div
+          class="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap"
+          role="group"
+          aria-label="Filter by status"
+        >
           <button
             v-for="option in statusOptions"
             :key="option.value"
             type="button"
-            class="btn btn-sm join-item"
+            class="btn btn-sm"
             :class="statusFilter === option.value ? 'btn-primary' : 'btn-outline'"
             :aria-pressed="statusFilter === option.value"
             @click="statusFilter = option.value"
@@ -399,14 +403,18 @@ useSeoMeta({
         </div>
 
         <div class="flex flex-col gap-2 sm:flex-row sm:items-center">
-          <label class="flex items-center gap-1.5 text-xs text-base-content/45">
+          <label
+            class="flex flex-col gap-1 text-xs text-base-content/45 sm:flex-row sm:items-center sm:gap-1.5"
+          >
             <span class="shrink-0">Category</span>
             <select v-model="groupFilter" class="select select-sm w-full sm:w-44">
               <option value="">All categories</option>
               <option v-for="group in groupOptions" :key="group" :value="group">{{ group }}</option>
             </select>
           </label>
-          <label class="flex items-center gap-1.5 text-xs text-base-content/45">
+          <label
+            class="flex flex-col gap-1 text-xs text-base-content/45 sm:flex-row sm:items-center sm:gap-1.5"
+          >
             <span class="shrink-0">Sort</span>
             <select v-model="sort" class="select select-sm w-full sm:w-40">
               <option value="name">Name A-Z</option>
@@ -446,13 +454,15 @@ useSeoMeta({
       </div>
 
       <div v-if="visible.length" class="divide-y divide-base-300/55">
-        <div v-for="vendor in visible" :key="vendor.slug" class="service-row">
+        <div v-for="vendor in visible" :key="vendor.slug" class="service-row relative">
           <div class="sr-svc flex min-w-0 items-center gap-3">
             <VendorLogo :src="vendor.logoUrl" :name="vendor.name" :size="32" />
             <div class="min-w-0 flex-1">
+              <!-- The title link stretches over the whole row, so tapping
+                   anywhere opens the service; the group link sits above it. -->
               <NuxtLink
                 :to="`/${vendor.slug}`"
-                class="block truncate text-sm font-semibold text-base-content transition-colors hover:text-primary"
+                class="block truncate text-sm font-semibold text-base-content transition-colors after:absolute after:inset-0 after:content-[''] hover:text-primary"
                 :title="`Open ${serviceFullName(vendor)} status`"
               >
                 {{ serviceDisplayName(vendor) }}
@@ -474,7 +484,7 @@ useSeoMeta({
             <NuxtLink
               v-if="groupLabel(vendor)"
               :to="groupTarget(vendor)"
-              class="inline-flex max-w-full items-center gap-1 text-xs font-medium text-base-content/55 transition-colors hover:text-primary"
+              class="relative z-10 inline-flex max-w-full items-center gap-1 text-xs font-medium text-base-content/55 transition-colors hover:text-primary"
               :title="`Open ${groupLabel(vendor)}`"
             >
               <AppIcon name="layers" class="size-3.5 shrink-0 text-base-content/35" />
