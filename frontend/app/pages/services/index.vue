@@ -455,7 +455,7 @@ useSeoMeta({
 
       <div v-if="visible.length" class="divide-y divide-base-300/55">
         <div v-for="vendor in visible" :key="vendor.slug" class="service-row relative">
-          <div class="sr-svc flex min-w-0 items-center gap-3">
+          <div class="sr-svc flex min-w-0 items-start gap-3">
             <VendorLogo :src="vendor.logoUrl" :name="vendor.name" :size="32" />
             <div class="min-w-0 flex-1">
               <!-- The title link stretches over the whole row, so tapping
