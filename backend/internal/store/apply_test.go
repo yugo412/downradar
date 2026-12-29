@@ -95,3 +95,45 @@ func TestApplyReportReplacesComponentsOnlyWhenAsked(t *testing.T) {
 		t.Errorf("active components = %d, want 0 after an owning adapter reported none", got)
 	}
 }
+
+func TestApplyReportStoresTheFetchDuration(t *testing.T) {
+	st := integrationStore(t)
+	ctx := context.Background()
+	id := testService(t, st, "zz-test-apply-duration")
+
+	zero := 0
+	if _, err := st.ApplyReport(ctx, id, adapters.Report{
+		Global:     adapters.HealthOK,
+		FetchedAt:  time.Now().UTC(),
+		HTTPStatus: 200,
+		DurationMS: &zero,
+	}); err != nil {
+		t.Fatalf("ApplyReport with zero duration: %v", err)
+	}
+
+	var duration *int
+	if err := st.pool.QueryRow(ctx, `
+		select duration_ms from poll_runs
+		where service_id = $1 order by created_at desc, id desc limit 1`, id).Scan(&duration); err != nil {
+		t.Fatalf("read poll run duration: %v", err)
+	}
+	if duration == nil || *duration != 0 {
+		t.Errorf("duration = %v, want a stored zero rather than null", duration)
+	}
+
+	if _, err := st.ApplyReport(ctx, id, adapters.Report{
+		Global:     adapters.HealthOK,
+		FetchedAt:  time.Now().UTC(),
+		HTTPStatus: 200,
+	}); err != nil {
+		t.Fatalf("ApplyReport without duration: %v", err)
+	}
+	if err := st.pool.QueryRow(ctx, `
+		select duration_ms from poll_runs
+		where service_id = $1 order by created_at desc, id desc limit 1`, id).Scan(&duration); err != nil {
+		t.Fatalf("read unmeasured poll run duration: %v", err)
+	}
+	if duration != nil {
+		t.Errorf("unmeasured duration = %d, want null", *duration)
+	}
+}

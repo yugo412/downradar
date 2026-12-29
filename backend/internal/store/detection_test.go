@@ -166,7 +166,7 @@ func TestParkDetectionParksTheVendorAndRecordsTheAttempt(t *testing.T) {
 	}
 
 	reason := "no profile matched https://status.example.com (statuspage-v2: no page)"
-	if _, _, err := st.ParkDetection(ctx, id, reason); err != nil {
+	if _, _, err := st.ParkDetection(ctx, id, reason, nil); err != nil {
 		t.Fatalf("ParkDetection: %v", err)
 	}
 
@@ -227,7 +227,7 @@ func TestParkDetectionPausesAfterRepeatedFailures(t *testing.T) {
 	id := parkedService(t, st, slug)
 
 	for i := 1; i <= DetectionAttemptLimit; i++ {
-		attempts, paused, err := st.ParkDetection(ctx, id, "no profile matched")
+		attempts, paused, err := st.ParkDetection(ctx, id, "no profile matched", nil)
 		if err != nil {
 			t.Fatalf("ParkDetection %d: %v", i, err)
 		}
@@ -280,7 +280,7 @@ func TestResetDetectionAttemptsKeepsThePause(t *testing.T) {
 	id := parkedService(t, st, slug)
 
 	for i := 0; i < DetectionAttemptLimit; i++ {
-		if _, _, err := st.ParkDetection(ctx, id, "no profile matched"); err != nil {
+		if _, _, err := st.ParkDetection(ctx, id, "no profile matched", nil); err != nil {
 			t.Fatalf("ParkDetection %d: %v", i, err)
 		}
 	}
@@ -299,7 +299,7 @@ func TestResetDetectionAttemptsKeepsThePause(t *testing.T) {
 		t.Errorf("detection attempts after a retry = %d, want zero", attempts)
 	}
 
-	attempts, paused, err := st.ParkDetection(ctx, id, "no profile matched")
+	attempts, paused, err := st.ParkDetection(ctx, id, "no profile matched", nil)
 	if err != nil {
 		t.Fatalf("ParkDetection after retry: %v", err)
 	}

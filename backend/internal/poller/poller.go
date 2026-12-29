@@ -168,12 +168,14 @@ func dueDetections(rows []store.DetectRow, now time.Time) []store.DetectRow {
 }
 
 func (p *Poller) detectOne(ctx context.Context, row store.DetectRow) {
+	start := time.Now()
 	match, err := p.detector.Detect(ctx, row.Name, row.URL)
+	durationMS := int(time.Since(start).Milliseconds())
 	if err != nil {
 		if ctx.Err() != nil {
 			return
 		}
-		attempts, paused, parkErr := p.store.ParkDetection(ctx, row.ID, err.Error())
+		attempts, paused, parkErr := p.store.ParkDetection(ctx, row.ID, err.Error(), &durationMS)
 		if parkErr != nil {
 			p.log.Error("failed to park the vendor", "vendor", row.Slug, "error", parkErr)
 			return
@@ -316,6 +318,9 @@ func (p *Poller) pollOne(ctx context.Context, j job) {
 		}
 		return
 	}
+
+	durationMS := int(elapsed.Milliseconds())
+	rep.DurationMS = &durationMS
 
 	changed, err := p.store.ApplyReport(ctx, j.row.ID, rep)
 	if err != nil {

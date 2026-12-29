@@ -77,7 +77,11 @@ type Report struct {
 	SourceUpdatedAt   time.Time
 	HTTPStatus        int
 	RetryAfter        time.Duration
-	Raw               []byte
+	// DurationMS is how long the fetch took, set by whichever caller measured
+	// it. A nil value means the duration was not measured and the fetch log
+	// leaves it empty; zero is a real measurement.
+	DurationMS *int
+	Raw        []byte
 }
 
 type Target struct {
