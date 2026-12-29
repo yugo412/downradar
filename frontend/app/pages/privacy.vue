@@ -9,55 +9,55 @@ useSeoMeta({
 </script>
 
 <template>
-  <LegalPage title="Privacy Policy" :updated="updated">
+  <LegalPage title="Privacy Policy" :updated="updated" icon="lock">
     <p>
       DownRadar is an independent status aggregator. This policy explains what
       information the site handles, why it is needed, and the choices you have.
     </p>
 
     <section>
-      <h2 class="text-lg font-semibold">What we collect</h2>
+      <h2 class="text-base font-bold tracking-tight text-base-content">What we collect</h2>
       <ul class="mt-3 list-disc space-y-2 pl-5">
         <li>
-          <strong>Account details:</strong> your name, email address, password
+          <strong class="font-semibold text-base-content">Account details:</strong> your name, email address, password
           hash, whether the address is confirmed, your role, and the provider
           accounts linked to it, such as GitHub or Google.
         </li>
         <li>
-          <strong>Alert details:</strong> the address or webhook a message goes
+          <strong class="font-semibold text-base-content">Alert details:</strong> the address or webhook a message goes
           to, Telegram chat and bot details, Slack, Discord, Teams or Lark webhook
           URLs and signing secrets, ntfy topic URLs and access tokens, the vendor and
           components you watch, pause state, and delivery attempts.
         </li>
         <li>
-          <strong>Notification details:</strong> the notices sent to your
+          <strong class="font-semibold text-base-content">Notification details:</strong> the notices sent to your
           account, which account received each one, and whether you have read
           it.
         </li>
         <li>
-          <strong>Monitor details:</strong> the URLs a monitor owner adds, the owner account they
+          <strong class="font-semibold text-base-content">Monitor details:</strong> the URLs a monitor owner adds, the owner account they
           belong to, the check results and history kept for them, and, for a public monitor, the
           display name shown as attribution.
         </li>
         <li>
-          <strong>Messages:</strong> the name, address, subject and message you
+          <strong class="font-semibold text-base-content">Messages:</strong> the name, address, subject and message you
           send through the contact form.
         </li>
         <li>
-          <strong>Technical data:</strong> IP address, request path, time and
+          <strong class="font-semibold text-base-content">Technical data:</strong> IP address, request path, time and
           browser information in server logs, used for rate limits, security and
           debugging.
         </li>
         <li>
-          <strong>Usage data:</strong> the page you open, the page that referred
+          <strong class="font-semibold text-base-content">Usage data:</strong> the page you open, the page that referred
           you, and basic browser and device information, counted by a cookieless
           Umami instance at micin.web.id. It is not used for advertising.
         </li>
       </ul>
     </section>
 
-    <section>
-      <h2 class="text-lg font-semibold">Cookies</h2>
+    <section class="border-t border-base-300/70 pt-8">
+      <h2 class="text-base font-bold tracking-tight text-base-content">Cookies</h2>
       <p class="mt-3">
         The site uses a session cookie to keep you signed in, short-lived state
         cookies while signing in with a provider, connecting one from your
@@ -67,8 +67,8 @@ useSeoMeta({
       </p>
     </section>
 
-    <section>
-      <h2 class="text-lg font-semibold">How it is used</h2>
+    <section class="border-t border-base-300/70 pt-8">
+      <h2 class="text-base font-bold tracking-tight text-base-content">How it is used</h2>
       <ul class="mt-3 list-disc space-y-2 pl-5">
         <li>To create accounts, sign you in, and send confirmation or reset links.</li>
         <li>To run the monitors you create and show their results on the page you chose.</li>
@@ -79,8 +79,8 @@ useSeoMeta({
       </ul>
     </section>
 
-    <section>
-      <h2 class="text-lg font-semibold">Generated summaries</h2>
+    <section class="border-t border-base-300/70 pt-8">
+      <h2 class="text-base font-bold tracking-tight text-base-content">Generated summaries</h2>
       <p class="mt-3">
         A vendor page may show a short summary above its official incidents. It
         is written from the same public status data the page shows, and the page
@@ -91,8 +91,8 @@ useSeoMeta({
       </p>
     </section>
 
-    <section>
-      <h2 class="text-lg font-semibold">Sharing</h2>
+    <section class="border-t border-base-300/70 pt-8">
+      <h2 class="text-base font-bold tracking-tight text-base-content">Sharing</h2>
       <p class="mt-3">
         Data reaches the mail provider that sends the site's email, the AI
         provider that drafts generated summaries, and the infrastructure that
@@ -106,12 +106,12 @@ useSeoMeta({
       </p>
     </section>
 
-    <section>
-      <h2 class="text-lg font-semibold">How long it is kept</h2>
+    <section class="border-t border-base-300/70 pt-8">
+      <h2 class="text-base font-bold tracking-tight text-base-content">How long it is kept</h2>
       <p class="mt-3">
         An account and the alerts attached to it are kept until you remove them
         or delete the account from
-        <NuxtLink to="/account/profile" class="link">your profile</NuxtLink>.
+        <NuxtLink to="/account/profile" class="font-medium text-primary hover:underline">your profile</NuxtLink>.
         Deleting the account removes its alerts, channels, delivery records and
         notification recipient rows with it. A notice that was sent to other
         people stays without your copy. A monitor is kept while it exists; removing
@@ -122,26 +122,26 @@ useSeoMeta({
       </p>
     </section>
 
-    <section>
-      <h2 class="text-lg font-semibold">Your choices</h2>
+    <section class="border-t border-base-300/70 pt-8">
+      <h2 class="text-base font-bold tracking-tight text-base-content">Your choices</h2>
       <p class="mt-3">
         You can change your name and address from
-        <NuxtLink to="/account/profile" class="link">your profile</NuxtLink>,
+        <NuxtLink to="/account/profile" class="font-medium text-primary hover:underline">your profile</NuxtLink>,
         change the password from
-        <NuxtLink to="/account/password" class="link">the password page</NuxtLink>,
+        <NuxtLink to="/account/password" class="font-medium text-primary hover:underline">the password page</NuxtLink>,
         pause or remove alerts from
-        <NuxtLink to="/alerts" class="link">the alerts page</NuxtLink>, and stop
+        <NuxtLink to="/alerts" class="font-medium text-primary hover:underline">the alerts page</NuxtLink>, and stop
         any alert from the link in one of its messages. You can delete your
         account for good from your profile page. A status page you added stays in
         the catalogue without your name attached; a public monitor keeps your
         display name as attribution until it is removed. To ask for a copy,
         correction or other help with your account data, write through the
-        <NuxtLink to="/contact" class="link">contact form</NuxtLink>.
+        <NuxtLink to="/contact" class="font-medium text-primary hover:underline">contact form</NuxtLink>.
       </p>
     </section>
 
-    <section>
-      <h2 class="text-lg font-semibold">Security</h2>
+    <section class="border-t border-base-300/70 pt-8">
+      <h2 class="text-base font-bold tracking-tight text-base-content">Security</h2>
       <p class="mt-3">
         Passwords are stored as hashes, session tokens are stored hashed, and
         channel secrets are shown masked and sealed at rest with the app key. No
@@ -150,16 +150,16 @@ useSeoMeta({
       </p>
     </section>
 
-    <section>
-      <h2 class="text-lg font-semibold">Children</h2>
+    <section class="border-t border-base-300/70 pt-8">
+      <h2 class="text-base font-bold tracking-tight text-base-content">Children</h2>
       <p class="mt-3">
         The site is not directed at children under 13. Please do not create an
         account if you are under 13.
       </p>
     </section>
 
-    <section>
-      <h2 class="text-lg font-semibold">Changes</h2>
+    <section class="border-t border-base-300/70 pt-8">
+      <h2 class="text-base font-bold tracking-tight text-base-content">Changes</h2>
       <p class="mt-3">
         This policy may change as the site does. The date at the bottom of the
         page says when it last changed.
