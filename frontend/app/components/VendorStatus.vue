@@ -1091,7 +1091,7 @@ function eventIcon(status: string): string {
                   <thead>
                     <tr>
                       <th scope="col">Component</th>
-                      <th scope="col">State</th>
+                      <th scope="col" class="hidden sm:table-cell">State</th>
                       <th scope="col" class="hidden sm:table-cell">Since</th>
                       <th scope="col" class="hidden md:table-cell">60-day history</th>
                     </tr>
@@ -1100,9 +1100,9 @@ function eventIcon(status: string): string {
                     <template v-for="c in section.components" :key="c.sourceId">
                       <tr class="component-row">
                         <td>
-                          <div class="flex items-center gap-2.5">
+                          <div class="flex items-start gap-2.5">
                             <span
-                              class="shrink-0 rounded-full"
+                              class="mt-1.5 shrink-0 rounded-full"
                               :class="[statusDot(c.status), isIssue(c) ? 'size-2' : 'size-1.5']"
                             />
                             <div class="min-w-0 flex-1">
@@ -1187,7 +1187,7 @@ function eventIcon(status: string): string {
                             </div>
                           </div>
                         </td>
-                        <td class="align-top">
+                        <td class="hidden align-top sm:table-cell">
                           <StatusBadge :status="c.status" size="sm" />
                         </td>
                         <td class="hidden text-xs whitespace-nowrap text-base-content/45 sm:table-cell">
@@ -1210,6 +1210,11 @@ function eventIcon(status: string): string {
                               />
                             </div>
                           </div>
+                        </td>
+                      </tr>
+                      <tr class="component-status-row sm:hidden">
+                        <td>
+                          <StatusBadge :status="c.status" size="sm" />
                         </td>
                       </tr>
                     </template>
