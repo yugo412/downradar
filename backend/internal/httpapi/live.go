@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/url"
 	"strings"
@@ -10,6 +11,7 @@ import (
 	"github.com/gorilla/websocket"
 
 	"downradar.info/backend/internal/live"
+	"downradar.info/backend/internal/store"
 )
 
 const (
@@ -159,4 +161,92 @@ func (h *handlers) checkLiveOrigin(r *http.Request) bool {
 		}
 	}
 	return false
+}
+
+// notificationsStream keeps one signed in account's browser connection open for
+// notification signals. Only the notice id is sent here; the page reads its own
+// feed over the authenticated JSON API, so private content never travels over a
+// broadcast socket and a guest gets no stream at all.
+func (h *handlers) notificationsStream(w http.ResponseWriter, r *http.Request) {
+	if h.live == nil {
+		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "Live updates are not available"})
+		return
+	}
+
+	user, err := h.authenticate(r)
+	if errors.Is(err, store.ErrNotFound) {
+		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "Sign in required"})
+		return
+	}
+	if err != nil {
+		h.fail(w, r, err)
+		return
+	}
+
+	sub := h.live.SubscribeUser(user.ID)
+	if sub == nil {
+		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "Too many live connections"})
+		return
+	}
+	defer sub.Close()
+
+	// The server's ordinary write deadline would end a long lived stream, so
+	// clear it for this connection only. Flushing each event is what keeps the
+	// browser and any proxy from holding the hello until the first heartbeat.
+	controller := http.NewResponseController(w)
+	_ = controller.SetWriteDeadline(time.Time{})
+
+	header := w.Header()
+	header.Set("Content-Type", "text/event-stream; charset=utf-8")
+	header.Set("Cache-Control", "no-store")
+	header.Set("Connection", "keep-alive")
+	header.Set("X-Accel-Buffering", "no")
+	w.WriteHeader(http.StatusOK)
+
+	writeEvent := func(payload []byte) bool {
+		if _, err := w.Write([]byte("data: ")); err != nil {
+			return false
+		}
+		if _, err := w.Write(payload); err != nil {
+			return false
+		}
+		if _, err := w.Write([]byte("\n\n")); err != nil {
+			return false
+		}
+		return controller.Flush() == nil
+	}
+
+	hello, err := json.Marshal(live.Event{
+		Type:             "hello",
+		HeartbeatSeconds: int(live.HeartbeatInterval / time.Second),
+		Authenticated:    true,
+		At:               time.Now().UTC(),
+	})
+	if err != nil {
+		return
+	}
+	if !writeEvent(hello) {
+		return
+	}
+
+	heartbeat := time.NewTicker(live.HeartbeatInterval)
+	defer heartbeat.Stop()
+
+	for {
+		select {
+		case <-r.Context().Done():
+			return
+		case payload, ok := <-sub.Events():
+			if !ok {
+				return
+			}
+			if !writeEvent(payload) {
+				return
+			}
+		case <-heartbeat.C:
+			if !writeEvent([]byte(`{"type":"heartbeat"}`)) {
+				return
+			}
+		}
+	}
 }

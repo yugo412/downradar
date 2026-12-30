@@ -504,3 +504,64 @@ func TestClearNotificationsEmptiesOnlyOneFeed(t *testing.T) {
 		t.Errorf("clearing an empty feed deleted %d rows, want 0", again)
 	}
 }
+
+func TestCreatingANoticeReportsItsRecipients(t *testing.T) {
+	st := isolatedNotificationStore(t)
+	ctx := context.Background()
+
+	first := noticeUser(t, st, auth.RoleSubscriber)
+	disabled := noticeUser(t, st, auth.RoleSubscriber)
+	if err := st.SetUserDisabled(ctx, disabled.ID, true); err != nil {
+		t.Fatalf("SetUserDisabled: %v", err)
+	}
+
+	var events []NotificationCreated
+	st.OnNotificationCreated(func(ev NotificationCreated) {
+		events = append(events, ev)
+	})
+
+	key := uniqueName("zz-notice-hook-dedupe")
+	written, err := st.CreateNotification(ctx, NotificationInput{
+		Audience:   AudienceSubscribers,
+		Recipients: []int64{first.ID},
+		Title:      uniqueName("zz-notice-hook"),
+		Body:       "One account should hear about this.",
+		DedupeKey:  key,
+	})
+	if err != nil {
+		t.Fatalf("CreateNotification: %v", err)
+	}
+	if written != 1 {
+		t.Fatalf("written = %d, want 1", written)
+	}
+	if len(events) != 1 || events[0].ID == 0 {
+		t.Fatalf("listener events = %+v, want one with an id", events)
+	}
+	if len(events[0].UserIDs) != 1 || events[0].UserIDs[0] != first.ID {
+		t.Errorf("recipients = %v, want [%d]", events[0].UserIDs, first.ID)
+	}
+
+	// A deduplicated write and a notice with no enabled recipients write no rows
+	// and must not trigger a live signal.
+	events = nil
+	if _, err := st.CreateNotification(ctx, NotificationInput{
+		Audience:   AudienceSubscribers,
+		Recipients: []int64{first.ID},
+		Title:      uniqueName("zz-notice-hook-again"),
+		Body:       "The same event again.",
+		DedupeKey:  key,
+	}); err != nil {
+		t.Fatalf("deduplicated CreateNotification: %v", err)
+	}
+	if _, err := st.CreateNotification(ctx, NotificationInput{
+		Audience:   AudienceSubscribers,
+		Recipients: []int64{disabled.ID},
+		Title:      uniqueName("zz-notice-hook-disabled"),
+		Body:       "A notice with a disabled recipient is not written.",
+	}); err != nil {
+		t.Fatalf("disabled CreateNotification: %v", err)
+	}
+	if len(events) != 0 {
+		t.Errorf("listener fired on a no-op write: %+v", events)
+	}
+}

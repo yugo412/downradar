@@ -6,6 +6,7 @@ import (
 	"io/fs"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -22,6 +23,8 @@ type Store struct {
 	summariesEnabled      bool
 	defaultPollSeconds    int
 	defaultActiveSeconds  int
+	notificationMu        sync.RWMutex
+	onNotificationCreated func(NotificationCreated)
 }
 
 type Options struct {
@@ -106,6 +109,28 @@ func New(ctx context.Context, dsn string, opts Options) (*Store, error) {
 }
 
 func (s *Store) Close() { s.pool.Close() }
+
+// NotificationCreated describes a notice that has just been committed and the
+// accounts it was written for. It is handed to the live feed so only those
+// accounts' open pages are told to read their feed again.
+type NotificationCreated struct {
+	ID      int64
+	UserIDs []int64
+}
+
+// OnNotificationCreated registers the single listener told after a notice is
+// committed. Production wires it to the live hub; tests may leave it unset.
+func (s *Store) OnNotificationCreated(listener func(NotificationCreated)) {
+	s.notificationMu.Lock()
+	defer s.notificationMu.Unlock()
+	s.onNotificationCreated = listener
+}
+
+func (s *Store) notificationListener() func(NotificationCreated) {
+	s.notificationMu.RLock()
+	defer s.notificationMu.RUnlock()
+	return s.onNotificationCreated
+}
 
 // migrationLockID is arbitrary but fixed. Two migrators agree on it so that only
 // one of them works at a time.

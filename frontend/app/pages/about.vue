@@ -98,7 +98,8 @@ useSeoMeta({
             <li>
               <strong class="font-semibold text-base-content">Keep up with what you follow.</strong> A signed in account has a bell in the header
               with an unread count. It lists the status changes delivered to at least one of your alert
-              channels, and staff see operational notes there about polling and alert delivery.
+              channels, and staff see operational notes there about polling and alert delivery. New notices
+              appear in the bell and on the notifications page while the site is open, without a reload.
             </li>
             <li>
               <strong class="font-semibold text-base-content">Take the data elsewhere.</strong> The

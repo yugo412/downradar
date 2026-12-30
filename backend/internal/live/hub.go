@@ -41,23 +41,31 @@ type Event struct {
 	StatusChanged    bool                 `json:"statusChanged,omitempty"`
 	Vendor           *store.VendorSummary `json:"vendor,omitempty"`
 	HeartbeatSeconds int                  `json:"heartbeatSeconds,omitempty"`
+	Authenticated    bool                 `json:"authenticated,omitempty"`
+	NotificationID   int64                `json:"notificationId,omitempty"`
 	At               time.Time            `json:"at,omitempty"`
 }
 
-// Hub fans one polling result out to every socket. Subscribers are held in a
-// map under one mutex: publishing is a non-blocking send per socket, so one
+// Hub fans one polling result out to every socket, and one account's
+// notification signal only to that account's sockets. Subscribers are held in
+// maps under one mutex: publishing is a non-blocking send per socket, so one
 // stalled browser never holds up a poll.
 type Hub struct {
-	mu   sync.Mutex
-	subs map[*Subscriber]struct{}
-	log  *slog.Logger
+	mu      sync.Mutex
+	subs    map[*Subscriber]struct{}
+	private map[*Subscriber]int64
+	log     *slog.Logger
 }
 
 func New(log *slog.Logger) *Hub {
 	if log == nil {
 		log = slog.Default()
 	}
-	return &Hub{subs: make(map[*Subscriber]struct{}), log: log}
+	return &Hub{
+		subs:    make(map[*Subscriber]struct{}),
+		private: make(map[*Subscriber]int64),
+		log:     log,
+	}
 }
 
 // Subscriber is one socket's view of the feed. Close it when the socket ends.
@@ -86,6 +94,7 @@ func (h *Hub) remove(s *Subscriber) {
 	}
 	s.closed = true
 	delete(h.subs, s)
+	delete(h.private, s)
 	close(s.events)
 }
 
@@ -104,8 +113,10 @@ func (h *Hub) Subscribe() *Subscriber {
 	return s
 }
 
-// Publish writes one event to every socket. A socket whose buffer is full is
-// dropped rather than waited for: it reconnects and reads the pages again.
+// Publish writes one public event to every public socket. A socket whose
+// buffer is full is dropped rather than waited for: it reconnects and reads the
+// pages again. Authenticated notification sockets are deliberately left out, so
+// the public poll stream never crowds out a private signal.
 func (h *Hub) Publish(ev Event) {
 	if ev.At.IsZero() {
 		ev.At = time.Now().UTC()
@@ -119,12 +130,93 @@ func (h *Hub) Publish(ev Event) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	for s := range h.subs {
-		select {
-		case s.events <- payload:
-		default:
-			s.closed = true
-			delete(h.subs, s)
-			close(s.events)
+		if _, private := h.private[s]; private {
+			continue
 		}
+		h.deliverLocked(s, payload)
+	}
+}
+
+// SubscribeUser adds one authenticated socket that also hears its account's
+// notification signals. The id comes from the API's own session check, never
+// from anything the browser sent over the socket.
+func (h *Hub) SubscribeUser(userID int64) *Subscriber {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+
+	if len(h.subs) >= maxSubscribers {
+		return nil
+	}
+	s := &Subscriber{hub: h, events: make(chan []byte, subscriberBuffer)}
+	h.subs[s] = struct{}{}
+	if userID > 0 {
+		h.private[s] = userID
+	}
+	return s
+}
+
+// PublishNotification tells every open socket belonging to the given accounts
+// that a notice was written. Only the notice id and type travel; the page reads
+// its own feed over the authenticated API to get the content.
+func (h *Hub) PublishNotification(notificationID int64, userIDs []int64) {
+	if len(userIDs) == 0 {
+		return
+	}
+	payload, err := json.Marshal(Event{
+		Type:           "notification",
+		NotificationID: notificationID,
+		At:             time.Now().UTC(),
+	})
+	if err != nil {
+		h.log.Error("failed to encode a notification event", "id", notificationID, "error", err)
+		return
+	}
+
+	h.deliverToUsers(userIDs, payload)
+}
+
+// PublishSync tells the given accounts' open pages that their notification
+// state changed somewhere else, so another tab or device reads its feed again.
+func (h *Hub) PublishSync(userIDs []int64) {
+	if len(userIDs) == 0 {
+		return
+	}
+	payload, err := json.Marshal(Event{
+		Type: "notifications",
+		At:   time.Now().UTC(),
+	})
+	if err != nil {
+		h.log.Error("failed to encode a notification sync event", "error", err)
+		return
+	}
+	h.deliverToUsers(userIDs, payload)
+}
+
+func (h *Hub) deliverToUsers(userIDs []int64, payload []byte) {
+	wanted := make(map[int64]struct{}, len(userIDs))
+	for _, id := range userIDs {
+		wanted[id] = struct{}{}
+	}
+
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	for s, userID := range h.private {
+		if _, ok := wanted[userID]; !ok {
+			continue
+		}
+		h.deliverLocked(s, payload)
+	}
+}
+
+// deliverLocked sends one payload to a socket, dropping it when its buffer is
+// full. The caller holds h.mu.
+func (h *Hub) deliverLocked(s *Subscriber, payload []byte) {
+	select {
+	case s.events <- payload:
+	default:
+		s.closed = true
+		delete(h.subs, s)
+		delete(h.private, s)
+		close(s.events)
 	}
 }

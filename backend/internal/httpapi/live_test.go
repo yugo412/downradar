@@ -1,6 +1,8 @@
 package httpapi
 
 import (
+	"bufio"
+	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -10,6 +12,7 @@ import (
 
 	"github.com/gorilla/websocket"
 
+	"downradar.info/backend/internal/auth"
 	"downradar.info/backend/internal/live"
 	"downradar.info/backend/internal/store"
 )
@@ -123,5 +126,114 @@ func TestLiveFeedWithoutAHub(t *testing.T) {
 	rec := call(t, router, http.MethodGet, "/api/v1/live", "", "")
 	if rec.Code != http.StatusServiceUnavailable {
 		t.Fatalf("live feed without a hub = %d, want 503", rec.Code)
+	}
+}
+
+// The notification stream is authenticated, carries only a notice id, and is
+// scoped to the account whose session opened it.
+func TestNotificationStreamDeliversOnlyToItsAccount(t *testing.T) {
+	hub := live.New(nil)
+	st, router := testRouterWithLive(t, hub)
+	st.OnNotificationCreated(func(ev store.NotificationCreated) {
+		hub.PublishNotification(ev.ID, ev.UserIDs)
+	})
+
+	alice := testUser(t, st, auth.RoleSubscriber)
+	bob := testUser(t, st, auth.RoleSubscriber)
+	aliceCookie := sessionFor(t, st, alice)
+	bobCookie := sessionFor(t, st, bob)
+
+	rec := call(t, router, http.MethodGet, "/api/v1/notifications/stream", "", "")
+	if rec.Code != http.StatusUnauthorized {
+		t.Fatalf("stream without a session = %d, want 401", rec.Code)
+	}
+
+	server := httptest.NewServer(router)
+	t.Cleanup(server.Close)
+
+	open := func(cookie string) (*http.Response, chan live.Event) {
+		req, err := http.NewRequestWithContext(context.Background(), http.MethodGet,
+			server.URL+"/api/v1/notifications/stream", nil)
+		if err != nil {
+			t.Fatalf("new request: %v", err)
+		}
+		req.Header.Set("Cookie", cookie)
+		res, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatalf("open stream: %v", err)
+		}
+		if res.StatusCode != http.StatusOK {
+			t.Fatalf("stream status = %d, want 200", res.StatusCode)
+		}
+		events := make(chan live.Event, 8)
+		go func() {
+			defer res.Body.Close()
+			scanner := bufio.NewScanner(res.Body)
+			for scanner.Scan() {
+				line := scanner.Text()
+				if !strings.HasPrefix(line, "data: ") {
+					continue
+				}
+				var ev live.Event
+				if err := json.Unmarshal([]byte(strings.TrimPrefix(line, "data: ")), &ev); err != nil {
+					return
+				}
+				events <- ev
+			}
+		}()
+		t.Cleanup(func() { _ = res.Body.Close() })
+		return res, events
+	}
+
+	_, aliceEvents := open(aliceCookie)
+	_, bobEvents := open(bobCookie)
+
+	for name, events := range map[string]chan live.Event{"alice": aliceEvents, "bob": bobEvents} {
+		select {
+		case ev := <-events:
+			if ev.Type != "hello" {
+				t.Fatalf("%s first event = %+v, want hello", name, ev)
+			}
+		case <-time.After(3 * time.Second):
+			t.Fatalf("%s did not receive hello", name)
+		}
+	}
+
+	written, err := st.CreateNotification(t.Context(), store.NotificationInput{
+		Audience:   store.AudienceSubscribers,
+		Recipients: []int64{alice.ID},
+		Title:      notificationTitle("zz-live-notice"),
+		Body:       "Alice should hear about this immediately.",
+	})
+	if err != nil || written != 1 {
+		t.Fatalf("CreateNotification = %d, %v", written, err)
+	}
+
+	select {
+	case ev := <-aliceEvents:
+		if ev.Type != "notification" || ev.NotificationID == 0 {
+			t.Fatalf("alice event = %+v, want a notification signal", ev)
+		}
+	case <-time.After(3 * time.Second):
+		t.Fatal("alice did not receive the notification signal")
+	}
+	select {
+	case ev := <-bobEvents:
+		t.Fatalf("bob received another account's signal: %+v", ev)
+	case <-time.After(200 * time.Millisecond):
+	}
+
+	// A read mutation from Alice also notifies her other open tabs to sync.
+	rec = call(t, router, http.MethodPost, "/api/v1/notifications/read", "", aliceCookie)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("mark all = %d, want 200", rec.Code)
+	}
+	select {
+	case ev := <-aliceEvents:
+		if ev.Type != "notifications" {
+			t.Fatalf("sync event = %+v, want notifications", ev)
+		}
+	case <-time.After(3 * time.Second):
+		t.Fatal("alice did not receive the sync signal")
 	}
 }

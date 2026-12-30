@@ -100,6 +100,150 @@ function connect() {
   })
 }
 
+// One upstream stream per account rather than per page, so a signed in tab gets
+// its notification signals over the same long lived connection. The cookie is
+// read from the browser's upgrade request and forwarded to the API, which is
+// the only place that decides who the session belongs to; the stream carries
+// notice ids only, never content.
+interface NotificationUpstream {
+  abort(): void
+  hello: string | null
+}
+
+const notificationUpstreams = new Map<string, Set<LivePeer>>()
+const notificationStreams = new Map<string, NotificationUpstream>()
+
+// The whole cookie header identifies the browser's session for grouping; the
+// API still decides which account it belongs to, so the cookie name can be
+// configured there without this relay having to know it.
+function cookieKey(cookie: string) {
+  return cookie.trim()
+}
+
+function closeNotificationUpstream(key: string) {
+  const upstream = notificationStreams.get(key)
+  if (!upstream) return
+  notificationStreams.delete(key)
+  try {
+    upstream.abort()
+  } catch {}
+}
+
+function readNotificationStream(key: string, cookie: string) {
+  if (notificationStreams.has(key)) return
+
+  const config = useRuntimeConfig()
+  const controller = new AbortController()
+  const entry: NotificationUpstream = { abort: () => controller.abort(), hello: null }
+  notificationStreams.set(key, entry)
+
+  void (async () => {
+    let buffer = ''
+    try {
+      const response = await fetch(`${config.apiBase}/api/v1/notifications/stream`, {
+        headers: {
+          cookie,
+          'x-internal-token': config.internalToken,
+          accept: 'text/event-stream',
+        },
+        signal: controller.signal,
+      })
+      if (!response.ok || !response.body) throw new Error(`stream ${response.status}`)
+      const reader = response.body.getReader()
+      const decoder = new TextDecoder()
+      for (;;) {
+        const { value, done } = await reader.read()
+        if (done) throw new Error('stream ended')
+        buffer += decoder.decode(value, { stream: true })
+        let index = buffer.indexOf('\n\n')
+        while (index >= 0) {
+          const frame = buffer.slice(0, index)
+          buffer = buffer.slice(index + 2)
+          index = buffer.indexOf('\n\n')
+          for (const line of frame.split('\n')) {
+            if (!line.startsWith('data:')) continue
+            const payload = line.slice(5).trim()
+            if (!payload) continue
+            try {
+              if ((JSON.parse(payload) as { type?: string }).type === 'hello') entry.hello = payload
+            } catch {}
+            const group = notificationUpstreams.get(key)
+            if (!group) continue
+            for (const peer of [...group]) {
+              try {
+                peer.send(payload)
+              } catch {
+                group.delete(peer)
+              }
+            }
+          }
+        }
+      }
+    } catch {
+      // The upstream is gone (or the session was refused). Closing the pages
+      // tells them to reconnect or fall back to polling rather than sit on a
+      // silent stream.
+      if (notificationStreams.get(key) === entry) {
+        notificationStreams.delete(key)
+        const group = notificationUpstreams.get(key)
+        if (group) {
+          for (const peer of [...group]) {
+            try {
+              peer.close(1012, 'notification stream closed')
+            } catch {}
+          }
+          group.clear()
+        }
+      }
+    } finally {
+      if (notificationStreams.get(key) === entry) notificationStreams.delete(key)
+    }
+  })()
+}
+
+export function attachNotificationPeer(peer: LivePeer, cookie: string) {
+  const key = cookieKey(cookie)
+  if (!key) return false
+
+  let group = notificationUpstreams.get(key)
+  if (!group) {
+    group = new Set()
+    notificationUpstreams.set(key, group)
+  }
+  group.add(peer)
+  const existing = notificationStreams.get(key)
+  readNotificationStream(key, cookie)
+  // A session can already have an open upstream from another tab or from the
+  // page before a reload. That stream's hello has already passed, so replay it
+  // to the new peer instead of making it wait for a message that will not come.
+  if (existing?.hello) {
+    try {
+      peer.send(existing.hello)
+    } catch {
+      group.delete(peer)
+      return false
+    }
+  }
+  return true
+}
+
+export function detachNotificationPeer(peer: LivePeer, cookie: string) {
+  const key = cookieKey(cookie)
+  if (!key) return
+  const group = notificationUpstreams.get(key)
+  if (!group) return
+  group.delete(peer)
+  if (group.size > 0) return
+  // The last page for this session left, so the upstream stream is not kept
+  // open for nobody.
+  const groupEmpty = group
+  setTimeout(() => {
+    if (notificationUpstreams.get(key) !== groupEmpty || groupEmpty.size > 0) return
+    notificationUpstreams.delete(key)
+    closeNotificationUpstream(key)
+  }, 5000)
+}
+
 export function attachLivePeer(peer: LivePeer) {
   peers.add(peer)
   if (hello) {

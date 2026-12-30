@@ -6,12 +6,25 @@ definePageMeta({ middleware: 'authenticated', ssr: false })
 useSeoMeta({ title: 'Notifications', robots: 'noindex, nofollow' })
 
 const { canManageServices } = useAuth()
-const { unread, setUnread } = useNotifications()
+const {
+  unread,
+  feed: notifications,
+  feedLoaded: loaded,
+  feedLoading: loading,
+  feedError: loadError,
+  connected: liveConnected,
+  unavailable: liveUnavailable,
+  loadFeed,
+  refresh,
+  setRead: setReadShared,
+  remove: removeShared,
+  markAllRead: markAllReadShared,
+  clearAll: clearAllShared,
+} = useNotifications()
 const { showToast } = useToast()
 
-const notifications = ref<FeedNotification[]>([])
-const loading = ref(true)
 const error = ref('')
+const refreshing = ref(false)
 const markingAll = ref(false)
 const marking = ref<number | null>(null)
 const deleting = ref<number | null>(null)
@@ -36,37 +49,29 @@ const counts = computed(() => {
   return { all: total, unread: unreadCount, read: total - unreadCount }
 })
 
-// The bell in the navbar marks the same feed read from anywhere, including this
-// page. The count it shares is the signal: when it reaches zero, every row here
-// has been read too.
-watch(unread, (value) => {
-  if (value !== 0) return
-  const now = new Date().toISOString()
-  notifications.value = notifications.value.map((item) => ({
-    ...item,
-    readAt: item.readAt ?? now,
-  }))
-})
-
 const visible = computed(() => {
   if (filter.value === 'unread') return notifications.value.filter((item) => !item.readAt)
   if (filter.value === 'read') return notifications.value.filter((item) => item.readAt)
   return notifications.value
 })
 
-onMounted(load)
+onMounted(() => {
+  void load()
+})
 
 async function load() {
+  error.value = ''
+  await loadFeed()
+}
+
+async function manualRefresh() {
+  if (refreshing.value) return
+  refreshing.value = true
+  error.value = ''
   try {
-    const res = await $fetch<{ notifications: FeedNotification[]; unread: number }>(
-      '/api/v1/notifications',
-    )
-    notifications.value = res.notifications
-    setUnread(res.unread)
-  } catch (err) {
-    error.value = apiError(err, 'Could not load your notifications.')
+    await refresh({ forceFeed: true })
   } finally {
-    loading.value = false
+    refreshing.value = false
   }
 }
 
@@ -75,12 +80,7 @@ async function setRead(item: FeedNotification, read: boolean) {
 
   marking.value = item.id
   try {
-    await $fetch(`/api/v1/notifications/${item.id}`, {
-      method: 'PATCH',
-      body: { read },
-    })
-    item.readAt = read ? new Date().toISOString() : null
-    setUnread(unread.value + (read ? -1 : 1))
+    await setReadShared(item.id, read)
     showToast(read ? 'Notification marked as read.' : 'Notification marked as unread.')
   } catch (err) {
     error.value = apiError(
@@ -104,9 +104,7 @@ async function remove(item: FeedNotification) {
   deleting.value = item.id
   error.value = ''
   try {
-    await $fetch(`/api/v1/notifications/${item.id}`, { method: 'DELETE' })
-    notifications.value = notifications.value.filter((entry) => entry.id !== item.id)
-    if (!item.readAt) setUnread(unread.value - 1)
+    await removeShared(item.id)
     showToast('Notification dismissed.')
   } catch (err) {
     error.value = apiError(err, 'Could not delete the notification.')
@@ -120,21 +118,13 @@ async function markAllRead() {
   error.value = ''
 
   try {
-    const res = await $fetch<{ updated: number }>('/api/v1/notifications/read', {
-      method: 'POST',
-    })
-    const now = new Date().toISOString()
-    notifications.value = notifications.value.map((item) => ({
-      ...item,
-      readAt: item.readAt ?? now,
-    }))
-    setUnread(0)
+    const updated = await markAllReadShared()
     showToast(
-      res.updated === 0
+      updated === 0
         ? 'There was nothing unread.'
-        : res.updated === 1
+        : updated === 1
           ? '1 notification marked as read.'
-          : `${res.updated} notifications marked as read.`,
+          : `${updated} notifications marked as read.`,
     )
   } catch (err) {
     error.value = apiError(err, 'Could not mark your notifications as read.')
@@ -154,18 +144,14 @@ async function clearAll() {
   error.value = ''
 
   try {
-    const res = await $fetch<{ deleted: number }>('/api/v1/notifications', {
-      method: 'DELETE',
-    })
-    notifications.value = []
-    setUnread(0)
+    const deleted = await clearAllShared()
     confirmingClear.value = false
     showToast(
-      res.deleted === 0
+      deleted === 0
         ? 'There was nothing to clear.'
-        : res.deleted === 1
+        : deleted === 1
           ? '1 notification cleared.'
-          : `${res.deleted} notifications cleared.`,
+          : `${deleted} notifications cleared.`,
     )
   } catch (err) {
     clearError.value = apiError(err, 'Could not clear your notifications.')
@@ -232,6 +218,16 @@ function alertLink(item: FeedNotification) {
           <button
             type="button"
             class="btn btn-outline btn-sm h-9 gap-1.5 border-base-300 bg-base-100"
+            :disabled="refreshing"
+            @click="manualRefresh"
+          >
+            <span v-if="refreshing" class="loading loading-spinner loading-xs" />
+            <AppIcon v-else name="refresh" class="size-3.5" />
+            Refresh
+          </button>
+          <button
+            type="button"
+            class="btn btn-outline btn-sm h-9 gap-1.5 border-base-300 bg-base-100"
             :disabled="markingAll || counts.unread === 0"
             @click="markAllRead"
           >
@@ -251,8 +247,13 @@ function alertLink(item: FeedNotification) {
         </div>
       </div>
 
-      <AlertBox v-if="error" tone="error" title="Could not load your notifications" class="mt-5">
-        {{ error }}
+      <AlertBox
+        v-if="error || loadError"
+        tone="error"
+        title="Could not load your notifications"
+        class="mt-5"
+      >
+        {{ error || loadError }}
       </AlertBox>
       <div
         class="mt-6 flex flex-col gap-3 rounded-2xl border border-base-300 bg-base-100 p-3 shadow-sm sm:flex-row sm:items-center sm:justify-between"
@@ -282,7 +283,7 @@ function alertLink(item: FeedNotification) {
           </button>
         </div>
         <p class="px-1 text-xs font-medium text-base-content/45" aria-live="polite">
-          <template v-if="loading">Loading notifications…</template>
+          <template v-if="loading && !loaded">Loading notifications…</template>
           <template v-else-if="!counts.all">No notifications</template>
           <template v-else>
             Showing {{ visible.length }} of {{ counts.all }} · {{ counts.unread }} unread
@@ -290,7 +291,39 @@ function alertLink(item: FeedNotification) {
         </p>
       </div>
 
-      <div v-if="loading" class="mt-4 flex justify-center py-16">
+      <div
+        v-if="liveUnavailable"
+        class="mt-3 flex flex-col gap-2 rounded-xl border border-warning/40 bg-warning/10 px-4 py-3 text-xs text-base-content/70 sm:flex-row sm:items-center sm:justify-between"
+        role="status"
+      >
+        <p class="flex items-start gap-2 sm:items-center">
+          <AppIcon name="info" class="mt-0.5 size-3.5 shrink-0 sm:mt-0" />
+          <span>
+            Live updates are unavailable right now. This page refreshes on its own and when you
+            come back to it, or you can refresh it now.
+          </span>
+        </p>
+        <button
+          type="button"
+          class="btn btn-outline btn-xs h-7 shrink-0 gap-1.5 border-base-300 bg-base-100"
+          :disabled="refreshing"
+          @click="manualRefresh"
+        >
+          <span v-if="refreshing" class="loading loading-spinner loading-xs" />
+          <AppIcon v-else name="refresh" class="size-3" />
+          Refresh
+        </button>
+      </div>
+      <p
+        v-else-if="liveConnected"
+        class="mt-3 flex items-center gap-1.5 px-1 text-[11px] font-medium text-base-content/40"
+        aria-live="polite"
+      >
+        <span class="live-dot live-dot-sm" aria-hidden="true" />
+        Live · new notifications appear here as they arrive
+      </p>
+
+      <div v-if="loading && !loaded" class="mt-4 flex justify-center py-16">
         <span class="loading loading-spinner" />
       </div>
 

@@ -113,3 +113,75 @@ func TestCloseIsIdempotent(t *testing.T) {
 		t.Fatal("a closed subscription left its channel open")
 	}
 }
+
+func expectNoEvent(t *testing.T, sub *Subscriber) {
+	t.Helper()
+	select {
+	case payload, ok := <-sub.Events():
+		if ok {
+			t.Fatalf("unexpected event: %s", payload)
+		}
+		t.Fatal("the subscription was closed unexpectedly")
+	case <-time.After(100 * time.Millisecond):
+	}
+}
+
+func TestNotificationSignalsReachOnlyTheAccount(t *testing.T) {
+	hub := New(nil)
+	public := hub.Subscribe()
+	alice := hub.SubscribeUser(11)
+	bob := hub.SubscribeUser(22)
+	public.Close()
+	alice.Close()
+	bob.Close()
+
+	public = hub.Subscribe()
+	alice = hub.SubscribeUser(11)
+	bob = hub.SubscribeUser(22)
+	defer public.Close()
+	defer alice.Close()
+	defer bob.Close()
+
+	hub.PublishNotification(42, []int64{11})
+
+	ev := take(t, alice)
+	if ev.Type != "notification" || ev.NotificationID != 42 {
+		t.Fatalf("alice event = %+v, want notification 42", ev)
+	}
+	expectNoEvent(t, bob)
+	expectNoEvent(t, public)
+
+	// A public poll event must never reach a private account socket, and another
+	// account's sync hint must stay out of both.
+	hub.Publish(Event{Type: "vendor", Slug: "github"})
+	if got := take(t, public); got.Type != "vendor" || got.Slug != "github" {
+		t.Fatalf("public event = %+v, want vendor github", got)
+	}
+	expectNoEvent(t, alice)
+	expectNoEvent(t, bob)
+
+	hub.PublishSync([]int64{11})
+	if got := take(t, alice); got.Type != "notifications" {
+		t.Fatalf("sync event = %+v, want notifications", got)
+	}
+	expectNoEvent(t, bob)
+}
+
+func TestTwoSocketsForOneAccountBothReceiveSignals(t *testing.T) {
+	hub := New(nil)
+	first := hub.SubscribeUser(7)
+	second := hub.SubscribeUser(7)
+	other := hub.SubscribeUser(8)
+	defer first.Close()
+	defer second.Close()
+	defer other.Close()
+
+	hub.PublishSync([]int64{7})
+	if got := take(t, first); got.Type != "notifications" {
+		t.Fatalf("first tab event = %+v", got)
+	}
+	if got := take(t, second); got.Type != "notifications" {
+		t.Fatalf("second tab event = %+v", got)
+	}
+	expectNoEvent(t, other)
+}

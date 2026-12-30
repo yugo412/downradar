@@ -20,6 +20,16 @@ type notificationBroadcastRequest struct {
 	Body  string `json:"body"`
 }
 
+// publishSync tells this account's other open tabs and devices to read the feed
+// again after a read, dismiss or clear. The account id comes from the session,
+// so no caller can target somebody else.
+func (h *handlers) publishSync(userID int64) {
+	if h.live == nil {
+		return
+	}
+	h.live.PublishSync([]int64{userID})
+}
+
 // broadcastNotification writes one site-wide announcement for every enabled
 // account. It uses the same insert path as every other notice, so a broadcast
 // has no table or feed of its own.
@@ -119,6 +129,7 @@ func (h *handlers) setNotificationRead(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, r, err)
 		return
 	}
+	h.publishSync(h.user(r).ID)
 	writeJSON(w, http.StatusOK, map[string]bool{"read": *body.Read})
 }
 
@@ -138,6 +149,7 @@ func (h *handlers) deleteNotification(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, r, err)
 		return
 	}
+	h.publishSync(h.user(r).ID)
 	w.WriteHeader(http.StatusNoContent)
 }
 
@@ -147,6 +159,7 @@ func (h *handlers) clearNotifications(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, r, err)
 		return
 	}
+	h.publishSync(h.user(r).ID)
 	writeJSON(w, http.StatusOK, map[string]int{"deleted": deleted})
 }
 
@@ -156,5 +169,6 @@ func (h *handlers) markNotificationsRead(w http.ResponseWriter, r *http.Request)
 		h.fail(w, r, err)
 		return
 	}
+	h.publishSync(h.user(r).ID)
 	writeJSON(w, http.StatusOK, map[string]int{"updated": updated})
 }

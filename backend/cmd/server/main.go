@@ -115,6 +115,12 @@ func run() error {
 	// rows either way, so a missed event costs freshness, not correctness.
 	liveHub := live.New(log)
 	p.WithLive(liveHub)
+	// Every notice path (poller, notifier, admin broadcast) goes through the
+	// store, so the hook here tells the affected accounts' open sockets that
+	// their feed changed without carrying any private content.
+	st.OnNotificationCreated(func(ev store.NotificationCreated) {
+		liveHub.PublishNotification(ev.ID, ev.UserIDs)
+	})
 	if summaries := newSummaryGenerator(cfg, st, log); summaries != nil {
 		p.WithSummarizer(summaries)
 		go summaries.Run(ctx)
