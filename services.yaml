@@ -167,8 +167,10 @@ profiles:
     active_interval_seconds: 300
 
   # StatusIQ is Site24x7's status page product: the page carries an encoded id
-  # in its inline config, and the components, incidents and maintenance come
-  # from a JSON API under /sp/api. Nothing is configured per vendor.
+  # in its inline config (or the legacy server-rendered template's
+  # encodedStatuspageId), and the components, incidents and maintenance come
+  # from a JSON API under /sp/api. Zoho's regional pages are one such family,
+  # so they share this profile and the results are grouped in the catalogue.
   statusiq:
     kind: statusiq
     description: Pages built with StatusIQ, read from the page and its JSON API.
