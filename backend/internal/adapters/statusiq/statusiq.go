@@ -25,9 +25,23 @@ const (
 	summaryPath    = "public/summary_details/statuspages/"
 )
 
-// pageIDPattern finds the id the page hands its own app. The value is base64,
-// so it is taken as written rather than decoded.
-var pageIDPattern = regexp.MustCompile(`"enc_statuspage_id":"([^"]+)"`)
+// pageIDPatterns find the id the page hands its own app. Newer StatusIQ
+// pages put it in their inline JSON config; the legacy server-rendered
+// template writes it to statuspages.globals.encodedStatuspageId. The value is
+// base64, so it is taken as written rather than decoded.
+var pageIDPatterns = []*regexp.Regexp{
+	regexp.MustCompile(`"enc_statuspage_id":"([^"]+)"`),
+	regexp.MustCompile("`?encodedStatuspageId`?\\s*=\\s*`([^`]+)`"),
+}
+
+func pageIDOf(body []byte) string {
+	for _, pattern := range pageIDPatterns {
+		if match := pattern.FindSubmatch(body); match != nil {
+			return string(match[1])
+		}
+	}
+	return ""
+}
 
 // StatusIQ names six states with one number each. Informational is a note, not
 // a fault, so it reads as up, the same way xAI reads its own info state.
@@ -118,12 +132,11 @@ func (s *StatusIQ) Fetch(ctx context.Context, t adapters.Target) (adapters.Repor
 		return adapters.Report{HTTPStatus: status, RetryAfter: retryAfter, Raw: pageBody}, err
 	}
 
-	match := pageIDPattern.FindSubmatch(pageBody)
-	if match == nil {
+	pageID := pageIDOf(pageBody)
+	if pageID == "" {
 		return adapters.Report{HTTPStatus: status, Raw: pageBody},
 			fmt.Errorf("statusiq: %s is not a StatusIQ page", t.URL)
 	}
-	pageID := string(match[1])
 
 	base, err := url.Parse(t.URL)
 	if err != nil {

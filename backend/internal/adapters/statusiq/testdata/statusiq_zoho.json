@@ -1,0 +1,161 @@
+{
+  "code": 0,
+  "message": "success",
+  "data": {
+    "active_incident_details": [
+      {
+        "enc_inc_id": "zoho-active-incident",
+        "incident_type": 1,
+        "incident_title": "Component \"UAE Zoho Whiteboard\" and a few other components are Down",
+        "incident_desc": "\"UAE Zoho Directory\" is Down",
+        "incident_began_at": "2026-12-30T08:50:14+0000",
+        "incident_severity_id": 6,
+        "incident_severity": "Major Outage",
+        "incident_affected_components": [
+          {"display_name": "Zoho Directory", "is_group": false},
+          {"display_name": "Zoho WhiteBoard", "is_group": false}
+        ],
+        "incident_status_updates": [
+          {
+            "incident_status_id": 13,
+            "incident_status": "Observing",
+            "incident_status_desc": "\"Zoho WhiteBoard\" is Operational",
+            "status_updated_at": "2026-12-30T09:36:03+0000"
+          },
+          {
+            "incident_status_id": 10,
+            "incident_status": "Acknowledged",
+            "incident_status_desc": "\"Zoho Directory\" is Down",
+            "status_updated_at": "2026-12-30T08:50:14+0000"
+          }
+        ]
+      }
+    ],
+    "current_status": [
+      {
+        "enc_componentgroup_id": "group-zepto-mail",
+        "componentgroup_display_name": "Zepto Mail",
+        "componentgroup_status": 1,
+        "is_group": true,
+        "componentgroup_components": [
+          {
+            "enc_component_id": "zepto-mail",
+            "display_name": "Zepto Mail",
+            "enc_componentgroup_id": "group-zepto-mail",
+            "is_group": false,
+            "component_status": 1,
+            "last_polled_time": "2026-12-30T09:33:03+0000"
+          },
+          {
+            "enc_component_id": "zepto-mail-smtp",
+            "display_name": "Zepto Mail-SMTP",
+            "enc_componentgroup_id": "group-zepto-mail",
+            "is_group": false,
+            "component_status": 3,
+            "last_polled_time": "2026-12-30T09:33:03+0000"
+          }
+        ]
+      },
+      {
+        "enc_componentgroup_id": "group-zoho-mail",
+        "componentgroup_display_name": "Zoho Mail",
+        "componentgroup_status": 1,
+        "is_group": true,
+        "componentgroup_components": [
+          {
+            "enc_component_id": "zoho-mail",
+            "display_name": "Zoho Mail",
+            "enc_componentgroup_id": "group-zoho-mail",
+            "is_group": false,
+            "component_status": 1,
+            "last_polled_time": "2026-12-30T09:33:03+0000"
+          },
+          {
+            "enc_component_id": "zoho-mail-imap",
+            "display_name": "Zoho Mail-IMAP",
+            "enc_componentgroup_id": "group-zoho-mail",
+            "is_group": false,
+            "component_status": 4,
+            "last_polled_time": "2026-12-30T09:33:03+0000"
+          }
+        ]
+      },
+      {
+        "enc_component_id": "bigin-marketplace",
+        "display_name": "Bigin Marketplace",
+        "is_group": false,
+        "component_status": 1,
+        "last_polled_time": "2026-12-30T09:33:03+0000"
+      },
+      {
+        "enc_component_id": "zoho-crm",
+        "display_name": "Zoho CRM",
+        "is_group": false,
+        "component_status": 2,
+        "last_polled_time": "2026-12-30T09:33:03+0000"
+      },
+      {
+        "enc_component_id": "zoho-desk",
+        "display_name": "Zoho Desk",
+        "is_group": false,
+        "component_status": 5,
+        "last_polled_time": "2026-12-30T09:33:03+0000"
+      },
+      {
+        "enc_component_id": "zoho-directory",
+        "display_name": "Zoho Directory",
+        "is_group": false,
+        "component_status": 6,
+        "last_polled_time": "2026-12-30T09:33:03+0000"
+      }
+    ],
+    "maintenance_details": [
+      {
+        "maintenance_title": "Zoho Mail maintenance",
+        "maintenance_status": "V",
+        "maintenance_will_begin_at": "2026-12-31T03:00:00+0000",
+        "maintenance_will_end_at": "2026-12-31T04:00:00+0000",
+        "enc_maintenance_id": "zoho-maint-1"
+      },
+      {
+        "maintenance_title": "Finished maintenance",
+        "maintenance_status": "C",
+        "maintenance_will_begin_at": "2026-12-29T03:00:00+0000",
+        "maintenance_will_end_at": "2026-12-29T04:00:00+0000",
+        "enc_maintenance_id": "zoho-maint-2"
+      }
+    ],
+    "resolved_incident_details": [
+      {
+        "grp_by_date": "2026-12-30T00:00:00+0000",
+        "grp_by_incidents_count": 1,
+        "grp_by_incidents_list": [
+          {
+            "enc_inc_id": "zoho-resolved-incident",
+            "incident_type": 1,
+            "incident_title": "\"UAE Zoho Directory\" is Down",
+            "incident_began_at": "2026-12-30T07:51:57+0000",
+            "incident_ended_at": "2026-12-30T08:07:53+0000",
+            "incident_severity_id": 6,
+            "incident_severity": "Major Outage",
+            "incident_status_updates": [
+              {
+                "incident_status_id": 14,
+                "incident_status": "Resolved",
+                "incident_status_desc": "All components are Operational",
+                "status_updated_at": "2026-12-30T08:07:53+0000"
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "status_history_details": {},
+    "statuspage_details": {
+      "statuspage_display_name": "US Zoho Services Availability",
+      "statuspage_url": "https://us.zohostatus.com",
+      "enc_statuspage_id": "Di-skrVIo8k_NnBP_JkW-H6eUopD0trm8Vmwtj48BrU=",
+      "status": 1
+    }
+  }
+}
