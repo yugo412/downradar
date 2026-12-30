@@ -29,7 +29,50 @@ const vendorURL = computed(() =>
     : `/api/v1/vendors/${slug.value}`,
 )
 
-const { data: vendor, error: vendorError } = await useFetch<VendorDetail>(vendorURL)
+const {
+  data: vendor,
+  error: vendorError,
+  refresh: refreshVendor,
+} = await useFetch<VendorDetail>(vendorURL)
+
+// The alert context shows the current incident beside the service. A poll that
+// changes an incident reaches this page on the same live feed as the detail
+// page, so read the vendor again instead of leaving the old incident up.
+const vendorLiveRefresh = ref<ReturnType<typeof setTimeout> | undefined>(undefined)
+const vendorRefreshing = ref(false)
+const vendorRefreshAgain = ref(false)
+
+async function refreshVendorFromLive() {
+  if (vendorRefreshing.value) {
+    vendorRefreshAgain.value = true
+    return
+  }
+  vendorRefreshing.value = true
+  try {
+    await refreshVendor()
+  } finally {
+    vendorRefreshing.value = false
+    if (vendorRefreshAgain.value) {
+      vendorRefreshAgain.value = false
+      void refreshVendorFromLive()
+    }
+  }
+}
+
+useLiveFeed((event) => {
+  if (
+    (event.type === 'vendor' && event.slug === slug.value) ||
+    event.type === 'resync'
+  ) {
+    clearTimeout(vendorLiveRefresh.value)
+    vendorLiveRefresh.value = setTimeout(() => {
+      vendorLiveRefresh.value = undefined
+      void refreshVendorFromLive()
+    }, 700)
+  }
+})
+
+onBeforeUnmount(() => clearTimeout(vendorLiveRefresh.value))
 
 // The header says the name and region the way the detail page does, so a service
 // with a region in its name does not repeat it in the title.

@@ -27,6 +27,47 @@ const {
 
 const polls = computed(() => data.value?.polls ?? [])
 
+// A poll for this service is published on the live feed, and the detail page
+// uses it to refresh the summary. The fetch log is read from its own endpoint,
+// so it follows the same event and reads the new row without a manual reload.
+const liveRefresh = ref<ReturnType<typeof setTimeout> | undefined>(undefined)
+const liveRefreshing = ref(false)
+const liveAgain = ref(false)
+
+async function refreshFromLive() {
+  if (!allowed.value) return
+  if (liveRefreshing.value) {
+    liveAgain.value = true
+    return
+  }
+  liveRefreshing.value = true
+  try {
+    await refresh()
+  } finally {
+    liveRefreshing.value = false
+    if (liveAgain.value) {
+      liveAgain.value = false
+      void refreshFromLive()
+    }
+  }
+}
+
+useLiveFeed((event) => {
+  if (!allowed.value) return
+  if (
+    (event.type === 'vendor' && event.slug === props.slug) ||
+    event.type === 'resync'
+  ) {
+    clearTimeout(liveRefresh.value)
+    liveRefresh.value = setTimeout(() => {
+      liveRefresh.value = undefined
+      void refreshFromLive()
+    }, 400)
+  }
+})
+
+onBeforeUnmount(() => clearTimeout(liveRefresh.value))
+
 // When a refused page will be tried again is staff business: the API leaves the
 // value out for the owner. It counts down with the same clock the "ago" values
 // use, so it moves while the page is open.
