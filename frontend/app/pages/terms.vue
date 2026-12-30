@@ -1,5 +1,5 @@
 <script setup lang="ts">
-const updated = '30 December 2026, 08:00 UTC'
+const updated = '30 December 2026, 10:30 UTC'
 
 useSeoMeta({
   title: 'Terms of Service',
@@ -85,6 +85,12 @@ useSeoMeta({
         paused or failed channel does not create one by itself. Staff see
         operational notices about polling and alert delivery, and can send a
         site-wide announcement to every registered account.
+      </p>
+      <p class="mt-3">
+        Web Push notifications are delivered through your browser's push service
+        and depend on that service, your device settings and the browser. A
+        notification can be delayed, dropped or expire, and turning a device off
+        stops only that device.
       </p>
     </section>
 

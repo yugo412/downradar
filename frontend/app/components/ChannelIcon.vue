@@ -2,7 +2,7 @@
 // The local brand mark of one alert channel. The SVGs live in public/channels
 // and are used as masks, so a mark takes the current text colour in either
 // theme instead of carrying a fixed fill.
-type Channel = 'email' | 'webhook' | 'telegram' | 'slack' | 'discord' | 'teams' | 'lark' | 'ntfy' | 'rss'
+type Channel = 'email' | 'webhook' | 'telegram' | 'slack' | 'discord' | 'teams' | 'lark' | 'ntfy' | 'push' | 'rss'
 
 const props = defineProps<{ kind: Channel }>()
 
@@ -15,6 +15,7 @@ const LOGOS: Record<Channel, string> = {
   teams: '/channels/teams.svg',
   lark: '/channels/lark.svg',
   ntfy: '/channels/ntfy.svg',
+  push: '/channels/push.svg',
   rss: '/channels/rss.svg',
 }
 

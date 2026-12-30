@@ -73,6 +73,9 @@ type Config struct {
 	MonitorLimitPerAccount  int
 	MonitorComponentLimit   int
 	AppKey                  string
+	VAPIDPublicKey          string
+	VAPIDPrivateKey         string
+	VAPIDSubject            string
 	AlertSendInterval       time.Duration
 	SummaryEnabled          bool
 	OpenAIAPIKey            string
@@ -144,6 +147,9 @@ func Load() Config {
 		MonitorLimitPerAccount:  envInt("MONITOR_LIMIT_PER_ACCOUNT", 5),
 		MonitorComponentLimit:   envInt("MONITOR_COMPONENT_LIMIT", 10),
 		AppKey:                  env("APP_KEY", ""),
+		VAPIDPublicKey:          env("VAPID_PUBLIC_KEY", ""),
+		VAPIDPrivateKey:         env("VAPID_PRIVATE_KEY", ""),
+		VAPIDSubject:            env("VAPID_SUBJECT", "mailto:alerts@downradar.info"),
 		AccountPerHour:          envInt("ACCOUNT_RATE_LIMIT_PER_HOUR", 5),
 		AccountBurst:            envInt("ACCOUNT_RATE_LIMIT_BURST", 10),
 		AccountWindow:           envDuration("ACCOUNT_RATE_LIMIT_WINDOW", time.Hour),

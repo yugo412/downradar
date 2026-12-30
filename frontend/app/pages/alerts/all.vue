@@ -51,6 +51,7 @@ function watches(alert: StaffAlert) {
 // support view, not a place to read somebody's address or webhook URL.
 const CHANNEL_LABELS: Record<string, string> = {
   email: 'Email',
+  push: 'Web Push',
   webhook: 'Webhook',
   telegram: 'Telegram',
   slack: 'Slack',

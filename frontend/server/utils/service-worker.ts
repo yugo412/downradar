@@ -335,6 +335,60 @@ self.addEventListener('message', (event) => {
     event.waitUntil(invalidatePages(message));
   }
 });
+
+self.addEventListener('push', (event) => {
+  let payload = {};
+  try {
+    payload = event.data ? event.data.json() : {};
+  } catch (e) {
+    payload = { title: 'DownRadar', body: event.data ? event.data.text() : '' };
+  }
+  const title = payload.title || 'DownRadar';
+  const url = payload.url || '/';
+  event.waitUntil(
+    self.registration.showNotification(title, {
+      body: payload.body || '',
+      icon: '/icon-192.png',
+      badge: '/icon-192.png',
+      tag: payload.tag || 'downradar',
+      renotify: Boolean(payload.tag),
+      data: { url: url, status: payload.status || '', service: payload.service || '' },
+    }),
+  );
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const data = event.notification.data || {};
+  let target;
+  try {
+    const parsed = new URL(data.url || '/', self.location.origin);
+    target = parsed.origin === self.location.origin
+      ? parsed
+      : new URL(parsed.pathname + parsed.search + parsed.hash, self.location.origin);
+  } catch (e) {
+    target = new URL('/', self.location.origin);
+  }
+  event.waitUntil((async () => {
+    const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    for (const client of windows) {
+      let targetClient = client;
+      try {
+        const focused = await client.focus();
+        if (focused) targetClient = focused;
+      } catch (e) {}
+      try {
+        const current = new URL(targetClient.url);
+        if (current.pathname === target.pathname && current.search === target.search) return;
+        if ('navigate' in targetClient) {
+          const navigated = await targetClient.navigate(target.href);
+          if (navigated) return;
+        }
+      } catch (e) {}
+    }
+    if (self.clients.openWindow) await self.clients.openWindow(target.href);
+  })());
+});
 `
 
 export function renderServiceWorker(version: string): string {

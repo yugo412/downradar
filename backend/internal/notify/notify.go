@@ -44,6 +44,14 @@ type Notifier struct {
 	// The bot itself belongs to the subscriber, so its token travels with each
 	// channel rather than with the sender.
 	telegramAPI string
+
+	// VAPID keys identify the site to push services. They are configuration, not
+	// per-process secrets: rotating them invalidates every browser subscription.
+	// Empty keys mean Web Push is off and the channel is not offered.
+	vapidPublicKey  string
+	vapidPrivateKey string
+	vapidSubject    string
+	pruneTicker     time.Duration
 }
 
 func New(st *store.Store, sender Sender, publicURL string, interval time.Duration, log *slog.Logger) *Notifier {
@@ -65,6 +73,27 @@ func New(st *store.Store, sender Sender, publicURL string, interval time.Duratio
 func (n *Notifier) WithTelegram(apiBase string) *Notifier {
 	n.telegramAPI = strings.TrimSpace(apiBase)
 	return n
+}
+
+// WithVAPID gives the notifier the site's Web Push keys and subject. Empty keys
+// leave Web Push off; the keys are never generated here.
+func (n *Notifier) WithVAPID(publicKey, privateKey, subject string) *Notifier {
+	n.vapidPublicKey = strings.TrimSpace(publicKey)
+	n.vapidPrivateKey = strings.TrimSpace(privateKey)
+	// webpush-go adds the mailto: scheme itself unless the subject is an https
+	// URL, so keeping the prefix here would produce mailto:mailto:...
+	subject = strings.TrimSpace(subject)
+	if len(subject) >= len("mailto:") && strings.EqualFold(subject[:len("mailto:")], "mailto:") {
+		subject = subject[len("mailto:"):]
+	}
+	n.vapidSubject = subject
+	return n
+}
+
+// PushEnabled reports whether the notifier has both VAPID keys and can send
+// Web Push notifications.
+func (n *Notifier) PushEnabled() bool {
+	return n.vapidPublicKey != "" && n.vapidPrivateKey != ""
 }
 
 // pageURL is where a message sends the reader: a public service has its public
@@ -116,9 +145,20 @@ func (n *Notifier) userAgent() string {
 func (n *Notifier) Run(ctx context.Context) {
 	n.log.Info("alert sender started", "interval", n.interval, "public_url", n.publicURL)
 
+	lastPrune := time.Time{}
 	for {
 		if err := n.drain(ctx); err != nil && ctx.Err() == nil {
 			n.log.Error("alert delivery pass failed", "error", err)
+		}
+		if time.Since(lastPrune) >= 24*time.Hour {
+			lastPrune = time.Now()
+			if removed, err := n.store.PrunePushSubscriptions(ctx, time.Now().Add(-store.PushSubscriptionMaxAge)); err != nil {
+				if ctx.Err() == nil {
+					n.log.Warn("failed to prune stale push devices", "error", err)
+				}
+			} else if removed > 0 {
+				n.log.Info("pruned stale push devices", "count", removed)
+			}
 		}
 
 		select {
@@ -153,6 +193,8 @@ func (n *Notifier) drain(ctx context.Context) error {
 			err = n.sendNtfy(ctx, alert)
 		case store.ChannelTeams:
 			err = n.sendTeams(ctx, alert)
+		case store.ChannelPush:
+			err = n.sendPush(ctx, alert)
 		default:
 			err = n.sendEmail(ctx, alert)
 		}

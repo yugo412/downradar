@@ -141,7 +141,13 @@ localhost. `APP_KEY` seals the secrets kept in alert channel settings; generate
 it with `openssl rand -hex 32` and keep it with the rest of `.env`, because
 losing it makes saved webhook headers, bot tokens and Lark signing secrets unreadable. Without
 `SMTP_ADDR` the API starts with alerts off and refuses subscriptions rather than
-accepting them and sending nothing. The relay must accept the host's address; a
+accepting them and sending nothing. Web Push needs `VAPID_PUBLIC_KEY`,
+`VAPID_PRIVATE_KEY` and `VAPID_SUBJECT` in addition to the alert settings; the
+public key is also passed to the frontend as `NUXT_PUBLIC_VAPID_PUBLIC_KEY`.
+Generate the pair once with `npx web-push generate-vapid-keys` and keep it with
+`.env`: rotating it invalidates every browser push subscription, so users would
+have to enable notifications on each device again. Without the keys the Web Push
+channel is not offered and other alert channels still work. The relay must accept the host's address; a
 relay that filters by IP rejects the SMTP login with a plain authentication
 failure. `TELEGRAM_API_BASE` points the Bot API at a server of your own; the bots
 themselves belong to the subscribers, so no bot token is set here.
@@ -280,6 +286,7 @@ where they choose what to watch and how it arrives.
 - **Teams:** paste the Workflows webhook URL from the channel or chat. The card carries the status, a link to the vendor page and a link that stops the channel. The old Office 365 connector webhooks are retired.
 - **Lark:** use a custom bot's webhook from the group, plus its signing secret when signature verification is on. The card carries the status, a link to the vendor page and a link that stops the channel. The page shows the last real delivery result; tests do not replace it.
 - **ntfy:** add a topic to the prefilled `https://ntfy.sh/` address, or replace it with a server you host yourself, plus an access token when the topic is protected. The token is kept sealed, sent as a bearer token and dropped when the topic changes, and the page can publish a test notification before saving.
+- **Web Push:** signed-out visitors and signed-in accounts can register browser/device push subscriptions from the alert page. A guest alert watches the whole service and can carry up to 5 devices managed with its channel token; a signed-in account keeps up to 10 account devices shared by its alerts and can pick components like email. The service worker shows notifications and opens the saved page on click; expired endpoints (404/410) are removed, unused devices are pruned after 180 days, and the test button sends a notification to the registered devices. iOS Safari needs the site added to the Home Screen first.
 - **Delivery:** a status change writes one delivery per channel in the same transaction; a loop drains them and retries failures. A slow endpoint cannot hold up polling, and a restart loses nothing.
 - **SMTP:** alerts are off without `SMTP_ADDR`, and the API refuses subscriptions while off. Port 465 uses TLS from the first byte; other ports use STARTTLS when offered. Email wording lives in `internal/mail/templates`.
 

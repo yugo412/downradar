@@ -1714,13 +1714,63 @@ input[type="search"]::-webkit-search-decoration {
   display: none !important;
 }
 .alert-way-switch {
+  position: relative;
   display: inline-flex;
   align-items: center;
   padding: 0.25rem 0.3rem 0.25rem 0;
   flex-shrink: 0;
 }
-.alert-way-switch input:disabled {
-  opacity: 0.35;
+.alert-way-checkbox {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.alert-way-checkbox:disabled {
+  cursor: not-allowed;
+}
+.alert-way-toggle {
+  pointer-events: none;
+  display: inline-flex;
+  align-items: center;
+  width: 2.25rem;
+  height: 1.25rem;
+  padding: 0.18rem;
+  border-radius: 9999px;
+  border: 1px solid color-mix(in oklab, var(--color-base-content) 16%, transparent);
+  background: color-mix(in oklab, var(--color-base-content) 18%, var(--color-base-100));
+  transition: background-color 0.15s ease, border-color 0.15s ease, opacity 0.15s ease;
+}
+.alert-way-toggle-thumb {
+  display: block;
+  width: 0.85rem;
+  height: 0.85rem;
+  border-radius: 9999px;
+  background: var(--color-base-100);
+  box-shadow:
+    0 1px 2px rgb(0 0 0 / 0.3),
+    0 0 0 0.5px color-mix(in oklab, var(--color-base-content) 22%, transparent);
+  transform: translateX(0);
+  transition: transform 0.15s ease, background-color 0.15s ease;
+}
+.alert-way-checkbox:checked + .alert-way-toggle {
+  background: var(--color-primary);
+  border-color: var(--color-primary);
+}
+.alert-way-checkbox:checked + .alert-way-toggle .alert-way-toggle-thumb {
+  transform: translateX(1rem);
+  background: var(--color-primary-content);
+}
+.alert-way-checkbox:disabled + .alert-way-toggle {
+  opacity: 0.55;
+}
+.alert-way-checkbox:focus-visible + .alert-way-toggle {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
 }
 
 /* Offline Tabler mask fallbacks used by the FlyonUI alert markup. */

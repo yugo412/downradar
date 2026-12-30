@@ -60,6 +60,8 @@ type handlers struct {
 	sessionSecure   bool
 	alertsEnabled   bool
 	telegramEnabled bool
+	pushEnabled     bool
+	pushPublicKey   string
 	healthMailer    healthcheck.Sender
 	healthRedis     healthcheck.Pinger
 	alertLimit      int
@@ -108,6 +110,8 @@ type Options struct {
 	SessionCookieSecure bool
 	AlertsEnabled       bool
 	TelegramEnabled     bool
+	PushEnabled         bool
+	PushPublicKey       string
 	// HealthMailer sends the one real delivery the staff healthcheck page
 	// tries. It is the SMTP transport the rest of the site uses; nil means
 	// SMTP_ADDR is not set, which the check reports as a failure.
@@ -202,6 +206,8 @@ func NewRouter(st *store.Store, log *slog.Logger, opts Options) http.Handler {
 		sessionSecure:   opts.SessionCookieSecure,
 		alertsEnabled:   opts.AlertsEnabled,
 		telegramEnabled: opts.TelegramEnabled,
+		pushEnabled:     opts.PushEnabled,
+		pushPublicKey:   opts.PushPublicKey,
 		healthMailer:    opts.HealthMailer,
 		healthRedis:     opts.HealthRedis,
 		alertLimit:      alertLimit,
@@ -245,6 +251,13 @@ func NewRouter(st *store.Store, log *slog.Logger, opts Options) http.Handler {
 	// link in the email footer reaches.
 	mux.HandleFunc("POST /api/v1/vendors/{slug}/alerts", h.publicAlert(h.subscribeAlert))
 	mux.HandleFunc("OPTIONS /api/v1/vendors/{slug}/alerts", h.publicAlert(h.subscribeAlert))
+	// A guest push channel is managed with the token from its alert link; these
+	// public routes let the browser list, add, remove and test its devices.
+	mux.HandleFunc("GET /api/v1/push/guest/{token}/devices", h.publicRead(h.listChannelPushDevices))
+	mux.HandleFunc("POST /api/v1/push/guest/{token}/devices", h.publicRead(h.registerChannelPushDevice))
+	mux.HandleFunc("DELETE /api/v1/push/guest/{token}/devices/{id}", h.publicRead(h.deleteChannelPushDevice))
+	mux.HandleFunc("DELETE /api/v1/push/guest/{token}/devices", h.publicRead(h.deleteChannelPushDeviceByEndpoint))
+	mux.HandleFunc("POST /api/v1/push/guest/{token}/test", h.publicRead(h.testChannelPush))
 	mux.HandleFunc("GET /api/v1/alerts/{token}", h.publicRead(h.getAlert))
 	mux.HandleFunc("DELETE /api/v1/alerts/{token}", h.publicRead(h.unsubscribeAlert))
 	mux.HandleFunc("PATCH /api/v1/alerts/{token}", h.publicRead(h.pauseAlert))
@@ -253,6 +266,7 @@ func NewRouter(st *store.Store, log *slog.Logger, opts Options) http.Handler {
 	// The same path for somebody signed in: the bell reads whether an alert is
 	// already here, and the modal's button stops it. Both answer for one session
 	// only, so neither is cacheable.
+	mux.HandleFunc("GET /api/v1/vendors/{slug}/alert", h.publicRead(h.guestAlert))
 	mux.HandleFunc("GET /api/v1/vendors/{slug}/alerts", h.requireAuth(h.getUserAlert))
 	mux.HandleFunc("DELETE /api/v1/vendors/{slug}/alerts", h.requireAuth(h.deleteUserAlert))
 
@@ -301,6 +315,18 @@ func NewRouter(st *store.Store, log *slog.Logger, opts Options) http.Handler {
 		h.requireAuth(h.limitedAccount(h.testLimiter, false,
 			"you have tried that ntfy topic several times already, please try again later",
 			h.testNtfy)))
+
+	// Web Push devices belong to the account and are listed and removed from the
+	// account's own screens. The test button sends one made-up change to the
+	// current device against the same test budget as the other channels.
+	mux.HandleFunc("GET /api/v1/push/devices", h.requireAuth(h.listPushDevices))
+	mux.HandleFunc("POST /api/v1/push/devices", h.requireAuth(h.registerPushDevice))
+	mux.HandleFunc("DELETE /api/v1/push/devices/{id}", h.requireAuth(h.deletePushDevice))
+	mux.HandleFunc("DELETE /api/v1/push/devices", h.requireAuth(h.deletePushDeviceByEndpoint))
+	mux.HandleFunc("POST /api/v1/vendors/{slug}/alerts/push/test",
+		h.requireAuth(h.limitedAccount(h.testLimiter, false,
+			"you have tried push notifications several times already, please try again later",
+			h.testPush)))
 
 	// Installing the site's Slack app is a navigation, not a call: the browser
 	// leaves for Slack and comes back to a fixed address the app has registered.

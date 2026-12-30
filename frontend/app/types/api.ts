@@ -339,6 +339,24 @@ export interface AlertSubscription {
 // paused, and what it watches, so the modal opens with what they picked ticked.
 // Components are named by the identifiers the API takes them back as.
 // One name and value in a webhook: a header, or a pair in a form body.
+export interface PushDevice {
+  id: number
+  label: string
+  userAgent: string
+  createdAt: string
+  updatedAt: string
+  lastUsedAt?: string | null
+  lastFailureAt?: string | null
+  error?: string
+}
+
+export interface PushDeviceList {
+  devices: PushDevice[]
+  maxDevices: number
+  enabled: boolean
+  publicKey?: string
+}
+
 export interface AlertField {
   name: string
   value: string
@@ -395,6 +413,10 @@ export interface AlertState {
   teamsPaused?: boolean
   larkPaused?: boolean
   ntfyPaused?: boolean
+  push?: boolean
+  pushPaused?: boolean
+  pushEnabled?: boolean
+  pushPublicKey?: string
   wholeService?: boolean
   components?: string[]
   webhook?: AlertWebhook | null

@@ -108,6 +108,13 @@ type alertRequest struct {
 	// publishes to it.
 	Ntfy *ntfyRequest `json:"ntfy"`
 
+	// Push turns Web Push on or off for this alert. A signed-in account
+	// registers its devices separately; a guest brings the browser subscription
+	// along with the save so the channel and its device are written together.
+	Push             *bool                    `json:"push"`
+	PushSubscription *pushSubscriptionRequest `json:"pushSubscription"`
+	PushToken        string                   `json:"pushToken"`
+
 	// What the email reports on: WholeService is the vendor's own status, Components
 	// names the ones the vendor page shows. Naming neither is the old shape and means
 	// the whole vendor; a webhook ignores both, so it needs no pick.
@@ -260,13 +267,34 @@ func (h *handlers) subscribeAlert(w http.ResponseWriter, r *http.Request) {
 		ntfy = &store.AlertNtfy{URL: topicURL, AccessToken: accessToken}
 	}
 
+	// Web Push is a switch on the alert; a signed-in account registers its
+	// devices separately, while a guest sends the browser subscription with the
+	// save so the device is attached to the guest alert's push channel.
+	savePush := body.Push != nil
+	pushOn := body.Push != nil && *body.Push
+	var pushDevice *store.PushSubscriptionInput
+	if body.PushSubscription != nil {
+		endpoint, key, authKey, problem := parsePushSubscription(*body.PushSubscription)
+		if problem != "" {
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": problem})
+			return
+		}
+		pushDevice = &store.PushSubscriptionInput{
+			Endpoint:  endpoint,
+			P256dh:    key,
+			Auth:      authKey,
+			Label:     strings.TrimSpace(body.PushSubscription.Label),
+			UserAgent: strings.TrimSpace(r.UserAgent()),
+		}
+	}
+
 	// A request that names no way at all would write a subscription with nothing
 	// to send, which is not an alert. Clearing a way is naming it: an empty
 	// address is how somebody stops the emails.
 	if body.Email == nil && body.Webhook == nil && body.Telegram == nil && body.Slack == nil &&
-		body.Discord == nil && body.Teams == nil && body.Lark == nil && body.Ntfy == nil {
+		body.Discord == nil && body.Teams == nil && body.Lark == nil && body.Ntfy == nil && body.Push == nil {
 		writeJSON(w, http.StatusBadRequest, map[string]string{
-			"error": "an email address, a webhook, a chat, a Slack channel, a Discord channel, a Teams channel, a Lark group or an ntfy topic is required",
+			"error": "an email address, a webhook, a chat, a Slack channel, a Discord channel, a Teams channel, a Lark group, an ntfy topic or web push is required",
 		})
 		return
 	}
@@ -277,6 +305,12 @@ func (h *handlers) subscribeAlert(w http.ResponseWriter, r *http.Request) {
 	if telegram != nil && telegram.ChatID != "" && !h.telegramEnabled {
 		writeJSON(w, http.StatusServiceUnavailable, map[string]string{
 			"error": "Telegram is not available right now",
+		})
+		return
+	}
+	if pushOn && !h.pushEnabled {
+		writeJSON(w, http.StatusServiceUnavailable, map[string]string{
+			"error": "Web push is not available right now",
 		})
 		return
 	}
@@ -331,7 +365,7 @@ func (h *handlers) subscribeAlert(w http.ResponseWriter, r *http.Request) {
 	watchesByPick := (saveEmail && address != "") || (telegram != nil && telegram.ChatID != "") ||
 		(slack != nil && slack.URL != "") || (discord != nil && discord.URL != "") ||
 		(teams != nil && teams.URL != "") || (lark != nil && lark.URL != "") ||
-		(ntfy != nil && ntfy.URL != "")
+		(ntfy != nil && ntfy.URL != "") || pushOn
 	if watchesByPick && !whole && len(componentIDs) == 0 {
 		writeJSON(w, http.StatusBadRequest, map[string]string{
 			"error": "Pick at least one thing to be told about",
@@ -341,12 +375,42 @@ func (h *handlers) subscribeAlert(w http.ResponseWriter, r *http.Request) {
 
 	calls := hook != nil && hook.URL != ""
 
-	// An empty address from somebody with no account says nothing: there is no
-	// held alert to stop, and the address is the only thing they have. A
-	// subscriber clears an address to stop the emails that go to it.
-	if userID == nil && saveEmail && address == "" {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "An email address is required"})
-		return
+	// A guest save needs something that can reach them. An email address is the
+	// usual identity; a browser push subscription can identify the alert on its
+	// own, so a guest can turn push on without an inbox (and cannot turn push off
+	// into an alert with no way left to reach them).
+	if userID == nil && address == "" {
+		switch {
+		case pushOn && pushDevice != nil:
+			// The browser subscription is the guest alert's identity.
+		case pushOn && pushDevice == nil:
+			writeJSON(w, http.StatusBadRequest, map[string]string{
+				"error": "Enable notifications on this device first",
+			})
+			return
+		case saveEmail || body.Push != nil:
+			hasPush := false
+			if pushDevice != nil {
+				var err error
+				hasPush, err = h.store.GuestPushWatchesService(r.Context(), pushDevice.Endpoint, serviceID)
+				if err != nil {
+					h.fail(w, r, err)
+					return
+				}
+			}
+			if !hasPush && strings.TrimSpace(body.PushToken) != "" {
+				if channel, err := h.store.PushChannelByToken(r.Context(), strings.TrimSpace(body.PushToken)); err == nil &&
+					channel.UserID == nil && channel.ServiceID == serviceID {
+					hasPush = true
+				}
+			}
+			if !hasPush {
+				writeJSON(w, http.StatusBadRequest, map[string]string{
+					"error": "An email address is required",
+				})
+				return
+			}
+		}
 	}
 
 	// Someone who is not signed in gets one whole-vendor alert: components and the
@@ -401,22 +465,43 @@ func (h *handlers) subscribeAlert(w http.ResponseWriter, r *http.Request) {
 			})
 			return
 		}
-		elsewhere, err := h.store.AlertElsewhere(r.Context(), address, serviceID)
-		if err != nil && !errors.Is(err, store.ErrNotFound) {
-			h.fail(w, r, err)
-			return
-		}
-		if elsewhere != nil {
-			name := elsewhere.Name
-			if elsewhere.Region != "" {
-				name = fmt.Sprintf("%s (%s)", elsewhere.Name, elsewhere.Region)
+		if address != "" {
+			elsewhere, err := h.store.AlertElsewhere(r.Context(), address, serviceID)
+			if err != nil && !errors.Is(err, store.ErrNotFound) {
+				h.fail(w, r, err)
+				return
 			}
-			writeJSON(w, http.StatusConflict, map[string]string{
-				"error": fmt.Sprintf(
-					"That address already has an alert for %s. Unsubscribe from that one first, or sign in to add more.",
-					name),
-			})
-			return
+			if elsewhere != nil {
+				name := elsewhere.Name
+				if elsewhere.Region != "" {
+					name = fmt.Sprintf("%s (%s)", elsewhere.Name, elsewhere.Region)
+				}
+				writeJSON(w, http.StatusConflict, map[string]string{
+					"error": fmt.Sprintf(
+						"That address already has an alert for %s. Unsubscribe from that one first, or sign in to add more.",
+						name),
+				})
+				return
+			}
+		}
+		if pushOn && pushDevice != nil {
+			elsewhere, err := h.store.GuestPushElsewhere(r.Context(), pushDevice.Endpoint, serviceID)
+			if err != nil && !errors.Is(err, store.ErrNotFound) {
+				h.fail(w, r, err)
+				return
+			}
+			if elsewhere != nil {
+				name := elsewhere.Name
+				if elsewhere.Region != "" {
+					name = fmt.Sprintf("%s (%s)", elsewhere.Name, elsewhere.Region)
+				}
+				writeJSON(w, http.StatusConflict, map[string]string{
+					"error": fmt.Sprintf(
+						"This browser already has an alert for %s. Unsubscribe from that one first, or sign in to add more.",
+						name),
+				})
+				return
+			}
 		}
 	case role == auth.RoleSubscriber:
 		// The cap counts vendors rather than the things watched inside one, so this
@@ -533,14 +618,22 @@ func (h *handlers) subscribeAlert(w http.ResponseWriter, r *http.Request) {
 		}
 		change.Ntfy, change.NtfyToken = ntfy, token
 	}
-
-	secret := ""
-	var saveErr error
-	if newSecret {
-		secret, saveErr = h.store.SubscribeAlertWithSecret(r.Context(), serviceID, userID, change)
-	} else {
-		saveErr = h.store.SubscribeAlert(r.Context(), serviceID, userID, change)
+	if savePush {
+		token, err := auth.NewToken()
+		if err != nil {
+			h.fail(w, r, err)
+			return
+		}
+		change.Push, change.PushToken = &pushOn, token
+		if userID == nil && pushOn && pushDevice != nil {
+			change.PushDevice = pushDevice
+		}
 	}
+
+	if newSecret {
+		change.WebhookNewSecret = true
+	}
+	result, saveErr := h.store.SubscribeAlertResult(r.Context(), serviceID, userID, change)
 	if saveErr != nil {
 		switch {
 		case errors.Is(saveErr, store.ErrNoBotToken):
@@ -558,10 +651,16 @@ func (h *handlers) subscribeAlert(w http.ResponseWriter, r *http.Request) {
 				"error": "A signing secret is only for signed calls",
 			})
 			return
+		case errors.Is(saveErr, store.ErrPushLimit):
+			writeJSON(w, http.StatusConflict, map[string]string{
+				"error": "This browser push alert has reached its limit of devices.",
+			})
+			return
 		}
 		h.fail(w, r, saveErr)
 		return
 	}
+	secret := result.WebhookSecret
 
 	// The answer says nothing about whether the address was already subscribed,
 	// so this cannot be used to ask whether somebody else's is. The secret is the
@@ -570,6 +669,9 @@ func (h *handlers) subscribeAlert(w http.ResponseWriter, r *http.Request) {
 	if secret != "" {
 		answer["webhookSecret"] = secret
 	}
+	if userID == nil && pushOn && result.PushToken != "" {
+		answer["pushToken"] = result.PushToken
+	}
 	h.log.Info("alert subscription saved", "vendor", name, "email", address != "" && saveEmail,
 		"webhook", calls, "telegram", telegram != nil && telegram.ChatID != "",
 		"slack", slack != nil && slack.URL != "",
@@ -577,6 +679,7 @@ func (h *handlers) subscribeAlert(w http.ResponseWriter, r *http.Request) {
 		"teams", teams != nil && teams.URL != "",
 		"lark", lark != nil && lark.URL != "",
 		"ntfy", ntfy != nil && ntfy.URL != "",
+		"push", savePush && pushOn,
 		"signed_in", userID != nil, "webhook_secret", secret != "",
 		"whole", whole, "components", len(componentIDs))
 	writeJSON(w, http.StatusCreated, answer)
@@ -1241,9 +1344,10 @@ func (h *handlers) setAlertChannelPaused(w http.ResponseWriter, r *http.Request)
 	if body.Kind != store.ChannelEmail && body.Kind != store.ChannelWebhook &&
 		body.Kind != store.ChannelTelegram && body.Kind != store.ChannelSlack &&
 		body.Kind != store.ChannelDiscord && body.Kind != store.ChannelTeams &&
-		body.Kind != store.ChannelLark && body.Kind != store.ChannelNtfy {
+		body.Kind != store.ChannelLark && body.Kind != store.ChannelNtfy &&
+		body.Kind != store.ChannelPush {
 		writeJSON(w, http.StatusBadRequest, map[string]string{
-			"error": "kind must be email, webhook, telegram, slack, discord, teams, lark or ntfy",
+			"error": "kind must be email, webhook, telegram, slack, discord, teams, lark, ntfy or push",
 		})
 		return
 	}
@@ -1284,7 +1388,7 @@ func (h *handlers) getAlert(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	writeJSON(w, http.StatusOK, map[string]any{
+	answer := map[string]any{
 		"vendorSlug":     view.VendorSlug,
 		"vendorName":     view.VendorName,
 		"vendorRegion":   view.VendorRegion,
@@ -1293,7 +1397,56 @@ func (h *handlers) getAlert(w http.ResponseWriter, r *http.Request) {
 		"createdAt":      view.CreatedAt,
 		"paused":         view.PausedAt != nil,
 		"unsubscribedAt": view.UnsubscribedAt,
-	})
+	}
+	// A guest push channel is managed with the token from its unsubscribe link,
+	// so the link page needs to know it to list or remove its devices.
+	if view.Kind == store.ChannelPush && view.UserID == nil {
+		answer["pushToken"] = r.PathValue("token")
+	}
+	writeJSON(w, http.StatusOK, answer)
+}
+
+// guestAlert is the public read a signed-out visitor's alert page uses before
+// drawing its push panel: the alert's own token resolves to the vendor and the
+// live channels it has. Only push and email are visible to a guest.
+func (h *handlers) guestAlert(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
+	svc, err := h.alertService(r, r.PathValue("slug"))
+	if errors.Is(err, store.ErrNotFound) {
+		writeJSON(w, http.StatusNotFound, map[string]string{"error": "Vendor not found"})
+		return
+	}
+	if err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	view, err := h.store.GuestAlert(r.Context(), svc.ID, r.URL.Query().Get("token"))
+	if errors.Is(err, store.ErrNotFound) {
+		writeJSON(w, http.StatusOK, map[string]any{
+			"subscribed": false, "push": false, "pushPaused": false,
+			"pushEnabled": h.pushEnabled, "pushPublicKey": h.pushPublicKey, "telegramEnabled": h.telegramEnabled,
+		})
+		return
+	}
+	if err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	answer := map[string]any{
+		"subscribed":      true,
+		"email":           view.Email,
+		"paused":          view.State() == store.AlertPaused,
+		"emailPaused":     view.EmailPaused,
+		"push":            view.Push,
+		"pushPaused":      view.PushPaused,
+		"pushToken":       view.PushToken,
+		"wholeService":    true,
+		"components":      []string{},
+		"pushEnabled":     h.pushEnabled,
+		"pushPublicKey":   h.pushPublicKey,
+		"telegramEnabled": h.telegramEnabled,
+	}
+	writeJSON(w, http.StatusOK, answer)
 }
 
 // alertTokenView resolves the token in a stop or pause link and says whether the
@@ -1312,6 +1465,9 @@ func (h *handlers) alertTokenView(w http.ResponseWriter, r *http.Request) *store
 		return nil
 	}
 	if view.Kind == store.ChannelEmail {
+		return view
+	}
+	if view.Kind == store.ChannelPush && view.UserID == nil {
 		return view
 	}
 
@@ -1571,6 +1727,10 @@ func (h *handlers) getUserAlert(w http.ResponseWriter, r *http.Request) {
 			"telegramBot":     "",
 			"slackEnabled":    h.slack != nil && h.alertsEnabled,
 			"discordEnabled":  h.discord != nil && h.alertsEnabled,
+			"pushEnabled":     h.pushEnabled,
+			"pushPublicKey":   h.pushPublicKey,
+			"pushPaused":      false,
+			"push":            false,
 		})
 		return
 	}
@@ -1591,6 +1751,8 @@ func (h *handlers) getUserAlert(w http.ResponseWriter, r *http.Request) {
 		"teamsPaused":     view.TeamsPaused,
 		"larkPaused":      view.LarkPaused,
 		"ntfyPaused":      view.NtfyPaused,
+		"push":            view.Push,
+		"pushPaused":      view.PushPaused,
 		"wholeService":    view.WholeService,
 		"components":      view.ComponentIDs,
 		"webhook":         view.Webhook,
@@ -1607,6 +1769,8 @@ func (h *handlers) getUserAlert(w http.ResponseWriter, r *http.Request) {
 		"telegramEnabled": h.telegramEnabled,
 		"slackEnabled":    h.slack != nil && h.alertsEnabled,
 		"discordEnabled":  h.discord != nil && h.alertsEnabled,
+		"pushEnabled":     h.pushEnabled,
+		"pushPublicKey":   h.pushPublicKey,
 		// The bot is the owner's own, and the page shows it masked with a switch to
 		// reveal it, so it can be seen and replaced rather than only pasted again.
 		"telegramBot":   view.TelegramBot,
@@ -1654,6 +1818,9 @@ func maskDestination(kind, address string) string {
 	}
 	if kind == store.ChannelNtfy {
 		return "your ntfy topic"
+	}
+	if kind == store.ChannelPush {
+		return "your push devices"
 	}
 
 	local, domain, ok := strings.Cut(address, "@")
