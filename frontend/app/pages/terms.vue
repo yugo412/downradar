@@ -1,5 +1,5 @@
 <script setup lang="ts">
-const updated = '30 December 2026, 10:30 UTC'
+const updated = '30 December 2026, 08:00 UTC'
 
 useSeoMeta({
   title: 'Terms of Service',
@@ -80,9 +80,11 @@ useSeoMeta({
       </p>
       <p class="mt-3">
         In-site notifications appear only in the account feed while you are signed
-        in. They are not a separate delivery channel and do not replace an alert.
-        They follow an alert once at least one of its channels delivers, so a
-        paused or failed channel does not create one by itself. Staff see
+        in, and the page and the bell in the header update while the site is open,
+        falling back to a refresh or periodic check when the live connection is
+        unavailable. They are not a separate delivery channel and do not replace an
+        alert. They follow an alert once at least one of its channels delivers, so
+        a paused or failed channel does not create one by itself. Staff see
         operational notices about polling and alert delivery, and can send a
         site-wide announcement to every registered account.
       </p>

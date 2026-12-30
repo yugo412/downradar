@@ -86,37 +86,42 @@ func (s *Store) CreateNotification(ctx context.Context, in NotificationInput) (i
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 
-	written, err := s.createNotificationTx(ctx, tx, in)
+	id, recipients, err := s.createNotificationTx(ctx, tx, in)
 	if err != nil {
 		return 0, err
 	}
 	if err := tx.Commit(ctx); err != nil {
 		return 0, fmt.Errorf("notifications: commit: %w", err)
 	}
-	return written, nil
+	if id > 0 && len(recipients) > 0 {
+		if listener := s.notificationListener(); listener != nil {
+			listener(NotificationCreated{ID: id, UserIDs: append([]int64(nil), recipients...)})
+		}
+	}
+	return len(recipients), nil
 }
 
 // createNotificationTx is the body of CreateNotification, kept apart so the
 // caller owns the commit.
-func (s *Store) createNotificationTx(ctx context.Context, tx pgx.Tx, in NotificationInput) (int, error) {
+func (s *Store) createNotificationTx(ctx context.Context, tx pgx.Tx, in NotificationInput) (int64, []int64, error) {
 	in.Title = clipText(in.Title, maxNotificationTitle)
 	in.Body = clipText(in.Body, maxNotificationBody)
 	if in.Title == "" {
-		return 0, errors.New("notifications: a title is required")
+		return 0, nil, errors.New("notifications: a title is required")
 	}
 	if in.Body == "" {
-		return 0, errors.New("notifications: a body is required")
+		return 0, nil, errors.New("notifications: a body is required")
 	}
 	if in.Audience != AudienceStaff && in.Audience != AudienceSubscribers && in.Audience != AudienceEveryone {
-		return 0, fmt.Errorf("notifications: unknown audience %q", in.Audience)
+		return 0, nil, fmt.Errorf("notifications: unknown audience %q", in.Audience)
 	}
 
 	recipients, err := notificationRecipients(ctx, tx, in)
 	if err != nil {
-		return 0, err
+		return 0, nil, err
 	}
 	if len(recipients) == 0 {
-		return 0, nil
+		return 0, nil, nil
 	}
 
 	var dedupe any
@@ -133,18 +138,18 @@ func (s *Store) createNotificationTx(ctx context.Context, tx pgx.Tx, in Notifica
 		in.Audience, in.Title, in.Body, in.ServiceID, in.AlertID, in.CreatedBy, dedupe,
 	).Scan(&id)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return 0, nil
+		return 0, nil, nil
 	}
 	if err != nil {
-		return 0, fmt.Errorf("notifications: insert: %w", err)
+		return 0, nil, fmt.Errorf("notifications: insert: %w", err)
 	}
 
 	if _, err := tx.Exec(ctx, `
 		insert into notification_recipients (notification_id, user_id)
 		select $1, unnest($2::bigint[])`, id, recipients); err != nil {
-		return 0, fmt.Errorf("notifications: recipients: %w", err)
+		return 0, nil, fmt.Errorf("notifications: recipients: %w", err)
 	}
-	return len(recipients), nil
+	return id, recipients, nil
 }
 
 // notificationRecipients resolves who a notice is for. Disabled accounts are

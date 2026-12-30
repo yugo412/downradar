@@ -2,18 +2,26 @@
 import type { FeedNotification } from '~/types/api'
 
 const { user, isAdmin, canManageServices, signOut } = useAuth()
-const { unread, loadUnread, setUnread } = useNotifications()
+const {
+  unread,
+  feed,
+  feedLoading,
+  loadUnread,
+  loadFeed,
+  setRead,
+  markAllRead: markAllReadShared,
+  startLive,
+  stopLive,
+  reset: resetNotifications,
+} = useNotifications()
 const { showToast } = useToast()
 const route = useRoute()
 
 const openMenu = ref<'service' | 'tools' | 'account' | 'notif' | 'nav' | null>(null)
+const markingAll = ref(false)
 
 // The quick feed under the bell is read when the menu opens rather than on every
 // page, so the count stays the only notification request most pages make.
-const feed = ref<FeedNotification[]>([])
-const feedLoading = ref(false)
-const markingAll = ref(false)
-
 const recent = computed(() => feed.value.slice(0, 5))
 
 // The session is loaded in the browser, so the badge follows the same state the
@@ -22,17 +30,20 @@ watch(
   user,
   (value) => {
     if (value) {
-      if (import.meta.client) void loadUnread()
+      if (import.meta.client) {
+        startLive()
+        void loadUnread()
+      }
       return
     }
-    setUnread(0)
-    feed.value = []
+    stopLive()
+    resetNotifications()
   },
   { immediate: true },
 )
 
 watch(openMenu, (value) => {
-  if (value === 'notif') void loadFeed()
+  if (value === 'notif') void loadFeed({ silent: true })
 })
 
 watch(
@@ -54,24 +65,6 @@ function onKey(event: KeyboardEvent) {
 onMounted(() => window.addEventListener('keydown', onKey))
 onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
 
-async function loadFeed() {
-  if (feedLoading.value) return
-
-  feedLoading.value = true
-  try {
-    const res = await $fetch<{ notifications: FeedNotification[]; unread: number }>(
-      '/api/v1/notifications',
-    )
-    feed.value = res.notifications
-    setUnread(res.unread)
-  } catch {
-    // The bell is not the place for an error banner. Opening the page says what
-    // went wrong and offers the retry.
-  } finally {
-    feedLoading.value = false
-  }
-}
-
 function notifLink(item: FeedNotification) {
   if (item.serviceSlug) {
     return item.serviceVisibility === 'private'
@@ -88,12 +81,7 @@ async function markNotifRead(item: FeedNotification) {
   if (item.readAt) return
 
   try {
-    await $fetch(`/api/v1/notifications/${item.id}`, {
-      method: 'PATCH',
-      body: { read: true },
-    })
-    item.readAt = new Date().toISOString()
-    setUnread(unread.value - 1)
+    await setRead(item.id, true)
   } catch {
     // Following the notification link is still useful, so a failed mark-read is
     // left to the page's own error state.
@@ -105,10 +93,7 @@ async function markAllRead() {
 
   markingAll.value = true
   try {
-    await $fetch('/api/v1/notifications/read', { method: 'POST' })
-    const now = new Date().toISOString()
-    feed.value = feed.value.map((item) => ({ ...item, readAt: item.readAt ?? now }))
-    setUnread(0)
+    await markAllReadShared()
     showToast('All notifications marked as read.')
   } catch {
     // Nothing changes on the page; the count stays, so the action can be tried
@@ -373,7 +358,10 @@ async function onSignOut() {
                     </div>
 
                     <div class="max-h-80 divide-y divide-base-300/55 overflow-auto">
-                      <div v-if="feedLoading" class="px-4 py-7 text-center text-xs text-base-content/45">
+                      <div
+                        v-if="feedLoading && !feed.length"
+                        class="px-4 py-7 text-center text-xs text-base-content/45"
+                      >
                         <span class="loading loading-spinner loading-xs" />
                       </div>
                       <p

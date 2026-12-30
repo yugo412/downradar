@@ -1,5 +1,5 @@
 <script setup lang="ts">
-const updated = '30 December 2026, 10:30 UTC'
+const updated = '30 December 2026, 08:00 UTC'
 
 useSeoMeta({
   title: 'Privacy Policy',

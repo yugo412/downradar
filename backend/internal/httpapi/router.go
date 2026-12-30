@@ -354,6 +354,7 @@ func NewRouter(st *store.Store, log *slog.Logger, opts Options) http.Handler {
 
 	// One feed for staff notices and the status changes an account's alerts
 	// produce. The feed and its read state belong to the signed in account.
+	mux.HandleFunc("GET /api/v1/notifications/stream", h.notificationsStream)
 	mux.HandleFunc("GET /api/v1/notifications", h.requireAuth(h.listNotifications))
 	mux.HandleFunc("GET /api/v1/notifications/unread", h.requireAuth(h.unreadNotifications))
 	mux.HandleFunc("PATCH /api/v1/notifications/{id}", h.requireAuth(h.setNotificationRead))
@@ -777,6 +778,12 @@ type statusRecorder struct {
 func (s *statusRecorder) WriteHeader(code int) {
 	s.status = code
 	s.ResponseWriter.WriteHeader(code)
+}
+
+// Unwrap lets http.ResponseController find the underlying writer's flush and
+// deadline support through this logging wrapper.
+func (s *statusRecorder) Unwrap() http.ResponseWriter {
+	return s.ResponseWriter
 }
 
 // Hijack passes the connection to the live socket. The wrapper would otherwise
