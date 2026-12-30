@@ -4,6 +4,7 @@
 package all
 
 import (
+	_ "downradar.info/backend/internal/adapters/aclclouds"
 	_ "downradar.info/backend/internal/adapters/adobe"
 	_ "downradar.info/backend/internal/adapters/alibaba"
 	_ "downradar.info/backend/internal/adapters/apple"
