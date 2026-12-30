@@ -1,5 +1,31 @@
 import tailwindcss from '@tailwindcss/vite'
 
+// Writes the list of hashed client assets that the service worker precaches on
+// install, so even a lazy route chunk and the Inter fonts work offline on the
+// first visit without waiting for every page to be opened online first.
+function pwaAssetList() {
+  let serverBuild = false
+  return {
+    name: 'downradar-pwa-assets',
+    apply: 'build' as const,
+    configResolved(config: { build?: { ssr?: boolean } }) {
+      serverBuild = Boolean(config.build?.ssr)
+    },
+    generateBundle(_options: unknown, bundle: Record<string, unknown>) {
+      if (serverBuild) return
+      const assets = Object.keys(bundle)
+        .filter((file) => /^_nuxt\/.*\.(?:js|css|woff2?|ttf|otf)$/.test(file))
+        .sort()
+        .map((file) => `/${file}`)
+      this.emitFile({
+        type: 'asset',
+        fileName: '_nuxt/pwa-assets.json',
+        source: JSON.stringify(assets),
+      })
+    },
+  }
+}
+
 export default defineNuxtConfig({
   compatibilityDate: '2025-07-15',
   devtools: { enabled: false },
@@ -8,7 +34,7 @@ export default defineNuxtConfig({
 
   css: ['~/assets/css/main.css'],
   vite: {
-    plugins: [tailwindcss()],
+    plugins: [tailwindcss(), pwaAssetList()],
   },
 
   ogImage: {
@@ -94,7 +120,7 @@ export default defineNuxtConfig({
           // A visitor with no cookie has not chosen a theme, so the light
           // theme is the default. The cookie still wins when one was picked on
           // purpose; `cmyk` is the old light theme name and now maps to light.
-          innerHTML: `(function(){try{var m=document.cookie.match(/(?:^|;\\s*)theme=(dark|light|cmyk)/);var t=m?(m[1]==='dark'?'dark':'light'):'light';document.documentElement.dataset.theme=t}catch(e){document.documentElement.dataset.theme='light'}})()`,
+          innerHTML: `(function(){try{var m=document.cookie.match(/(?:^|;\\s*)theme=(dark|light|cmyk)/);var t=m?(m[1]==='dark'?'dark':'light'):'light';document.documentElement.dataset.theme=t;var c=document.querySelector('meta[name="theme-color"]');if(c)c.setAttribute('content',t==='dark'?'#12151d':'#ffffff')}catch(e){document.documentElement.dataset.theme='light'}})()`,
           tagPosition: 'head',
         },
       ],
@@ -103,12 +129,17 @@ export default defineNuxtConfig({
         { charset: 'utf-8' },
         { name: 'viewport', content: 'width=device-width, initial-scale=1' },
         { name: 'theme-color', content: '#ffffff' },
+        { name: 'mobile-web-app-capable', content: 'yes' },
+        { name: 'apple-mobile-web-app-capable', content: 'yes' },
+        { name: 'apple-mobile-web-app-status-bar-style', content: 'default' },
+        { name: 'apple-mobile-web-app-title', content: 'DownRadar' },
       ],
       link: [
         { rel: 'icon', type: 'image/svg+xml', href: '/favicon.svg' },
         { rel: 'icon', type: 'image/png', sizes: '32x32', href: '/favicon-32x32.png' },
         { rel: 'icon', type: 'image/png', sizes: '16x16', href: '/favicon-16x16.png' },
         { rel: 'apple-touch-icon', sizes: '180x180', href: '/apple-touch-icon.png' },
+        { rel: 'manifest', href: '/manifest.webmanifest' },
       ],
     },
   },
