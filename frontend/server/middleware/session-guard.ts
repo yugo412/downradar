@@ -13,6 +13,13 @@ const STAFF_PATHS = ['/groups/new']
 // The link in an alert email has to work without a session, even though it sits
 // under a prefix that otherwise needs one.
 const PUBLIC_PATHS = ['/alerts/unsubscribe']
+// The per-service alerts page is open to guests too, since email alerts and
+// feeds need no account. The alert list and the staff view stay behind sign-in.
+function isServiceAlertPage(path: string) {
+  if (!path.startsWith('/alerts/')) return false
+  const rest = path.slice('/alerts/'.length)
+  return rest !== '' && !rest.includes('/') && rest !== 'all' && rest !== 'unsubscribe'
+}
 
 function under(path: string, prefix: string) {
   return path === prefix || path.startsWith(`${prefix}/`)
@@ -22,6 +29,7 @@ export default defineEventHandler(async (event) => {
   const path = event.path.split('?')[0].replace(/\/+$/, '') || '/'
   const needsSession =
     !PUBLIC_PATHS.some((prefix) => under(path, prefix)) &&
+    !isServiceAlertPage(path) &&
     SESSION_PREFIXES.some((prefix) => under(path, prefix))
   // Staff wins over the admin prefix it sits under: the tools menu now holds
   // the healthcheck, which a moderator may run, beside the broadcast only an
