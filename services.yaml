@@ -714,3 +714,18 @@ profiles:
     poll_interval_seconds: 900
     active_interval_seconds: 300
     visible: false
+
+  # Kenari publishes the status of its model catalogue as a server-rendered
+  # page with no API beside it. The overall state is the colour class on the
+  # hero, and every model row carries its provider group, a state dot and a
+  # title. Each model is a component, including the separate free models group,
+  # while the overall follows the hero and is not derived from the rows. The page
+  # keeps no history and currently has no incidents. Hidden because it can only
+  # ever be Kenari's page, so it stays out of the detect queue.
+  kenari:
+    kind: kenari
+    description: Kenari's own status page, read from the model rows it renders.
+    endpoint: /
+    poll_interval_seconds: 900
+    active_interval_seconds: 300
+    visible: false

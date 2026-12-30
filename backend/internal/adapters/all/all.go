@@ -28,6 +28,7 @@ import (
 	_ "downradar.info/backend/internal/adapters/ibm"
 	_ "downradar.info/backend/internal/adapters/indodax"
 	_ "downradar.info/backend/internal/adapters/instatus"
+	_ "downradar.info/backend/internal/adapters/kenari"
 	_ "downradar.info/backend/internal/adapters/kunavo"
 	_ "downradar.info/backend/internal/adapters/lark"
 	_ "downradar.info/backend/internal/adapters/meta"
