@@ -746,3 +746,16 @@ profiles:
     poll_interval_seconds: 900
     active_interval_seconds: 300
     visible: false
+
+  # ACLClouds runs its own status page over a public JSON document at
+  # /api/public/status. The document carries the overall state, groups of
+  # top-level components and the current and resolved incidents the page shows.
+  # Hidden because it can only ever be ACLClouds' page, so it stays out of the
+  # detect queue.
+  aclclouds:
+    kind: aclclouds
+    description: ACLClouds' status page, read from its public status JSON.
+    endpoint: /api/public/status
+    poll_interval_seconds: 900
+    active_interval_seconds: 300
+    visible: false
