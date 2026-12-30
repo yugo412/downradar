@@ -115,6 +115,13 @@ services:
       # same value has to survive a restart or the saved values cannot be read
       # again.
       APP_KEY: ${APP_KEY:-}
+      # Web Push identifies the site to push services with these keys. They must
+      # be stable: rotating them invalidates every browser subscription, so they
+      # come from .env and are never generated per process. Empty keys keep Web
+      # Push off while alerts still work.
+      VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-BI0VPGPneTyENR9QIyJylf64EYnqCP6mnw6TlcotrLpc3ZCvPkcULSJiryGc2Tx091f47u_R_4mBQa8AMsQxzRo}
+      VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-fQFQi4bEAZx0ITdw5D05tx1Zm433kpMH-EsEHBFEHyY}
+      VAPID_SUBJECT: ${VAPID_SUBJECT:-mailto:alerts@downradar.info}
       # Mailpit takes mail without a login, so both stay empty locally. They are
       # here so a real server can be pointed at without touching this file.
       SMTP_USER: ${SMTP_USER:-}
@@ -207,6 +214,8 @@ services:
       NUXT_INTERNAL_TOKEN: ${INTERNAL_TOKEN:-}
       # Public on purpose: rendered as a link in the footer.
       NUXT_PUBLIC_GITHUB_REPO: ${GITHUB_REPO:-}
+      # Public half of the VAPID keypair, handed to the browser when it subscribes.
+      NUXT_PUBLIC_VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-BI0VPGPneTyENR9QIyJylf64EYnqCP6mnw6TlcotrLpc3ZCvPkcULSJiryGc2Tx091f47u_R_4mBQa8AMsQxzRo}
     ports:
       - "3000:3000"
     volumes:

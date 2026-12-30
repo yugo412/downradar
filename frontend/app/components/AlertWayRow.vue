@@ -3,7 +3,7 @@
 // and the switch on the right turns it on or off. Pausing is a real request on
 // its own, so the switch stays disabled until the channel has something saved
 // to pause.
-type Channel = 'email' | 'webhook' | 'telegram' | 'slack' | 'discord' | 'teams' | 'lark' | 'ntfy' | 'rss'
+type Channel = 'email' | 'webhook' | 'telegram' | 'slack' | 'discord' | 'teams' | 'lark' | 'ntfy' | 'push' | 'rss'
 
 const props = defineProps<{
   label: string
@@ -29,6 +29,7 @@ const LOGOS: Record<Channel, string> = {
   teams: '/channels/teams.svg',
   lark: '/channels/lark.svg',
   ntfy: '/channels/ntfy.svg',
+  push: '/channels/push.svg',
   rss: '/channels/rss.svg',
 }
 
@@ -71,13 +72,17 @@ const switchTitle = computed(() => {
     >
       <input
         type="checkbox"
-        class="switch switch-sm switch-primary"
+        class="alert-way-checkbox"
         :checked="on && !paused"
-        :disabled="!on || busy"
+        :disabled="!on || busy || disabled"
         :aria-label="`Enable ${label} alerts`"
+        :aria-disabled="!on || busy || disabled || undefined"
         @click.stop
         @change="emit('pause', $event)"
       >
+      <span class="alert-way-toggle" aria-hidden="true">
+        <span class="alert-way-toggle-thumb" />
+      </span>
     </label>
   </div>
 </template>

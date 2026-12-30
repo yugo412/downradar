@@ -142,7 +142,13 @@ func run() error {
 		contactMailer = contact.New(sender, cfg.ContactEmail)
 
 		notifier = notify.New(st, sender, cfg.PublicURL, cfg.AlertSendInterval, log).
-			WithTelegram(cfg.TelegramAPIBase)
+			WithTelegram(cfg.TelegramAPIBase).
+			WithVAPID(cfg.VAPIDPublicKey, cfg.VAPIDPrivateKey, cfg.VAPIDSubject)
+		if notifier.PushEnabled() {
+			log.Info("web push is on", "subject", cfg.VAPIDSubject)
+		} else {
+			log.Warn("web push is off: VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY must both be set")
+		}
 		go notifier.Run(ctx)
 	} else {
 		log.Warn("mail is off: SMTP_ADDR is not set, so no email is sent, alerts cannot be subscribed to, the contact form is refused, and no account can be made from the site")
@@ -236,6 +242,10 @@ func run() error {
 			// it writes: a chat accepted but never sent is what the site refuses.
 			// The bot is the subscriber's, so nothing about it is configured here.
 			TelegramEnabled: cfg.SMTPAddr != "",
+			// Web Push needs the sender loop and stable VAPID keys. Missing keys
+			// leave the channel unoffered rather than failing at send time.
+			PushEnabled:   cfg.SMTPAddr != "" && notifier != nil && notifier.PushEnabled(),
+			PushPublicKey: cfg.VAPIDPublicKey,
 		}),
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       30 * time.Second,

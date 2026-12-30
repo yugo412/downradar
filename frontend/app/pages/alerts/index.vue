@@ -122,6 +122,7 @@ function watches(alert: AccountAlert) {
 // the page for its service, beside the field that holds it.
 const CHANNEL_LABELS: Record<string, string> = {
   email: 'Email',
+  push: 'Web Push',
   webhook: 'Webhook',
   telegram: 'Telegram',
   slack: 'Slack',

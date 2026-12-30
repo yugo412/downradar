@@ -109,6 +109,8 @@ useSeoMeta({
             <li>
               <strong class="font-semibold text-base-content">Install it as an app.</strong> DownRadar can be added to a home screen or desktop from
               the browser. The shell and public service pages you have opened stay available as saved copies offline, marked with when they were saved.
+              Web Push notifications can be turned on for a browser without an account for a whole
+              service, while a signed-in account can pick components and use multiple devices.
             </li>
             <li>
               <strong class="font-semibold text-base-content">Suggest a service.</strong> If something you use is missing, the search box offers

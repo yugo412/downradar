@@ -102,6 +102,9 @@ export default defineNuxtConfig({
       siteName: 'DownRadar',
       siteUrl: 'http://localhost:3000',
       githubRepo: '',
+      // Public half of the site's Web Push VAPID keypair. The private half is
+      // only ever read by the API process; an empty value keeps the button off.
+      vapidPublicKey: '',
       // Umami is self-hosted and cookieless. An empty id keeps the script out of
       // local development; production supplies the live id as an env variable.
       umamiWebsiteId: '',

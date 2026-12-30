@@ -1,5 +1,5 @@
 <script setup lang="ts">
-const updated = '30 December 2026, 08:00 UTC'
+const updated = '30 December 2026, 10:30 UTC'
 
 useSeoMeta({
   title: 'Privacy Policy',
@@ -33,6 +33,15 @@ useSeoMeta({
           <strong class="font-semibold text-base-content">Notification details:</strong> the notices sent to your
           account, which account received each one, and whether you have read
           it.
+        </li>
+        <li>
+          <strong class="font-semibold text-base-content">Push devices:</strong> when you turn on Web Push
+          notifications, the browser push endpoint, its encryption keys, a device
+          label and user agent, and the last delivery attempt or error. These are
+          tied to your account, or to the signed-out alert that browser is
+          watching, and are never shown to other users. They are removed when you
+          remove the device, when the push service reports it gone, or when the
+          account is deleted.
         </li>
         <li>
           <strong class="font-semibold text-base-content">Monitor details:</strong> the URLs a monitor owner adds, the owner account they
@@ -79,7 +88,10 @@ useSeoMeta({
         Signing out does not clear the public copies because they hold no private
         information, and you can remove them at any time by clearing this site's
         data in your browser. When a page comes from a saved copy, the site says it
-        may be out of date and checks for the current status when online.
+        may be out of date and checks for the current status when online. Web Push
+        notifications are delivered through your browser's push service; the
+        notification payload contains only the service name, status and page link,
+        and no private account data.
       </p>
     </section>
 
@@ -115,10 +127,13 @@ useSeoMeta({
         hosts it. If you sign in with or connect GitHub or Google, those
         providers take part in that flow. If you add an alert channel, the
         address, webhook or topic you give is used to deliver through Telegram,
-        Slack, Discord, Teams, Lark, an ntfy server or your own endpoint. Notification
-        content and read state stay inside the site and are not sent to a third
-        party. We do not sell or rent personal data, and we disclose it to
-        anyone else only when the law requires it.
+        Slack, Discord, Teams, Lark, an ntfy server or your own endpoint. If you
+        enable Web Push, the notification travels through the push service your
+        browser uses (for example Google, Mozilla or Apple), which receives the
+        device endpoint and delivery metadata; the payload is encrypted for that
+        device. Notification content and read state stay inside the site and are
+        not sent to a third party. We do not sell or rent personal data, and we
+        disclose it to anyone else only when the law requires it.
       </p>
     </section>
 
@@ -132,9 +147,11 @@ useSeoMeta({
         notification recipient rows with it. A notice that was sent to other
         people stays without your copy. A monitor is kept while it exists; removing
         it takes it off the site and stops its checks, and staff can delete it for
-        good with its history. Server logs are kept for as long as they
-        are useful for troubleshooting and security, then discarded. Copies in
-        backups may take a little longer to disappear.
+        good with its history. Push devices stay until you remove them, the push
+        service reports the endpoint as gone, or they are unused for 180 days;
+        deleting your account removes them too. Server logs are kept for as long as
+        they are useful for troubleshooting and security, then discarded. Copies
+        in backups may take a little longer to disappear.
       </p>
     </section>
 
@@ -146,8 +163,9 @@ useSeoMeta({
         change the password from
         <NuxtLink to="/account/password" class="font-medium text-primary hover:underline">the password page</NuxtLink>,
         pause or remove alerts from
-        <NuxtLink to="/alerts" class="font-medium text-primary hover:underline">the alerts page</NuxtLink>, and stop
-        any alert from the link in one of its messages. You can delete your
+        <NuxtLink to="/alerts" class="font-medium text-primary hover:underline">the alerts page</NuxtLink>,
+        remove push devices from any alert page's Web Push panel, and stop any
+        alert from the link in one of its messages. You can delete your
         account for good from your profile page. A status page you added stays in
         the catalogue without your name attached; a public monitor keeps your
         display name as attribution until it is removed. To ask for a copy,

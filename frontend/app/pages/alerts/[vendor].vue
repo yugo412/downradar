@@ -6,6 +6,7 @@ definePageMeta({ ssr: false })
 useSeoMeta({ title: 'Alert', robots: 'noindex, nofollow' })
 
 const { user } = useAuth()
+const { vapidPublicKey } = useRuntimeConfig().public
 
 // A visitor without an account can still ask for an email alert on the whole
 // service, or read the feed source; the backend already accepts that shape.
@@ -96,7 +97,7 @@ if (vendorError.value?.statusCode === 404) {
 // feed is the last one: it is not an alert the site keeps, so nothing about it
 // is saved, but it is offered beside the others because that is where somebody
 // looking for it will look.
-type Way = 'email' | 'webhook' | 'telegram' | 'slack' | 'discord' | 'teams' | 'lark' | 'ntfy' | 'rss'
+type Way = 'email' | 'webhook' | 'telegram' | 'slack' | 'discord' | 'teams' | 'lark' | 'ntfy' | 'push' | 'rss'
 
 function blankWebhook(): AlertWebhook {
   return { url: '', method: 'POST', headers: [], auth: 'standard', signed: false }
@@ -148,7 +149,7 @@ const webhookTab = ref<WebhookTab>('alert')
 // The panel that is open is part of the address, so a link to one opens it. The
 // hash is the way's own name: #email, #webhook, #telegram, #slack, #discord,
 // #teams, #lark, #ntfy, #rss.
-const ways = ['email', 'webhook', 'telegram', 'slack', 'discord', 'teams', 'lark', 'ntfy', 'rss'] as const
+const ways = ['email', 'push', 'webhook', 'telegram', 'slack', 'discord', 'teams', 'lark', 'ntfy', 'rss'] as const
 
 function isWay(value: string): value is Way {
   return (ways as readonly string[]).includes(value)
@@ -199,6 +200,14 @@ const larkSecret = ref('')
 const NTFY_DEFAULT_URL = 'https://ntfy.sh/'
 const ntfyURL = ref(NTFY_DEFAULT_URL)
 const ntfyToken = ref('')
+
+// Web Push is a switch on this alert. The devices themselves belong to the
+// account and are managed by PushDevices in the panel.
+const pushAlertOn = ref(false)
+const guestPushToken = ref('')
+import type { BrowserPushSubscription } from '~/utils/push'
+const guestSubscription = ref<BrowserPushSubscription | null>(null)
+const guestPushSaved = ref(false)
 
 // Trying the chat, and what the chat service answered. It is a message like a
 // delivery, so what comes back is whether it arrived rather than a body.
@@ -266,6 +275,7 @@ const ntfyOn = computed(() => ntfyAddress.value !== '')
 const anyWay = computed(
   () =>
     emailsOn.value ||
+    pushAlertOn.value ||
     callsOn.value ||
     chatsOn.value ||
     slackOn.value ||
@@ -281,6 +291,7 @@ const channelRows = computed<
 >(() => {
   const rows = [
     { way: 'email', label: 'Email', icon: 'email', on: savedEmail.value !== '', paused: emailPaused.value },
+    { way: 'push', label: 'Web Push', icon: 'push', on: pushConfigured.value, paused: pushPaused.value },
     { way: 'webhook', label: 'Webhook', icon: 'webhook', on: savedWebhook.value !== '', paused: webhookPaused.value },
     { way: 'telegram', label: 'Telegram', icon: 'telegram', on: savedTelegram.value !== '', paused: telegramPaused.value },
     { way: 'slack', label: 'Slack', icon: 'slack', on: savedSlack.value !== '', paused: slackPaused.value },
@@ -291,7 +302,7 @@ const channelRows = computed<
   ] as { way: Way; label: string; icon: Way; on: boolean; paused: boolean }[]
   return rows.map((row) => ({
     ...row,
-    disabled: isGuest.value && row.way !== 'email',
+    disabled: isGuest.value && row.way !== 'email' && row.way !== 'push',
   }))
 })
 
@@ -459,6 +470,7 @@ function normalizeNtfyURL() {
 const nothingToTellAbout = computed(
   () =>
     (emailsOn.value ||
+      pushAlertOn.value ||
       chatsOn.value ||
       slackOn.value ||
       discordOn.value ||
@@ -469,10 +481,15 @@ const nothingToTellAbout = computed(
     picked.value.length === 0,
 )
 
+const guestPushNeedsDevice = computed(
+  () => isGuest.value && pushAlertOn.value && !guestSubscription.value && !guestPushToken.value,
+)
+
 const saveDisabled = computed(
   () =>
     busy.value ||
     nothingToTellAbout.value ||
+    guestPushNeedsDevice.value ||
     (!anyWay.value && !state.value?.subscribed) ||
     !!hookProblem.value ||
     !!slackProblem.value ||
@@ -484,10 +501,11 @@ const saveDisabled = computed(
 
 const saveHint = computed(() => {
   if (nothingToTellAbout.value) return 'pick at least one thing to be told about.'
+  if (guestPushNeedsDevice.value) return 'turn on Web Push for this browser first.'
   if (!anyWay.value && !state.value?.subscribed) {
     return isGuest.value
-      ? 'an alert needs an email address.'
-      : 'an alert needs an address, a webhook, a chat, a Slack channel, a Discord channel, a Teams channel, a Lark group or an ntfy topic to arrive on.'
+      ? 'an alert needs an email address or browser push.'
+      : 'an alert needs an address, web push, a webhook, a chat, a Slack channel, a Discord channel, a Teams channel, a Lark group or an ntfy topic to arrive on.'
   }
   return ''
 })
@@ -505,6 +523,10 @@ const discordChannel = computed(() => String(state.value?.discordChannel ?? ''))
 const savedTeams = computed(() => String(state.value?.teams ?? ''))
 const savedLark = computed(() => String(state.value?.lark ?? ''))
 const savedNtfy = computed(() => String(state.value?.ntfy ?? ''))
+const savedPush = computed(() => state.value?.push === true)
+const pushPaused = computed(() => state.value?.pushPaused === true)
+const pushPublicKeyValue = computed(() => state.value?.pushPublicKey || vapidPublicKey)
+const pushEnabledValue = computed(() => state.value?.pushEnabled === true)
 const emailPaused = computed(() => state.value?.emailPaused === true)
 const webhookPaused = computed(() => state.value?.webhookPaused === true)
 const telegramPaused = computed(() => state.value?.telegramPaused === true)
@@ -518,6 +540,9 @@ const larkDelivery = computed(() =>
 )
 const ntfyDelivery = computed(() =>
   (state.value?.channelStatus ?? []).find((status) => status.kind === 'ntfy'),
+)
+const pushDelivery = computed(() =>
+  (state.value?.channelStatus ?? []).find((status) => status.kind === 'push'),
 )
 
 // A token belongs to the topic it was saved for, so changing the topic clears
@@ -554,6 +579,7 @@ const nothingArriving = computed(() => {
     { set: savedTeams.value !== '', paused: teamsPaused.value },
     { set: savedLark.value !== '', paused: larkPaused.value },
     { set: savedNtfy.value !== '', paused: ntfyPaused.value },
+    { set: savedPush.value, paused: pushPaused.value },
   ].filter((way) => way.set)
   return state.value?.subscribed === true && ways.length > 0 && ways.every((way) => way.paused)
 })
@@ -633,6 +659,124 @@ const sample = computed(() => {
   )
 })
 
+const pushDevicesRef = ref<InstanceType<typeof PushDevices> | null>(null)
+// One source of truth for the Web Push channel state: the signed-in state comes
+// from the saved alert, while a guest's pending alert uses pushAlertOn until it
+// is saved. Both the sidebar switch and the panel toggle read and write this.
+const pushPanelOn = computed(() => pushAlertOn.value)
+const pushPanelPaused = computed(() => (isGuest.value ? false : pushPaused.value))
+// Configured means the channel exists for this alert (saved or held for a
+// pending guest save); only then is the sidebar switch interactive, like Email.
+const pushConfigured = computed(() =>
+  isGuest.value
+    ? Boolean(guestPushToken.value || state.value?.push === true || pushAlertOn.value)
+    : savedPush.value,
+)
+const pushBusy = ref(false)
+
+function setPushLocal(on: boolean) {
+  pushAlertOn.value = on
+  const current = state.value
+  if (current && current.push === true) {
+    current.pushPaused = !on
+  }
+}
+
+async function savePushState(on: boolean) {
+  if (!state.value) return
+  if (isGuest.value) {
+    if (!guestPushToken.value) {
+      pushAlertOn.value = on
+      return
+    }
+    await $fetch(`/api/v1/alerts/${encodeURIComponent(guestPushToken.value)}`, {
+      method: 'PATCH',
+      body: { paused: !on },
+    })
+    pushAlertOn.value = on
+    state.value.push = true
+    state.value.pushPaused = !on
+    return
+  }
+  if (state.value.push === true) {
+    await $fetch(`/api/v1/vendors/${slug.value}/alerts/pause`, {
+      method: 'POST',
+      body: { kind: 'push', paused: !on },
+    })
+    state.value.pushPaused = !on
+    return
+  }
+  if (on && state.value.subscribed) {
+    // The alert exists with other channels; saving writes the new push channel.
+    await save()
+  }
+}
+
+// One handler for the sidebar switch and the panel switch. Turning push on asks
+// for notification permission and subscribes this browser in the same click;
+// turning it off pauses the channel and leaves the browser device registered so
+// the switch can be turned back on without another permission prompt.
+async function togglePush(on: boolean) {
+  if (pushBusy.value || pausing.value) return
+  const effective = pushConfigured.value && !pushPaused.value
+  if (effective === on) return
+  error.value = ''
+
+  if (on) {
+    pushBusy.value = true
+    pausing.value = 'push'
+    try {
+      if (pushDevicesRef.value) {
+        const ok = await pushDevicesRef.value.requestEnable()
+        if (!ok) return
+      }
+      setPushLocal(true)
+      await savePushState(true)
+    } catch (err) {
+      error.value = apiError(err)
+    } finally {
+      pausing.value = ''
+      pushBusy.value = false
+    }
+    return
+  }
+
+  pausing.value = 'push'
+  pushBusy.value = true
+  try {
+    if (isGuest.value && !guestPushToken.value && pushDevicesRef.value) {
+      await pushDevicesRef.value.turnOff()
+    }
+    setPushLocal(false)
+    await savePushState(false)
+  } catch (err) {
+    error.value = apiError(err)
+  } finally {
+    pausing.value = ''
+    pushBusy.value = false
+  }
+}
+
+function clearGuestPush() {
+  guestPushToken.value = ''
+  guestSubscription.value = null
+  pushAlertOn.value = false
+  if (state.value) {
+    state.value.push = false
+    state.value.pushPaused = false
+  }
+  try {
+    window.localStorage.removeItem(`dr_push_token_${slug.value}`)
+  } catch {
+    // Storage may be unavailable in a private window.
+  }
+}
+
+function onPushSubscription(payload: BrowserPushSubscription | null) {
+  guestSubscription.value = payload
+  if (isGuest.value && payload && !guestPushToken.value) pushAlertOn.value = true
+}
+
 onMounted(async () => {
   await load()
   void loadSiblings()
@@ -660,10 +804,23 @@ onMounted(async () => {
 })
 
 async function load() {
-  // A guest has no saved alert to read back; the address is the whole alert.
+  // A guest has no account; the address and an optional push token identify the
+  // alert. The public read still says whether Web Push is available.
   if (isGuest.value) {
-    state.value = null
-    loading.value = false
+    try {
+      const stored = window.localStorage.getItem(`dr_push_token_${slug.value}`) || ''
+      if (stored) guestPushToken.value = stored
+      const query = guestPushToken.value ? `?token=${encodeURIComponent(guestPushToken.value)}` : ''
+      const res = await $fetch<AlertState>(`/api/v1/vendors/${slug.value}/alert${query}`)
+      state.value = res
+      email.value = res.subscribed ? res.email ?? '' : ''
+      pushAlertOn.value = res.subscribed ? res.push === true && res.pushPaused !== true : false
+      guestPushSaved.value = res.push === true
+    } catch {
+      state.value = null
+    } finally {
+      loading.value = false
+    }
     return
   }
 
@@ -689,6 +846,7 @@ async function load() {
     larkSecret.value = res.subscribed ? res.larkSecret ?? '' : ''
     ntfyURL.value = res.subscribed ? res.ntfy || NTFY_DEFAULT_URL : NTFY_DEFAULT_URL
     ntfyToken.value = res.subscribed ? res.ntfyToken ?? '' : ''
+    pushAlertOn.value = res.subscribed ? res.push === true && res.pushPaused !== true : false
     testAnswer.value = null
     slackAnswer.value = null
     discordAnswer.value = null
@@ -710,6 +868,7 @@ async function load() {
     if (res.teams) setWays.push('teams')
     if (res.lark) setWays.push('lark')
     if (res.ntfy) setWays.push('ntfy')
+    if (res.push) setWays.push('push')
     if (res.subscribed && setWays.length === 1) {
       const only = setWays[0]
       if (only) way.value = only
@@ -938,10 +1097,18 @@ async function disconnectDiscord() {
 // generateSecret asks for a fresh signing secret in the same save, which is the
 // only way one is made.
 function alertBody(generateSecret = false) {
-  // A guest subscription is the email address on the whole service; sending
-  // empty channel objects would read as naming those channels and be refused.
+  // A guest subscription is the email address and/or browser push on the whole
+  // service; sending empty channel objects would read as naming those channels
+  // and be refused. Components are never sent by a guest.
   if (isGuest.value) {
-    return { email: email.value.trim(), wholeService: true }
+    const body: Record<string, unknown> = {
+      email: email.value.trim(),
+      push: pushAlertOn.value,
+      wholeService: true,
+    }
+    if (guestPushToken.value) body.pushToken = guestPushToken.value
+    if (pushAlertOn.value && guestSubscription.value) body.pushSubscription = guestSubscription.value
+    return body
   }
 
   return {
@@ -961,12 +1128,13 @@ function alertBody(generateSecret = false) {
     teams: { url: teamsURL.value.trim() },
     lark: { url: larkURL.value.trim(), secret: larkSecret.value.trim() },
     ntfy: { url: ntfyAddress.value, accessToken: ntfyToken.value.trim() },
+    push: pushAlertOn.value,
     wholeService: whole.value,
     components: picked.value,
   }
 }
 
-type SaveAnswer = { status: string; webhookSecret?: string }
+type SaveAnswer = { status: string; webhookSecret?: string; pushToken?: string }
 
 async function save() {
   if (
@@ -992,11 +1160,21 @@ async function save() {
   saved.value = false
 
   try {
-    await $fetch<SaveAnswer>(`/api/v1/vendors/${slug.value}/alerts`, {
+    const res = await $fetch<SaveAnswer>(`/api/v1/vendors/${slug.value}/alerts`, {
       method: 'POST',
       body: alertBody(),
     })
-    if (!isGuest.value) await load()
+    if (isGuest.value) {
+      if (res.pushToken) {
+        guestPushToken.value = res.pushToken
+        window.localStorage.setItem(`dr_push_token_${slug.value}`, res.pushToken)
+      } else if (!pushAlertOn.value) {
+        clearGuestPush()
+      }
+      await load()
+    } else {
+      await load()
+    }
     saved.value = true
   } catch (err) {
     error.value = apiError(err)
@@ -1322,6 +1500,7 @@ async function refreshCalls() {
 </script>
 
 <template>
+  <ClientOnly>
   <div>
     <div class="border-b border-base-300/70 bg-base-100/65">
       <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
@@ -1458,14 +1637,14 @@ async function refreshCalls() {
             class="mt-3 text-sm leading-relaxed text-base-content/55 sm:pl-[4.5rem]"
           >
             <template v-if="isGuest">
-              One alert per service, delivered by email. Sign in to add webhook, Telegram, Slack,
-              Discord, Teams, Lark or ntfy channels and pick components. RSS and JSON feeds are
-              public and need no account.
+              One alert per service, delivered by email. Sign in to add web push, webhook, Telegram,
+              Slack, Discord, Teams, Lark or ntfy channels and pick components. RSS and JSON feeds
+              are public and need no account.
             </template>
             <template v-else>
-              One alert per service, delivered by email, webhook, Telegram, Slack, Discord, Teams,
-              Lark, ntfy or a mix of them. Email, Telegram, Slack, Discord, Teams, Lark and ntfy report
-              on what you pick; a webhook always carries the whole service.
+              One alert per service, delivered by email, web push, webhook, Telegram, Slack, Discord,
+              Teams, Lark, ntfy or a mix of them. Email, web push, Telegram, Slack, Discord, Teams,
+              Lark and ntfy report on what you pick; a webhook always carries the whole service.
             </template>
           </p>
         </div>
@@ -1519,18 +1698,12 @@ async function refreshCalls() {
                         :busy="pausing === row.way"
                         :disabled="row.disabled"
                         @select="selectWay(row.way)"
-                        @pause="setPaused(row.way, $event)"
+                        @pause="row.way === 'push' ? togglePush($event.target.checked) : setPaused(row.way, $event)"
                       />
-                      <template v-if="isGuest && row.way === 'email'">
-                        <AlertRssRow :active="way === 'rss'" @select="selectWay('rss')" />
-                        <div class="my-1 h-px bg-base-300/60" />
-                      </template>
                     </template>
 
-                    <template v-if="!isGuest">
-                      <div class="my-1 h-px bg-base-300/60" />
-                      <AlertRssRow :active="way === 'rss'" @select="selectWay('rss')" />
-                    </template>
+                    <div class="my-1 h-px bg-base-300/60" />
+                    <AlertRssRow :active="way === 'rss'" @select="selectWay('rss')" />
                   </nav>
 
                   <div
@@ -1539,7 +1712,7 @@ async function refreshCalls() {
                     <p class="flex items-start gap-2">
                       <AppIcon name="info" class="mt-0.5 size-3.5 shrink-0 text-primary" />
                       <span v-if="isGuest">
-                        Guests can subscribe by email or follow the RSS feed.
+                        Guests can subscribe by email or browser push, or follow the RSS feed.
                         <NuxtLink :to="signInLink" class="font-semibold text-primary hover:underline">
                           Sign in
                         </NuxtLink>
@@ -1651,6 +1824,84 @@ async function refreshCalls() {
                         The changes to this alert have been saved.
                       </template>
                     </AlertBox>
+                  </div>
+
+                  <!-- PUSH -->
+                  <div
+                    id="push"
+                    v-show="way === 'push'"
+                    class="alert-panel"
+                    role="tabpanel"
+                    aria-labelledby="tab-push"
+                  >
+                    <AlertWayHead
+                      title="Web Push"
+                      :on="pushConfigured"
+                      :paused="pushPaused"
+                    >
+                      A browser notification on your phone or desktop whenever one of the things
+                      you pick changes, in either direction, even when DownRadar is closed.
+                    </AlertWayHead>
+
+                    <PushDevices
+                      ref="pushDevicesRef"
+                      :push="pushPanelOn"
+                      :enabled="pushEnabledValue"
+                      :public-key="pushPublicKeyValue"
+                      :slug="slug"
+                      :guest="isGuest"
+                      :token="guestPushToken"
+                      :disabled="pushBusy || pausing === 'push'"
+                      @update:push="togglePush"
+                      @subscription="onPushSubscription"
+                      @cleared="clearGuestPush"
+                    />
+
+                    <div class="mt-4 overflow-hidden rounded-xl border border-base-300/70">
+                      <div
+                        class="flex flex-wrap items-center justify-between gap-2 border-b border-base-300/70 bg-base-200/40 px-4 py-3"
+                      >
+                        <span class="text-sm font-semibold">What to push about</span>
+                        <StatusBadge :status="vendor.status" />
+                      </div>
+                      <div class="p-3">
+                        <AlertTargets
+                          v-model:whole="whole"
+                          v-model:picked="picked"
+                          :slug="slug"
+                          :name="displayName"
+                          :status="vendor.status"
+                          :components="vendor.componentsList ?? []"
+                          :guest="isGuest"
+                        />
+                      </div>
+                    </div>
+
+                    <div
+                      v-if="pushDelivery?.attemptAt"
+                      class="mt-3 rounded-xl border border-base-300/80 bg-base-200/50 p-3"
+                    >
+                      <template v-if="pushDelivery.error">
+                        <p class="text-sm font-medium text-error">
+                          Last delivery failed <LiveAgo :at="pushDelivery.attemptAt" />
+                        </p>
+                        <p class="mt-1 text-xs break-words text-error">
+                          {{ errorSentence(pushDelivery.error) }}
+                        </p>
+                      </template>
+                      <p v-else class="flex items-center gap-1 text-sm">
+                        <span class="font-medium text-success">Last delivered</span>
+                        <LiveAgo :at="pushDelivery.successAt ?? pushDelivery.attemptAt" />
+                      </p>
+                    </div>
+
+                    <AlertSaveBar
+                      :busy="busy"
+                      :saved="saved"
+                      :disabled="saveDisabled"
+                      :hint="saveHint"
+                      @save="save"
+                    />
                   </div>
 
                   <!-- WEBHOOK -->
@@ -3088,4 +3339,5 @@ webhook-signature: v1,g0hM9SsE+OTPJTGt/tmIKtSyZlE3uFJELVlNIOLJ1OE=</pre>
       @close="closeSecret"
     />
   </div>
+  </ClientOnly>
 </template>

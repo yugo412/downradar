@@ -33,6 +33,7 @@ const (
 	ChannelLark     = "lark"
 	ChannelNtfy     = "ntfy"
 	ChannelTeams    = "teams"
+	ChannelPush     = "push"
 )
 
 // The two kinds of webhook call that are written down: one the sender made for a
@@ -93,14 +94,17 @@ type AlertView struct {
 	// Whether a way that is set up is quiet. A way can be paused on its own,
 	// which is how one of them is stopped without taking its address or its URL
 	// away, so a page that offers to do that needs both.
-	EmailPaused    bool `json:"emailPaused"`
-	WebhookPaused  bool `json:"webhookPaused"`
-	TelegramPaused bool `json:"telegramPaused"`
-	SlackPaused    bool `json:"slackPaused"`
-	DiscordPaused  bool `json:"discordPaused"`
-	LarkPaused     bool `json:"larkPaused"`
-	NtfyPaused     bool `json:"ntfyPaused"`
-	TeamsPaused    bool `json:"teamsPaused"`
+	EmailPaused    bool   `json:"emailPaused"`
+	WebhookPaused  bool   `json:"webhookPaused"`
+	TelegramPaused bool   `json:"telegramPaused"`
+	SlackPaused    bool   `json:"slackPaused"`
+	DiscordPaused  bool   `json:"discordPaused"`
+	LarkPaused     bool   `json:"larkPaused"`
+	NtfyPaused     bool   `json:"ntfyPaused"`
+	TeamsPaused    bool   `json:"teamsPaused"`
+	PushPaused     bool   `json:"pushPaused"`
+	Push           bool   `json:"push"`
+	PushToken      string `json:"-"`
 
 	// Telegram is the chat a message goes to and Kind the channel a view is about.
 	// TelegramBot is the subscriber's own bot, never handed back. Slack, Discord,
@@ -218,9 +222,35 @@ func (s *Store) UserAlerts(ctx context.Context, userID int64) ([]AlertView, erro
 			&v.Channels); err != nil {
 			return nil, fmt.Errorf("alerts: scan list: %w", err)
 		}
+		v.Channels = orderChannelKinds(v.Channels)
 		out = append(out, v)
 	}
 	return out, rows.Err()
+}
+
+// orderChannelKinds keeps Web Push directly below Email wherever an alert lists
+// the ways it arrives; the remaining kinds stay in the database's order.
+func orderChannelKinds(kinds []string) []string {
+	if len(kinds) < 2 {
+		return kinds
+	}
+	rank := func(kind string) int {
+		switch kind {
+		case ChannelEmail:
+			return 0
+		case ChannelPush:
+			return 1
+		default:
+			return 2
+		}
+	}
+	out := append([]string(nil), kinds...)
+	for i := 1; i < len(out); i++ {
+		for j := i; j > 0 && rank(out[j]) < rank(out[j-1]); j-- {
+			out[j], out[j-1] = out[j-1], out[j]
+		}
+	}
+	return out
 }
 
 // StaffAlerts is every subscription, whether it belongs to an account or was
@@ -281,6 +311,7 @@ func (s *Store) StaffAlerts(ctx context.Context) ([]StaffAlertView, error) {
 			&v.SubscriberName, &v.SubscriberEmail, &v.Guest); err != nil {
 			return nil, fmt.Errorf("alerts: scan staff list: %w", err)
 		}
+		v.Channels = orderChannelKinds(v.Channels)
 		out = append(out, v)
 	}
 	return out, rows.Err()
@@ -706,6 +737,15 @@ type AlertChange struct {
 	Ntfy      *AlertNtfy
 	NtfyToken string
 
+	// Push turns Web Push on or off for this alert. The devices themselves are
+	// registered on the account from the alert page and kept in push_subscriptions,
+	// so one push channel can deliver to every device the subscriber owns.
+	Push      *bool
+	PushToken string
+	// PushDevice is the browser subscription being added for a guest alert. An
+	// account's devices are registered separately through its own device list.
+	PushDevice *PushSubscriptionInput
+
 	// Targets is what the ways that report on a pick send about: the vendor's own
 	// status, the components of it that were picked, or both.
 	Targets AlertTargets
@@ -795,6 +835,13 @@ func (s *Store) UserWatchesService(ctx context.Context, userID, serviceID int64)
 	return watching, nil
 }
 
+// SubscribeResult is what a save hands back to the page: the signing secret a
+// webhook asked for and the token a guest push channel uses to manage devices.
+type SubscribeResult struct {
+	WebhookSecret string
+	PushToken     string
+}
+
 // SubscribeAlert records what somebody wants to hear about one vendor; asking
 // again replaces ways and targets, drops their waiting messages, keeps tokens
 // and clears a pause. The account's row wins, and a user id is kept only if given.
@@ -807,97 +854,122 @@ func (s *Store) SubscribeAlert(ctx context.Context, serviceID int64, userID *int
 // part of it. The secret is returned once and never again.
 func (s *Store) SubscribeAlertWithSecret(ctx context.Context, serviceID int64, userID *int64, change AlertChange) (string, error) {
 	change.WebhookNewSecret = true
+	result, err := s.subscribeAlert(ctx, serviceID, userID, change)
+	return result.WebhookSecret, err
+}
+
+// SubscribeAlertResult is the same save returning everything the page may need.
+func (s *Store) SubscribeAlertResult(ctx context.Context, serviceID int64, userID *int64, change AlertChange) (SubscribeResult, error) {
 	return s.subscribeAlert(ctx, serviceID, userID, change)
 }
 
-// subscribeAlert is the save both of those are: one transaction, so a secret is
-// never left on a webhook the save did not finish writing.
-func (s *Store) subscribeAlert(ctx context.Context, serviceID int64, userID *int64, change AlertChange) (string, error) {
+// subscribeAlert is the save all of those are: one transaction, so a secret is
+// never left on a webhook or a device on a channel the save did not finish writing.
+func (s *Store) subscribeAlert(ctx context.Context, serviceID int64, userID *int64, change AlertChange) (SubscribeResult, error) {
+	var result SubscribeResult
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
-		return "", fmt.Errorf("alerts: begin tx: %w", err)
+		return result, fmt.Errorf("alerts: begin tx: %w", err)
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 
-	subscriptionID, err := alertSubscription(ctx, tx, serviceID, userID, change.Email)
+	pushEndpoint := ""
+	if change.PushDevice != nil {
+		pushEndpoint = change.PushDevice.Endpoint
+	}
+	subscriptionID, err := alertSubscription(ctx, tx, serviceID, userID, change.Email, pushEndpoint)
 	switch {
 	case err == nil:
 		if _, err := tx.Exec(ctx, `
 			update alert_subscriptions
 			set user_id = coalesce($2, user_id), updated_at = now()
 			where id = $1`, subscriptionID, userID); err != nil {
-			return "", fmt.Errorf("alerts: subscribe on service %d: %w", serviceID, err)
+			return result, fmt.Errorf("alerts: subscribe on service %d: %w", serviceID, err)
 		}
 
 	case errors.Is(err, pgx.ErrNoRows):
 		if err := tx.QueryRow(ctx,
 			`insert into alert_subscriptions (user_id, service_id) values ($1, $2) returning id`,
 			userID, serviceID).Scan(&subscriptionID); err != nil {
-			return "", fmt.Errorf("alerts: subscribe on service %d: %w", serviceID, err)
+			return result, fmt.Errorf("alerts: subscribe on service %d: %w", serviceID, err)
 		}
 
 	default:
-		return "", fmt.Errorf("alerts: subscribe on service %d: %w", serviceID, err)
+		return result, fmt.Errorf("alerts: subscribe on service %d: %w", serviceID, err)
 	}
 
 	if change.Email != nil {
 		if err := saveEmailChannel(ctx, tx, subscriptionID, *change.Email, change.EmailToken); err != nil {
-			return "", fmt.Errorf("alerts: subscribe on service %d: %w", serviceID, err)
+			return result, fmt.Errorf("alerts: subscribe on service %d: %w", serviceID, err)
 		}
 	}
-	secret := ""
 	if change.Webhook != nil {
-		secret, err = s.saveWebhookChannel(ctx, tx, subscriptionID, *change.Webhook,
+		secret, err := s.saveWebhookChannel(ctx, tx, subscriptionID, *change.Webhook,
 			change.WebhookToken, change.WebhookNewSecret)
 		if err != nil {
-			return "", fmt.Errorf("alerts: subscribe on service %d: %w", serviceID, err)
+			return result, fmt.Errorf("alerts: subscribe on service %d: %w", serviceID, err)
 		}
+		result.WebhookSecret = secret
 	}
 	if change.Telegram != nil {
 		if err := s.saveTelegramChannel(ctx, tx, subscriptionID, *change.Telegram, change.TelegramToken); err != nil {
-			return "", fmt.Errorf("alerts: subscribe on service %d: %w", serviceID, err)
+			return result, fmt.Errorf("alerts: subscribe on service %d: %w", serviceID, err)
 		}
 	}
 	if change.Slack != nil {
 		if err := s.saveSlackChannel(ctx, tx, subscriptionID, *change.Slack, change.SlackToken); err != nil {
-			return "", fmt.Errorf("alerts: subscribe on service %d: %w", serviceID, err)
+			return result, fmt.Errorf("alerts: subscribe on service %d: %w", serviceID, err)
 		}
 	}
 	if change.Discord != nil {
 		if err := s.saveDiscordChannel(ctx, tx, subscriptionID, *change.Discord, change.DiscordToken); err != nil {
-			return "", fmt.Errorf("alerts: subscribe on service %d: %w", serviceID, err)
+			return result, fmt.Errorf("alerts: subscribe on service %d: %w", serviceID, err)
 		}
 	}
 	if change.Lark != nil {
 		if err := s.saveLarkChannel(ctx, tx, subscriptionID, *change.Lark, change.LarkToken); err != nil {
-			return "", fmt.Errorf("alerts: subscribe on service %d: %w", serviceID, err)
+			return result, fmt.Errorf("alerts: subscribe on service %d: %w", serviceID, err)
 		}
 	}
 	if change.Ntfy != nil {
 		if err := s.saveNtfyChannel(ctx, tx, subscriptionID, *change.Ntfy, change.NtfyToken); err != nil {
-			return "", fmt.Errorf("alerts: subscribe on service %d: %w", serviceID, err)
+			return result, fmt.Errorf("alerts: subscribe on service %d: %w", serviceID, err)
 		}
 	}
 	if change.Teams != nil {
 		if err := s.saveTeamsChannel(ctx, tx, subscriptionID, *change.Teams, change.TeamsToken); err != nil {
-			return "", fmt.Errorf("alerts: subscribe on service %d: %w", serviceID, err)
+			return result, fmt.Errorf("alerts: subscribe on service %d: %w", serviceID, err)
+		}
+	}
+	if change.Push != nil {
+		channelID, token, err := savePushChannel(ctx, tx, subscriptionID, *change.Push, change.PushToken)
+		if err != nil {
+			return result, fmt.Errorf("alerts: subscribe on service %d: %w", serviceID, err)
+		}
+		if *change.Push {
+			result.PushToken = token
+			if userID == nil && change.PushDevice != nil {
+				if _, err := registerChannelPushSubscriptionTx(ctx, tx, channelID, *change.PushDevice); err != nil {
+					return result, fmt.Errorf("alerts: register guest push device: %w", err)
+				}
+			}
 		}
 	}
 
 	if err := setAlertTargets(ctx, tx, subscriptionID, serviceID, change.Targets); err != nil {
-		return "", fmt.Errorf("alerts: subscribe on service %d: %w", serviceID, err)
+		return result, fmt.Errorf("alerts: subscribe on service %d: %w", serviceID, err)
 	}
 
 	if err := tx.Commit(ctx); err != nil {
-		return "", fmt.Errorf("alerts: subscribe commit: %w", err)
+		return result, fmt.Errorf("alerts: subscribe commit: %w", err)
 	}
-	return secret, nil
+	return result, nil
 }
 
 // alertSubscription is the row a save belongs on: the account's alert on this
 // vendor if there is one, otherwise the address's. Both count whatever their
 // channels are doing, because a paused or stopped way is still being changed.
-func alertSubscription(ctx context.Context, tx pgx.Tx, serviceID int64, userID *int64, email *string) (int64, error) {
+func alertSubscription(ctx context.Context, tx pgx.Tx, serviceID int64, userID *int64, email *string, pushEndpoint string) (int64, error) {
 	address := ""
 	if email != nil {
 		address = *email
@@ -911,9 +983,14 @@ func alertSubscription(ctx context.Context, tx pgx.Tx, serviceID int64, userID *
 		  and ((a.user_id is not null and a.user_id = $2)
 		       or ($3 <> '' and exists (
 				select 1 from alert_channels c
-				where c.subscription_id = a.id and c.kind = 'email' and c.address = $3)))
+				where c.subscription_id = a.id and c.kind = 'email' and c.address = $3))
+		       or ($4 <> '' and exists (
+				select 1 from alert_channels c
+				join push_subscriptions ps on ps.channel_id = c.id
+				where c.subscription_id = a.id and c.kind = 'push'
+				  and c.unsubscribed_at is null and ps.endpoint = $4)))
 		order by (a.user_id is not null and a.user_id = $2) desc, a.id
-		limit 1`, serviceID, userID, address).Scan(&id)
+		limit 1`, serviceID, userID, address, pushEndpoint).Scan(&id)
 	if err != nil {
 		return 0, err
 	}
@@ -956,6 +1033,43 @@ func saveEmailChannel(ctx context.Context, tx pgx.Tx, subscriptionID int64, addr
 		return dropChannelsApartFrom(ctx, tx, subscriptionID, ChannelEmail, channelID)
 	}
 	return nil
+}
+
+// savePushChannel turns the subscription's Web Push way on or off and returns
+// the channel row and its token. The channel is only a switch: every device is a
+// row in push_subscriptions tied to the account or to this guest channel.
+func savePushChannel(ctx context.Context, tx pgx.Tx, subscriptionID int64, enabled bool, token string) (int64, string, error) {
+	if !enabled {
+		return 0, "", stopChannels(ctx, tx, subscriptionID, ChannelPush)
+	}
+
+	var channelID int64
+	var channelToken string
+	err := tx.QueryRow(ctx, `
+		select id, token from alert_channels
+		where subscription_id = $1 and kind = 'push'
+		order by (unsubscribed_at is null) desc, id
+		limit 1`, subscriptionID).Scan(&channelID, &channelToken)
+	switch {
+	case errors.Is(err, pgx.ErrNoRows):
+		if err := tx.QueryRow(ctx, `
+			insert into alert_channels (subscription_id, kind, address, token)
+			values ($1, 'push', 'webpush', $2)
+			returning id`, subscriptionID, token).Scan(&channelID); err != nil {
+			return 0, "", fmt.Errorf("add the push way: %w", err)
+		}
+		return channelID, token, nil
+	case err != nil:
+		return 0, "", fmt.Errorf("read the push way: %w", err)
+	default:
+		if _, err := tx.Exec(ctx, `
+			update alert_channels
+			set unsubscribed_at = null, updated_at = now()
+			where id = $1`, channelID); err != nil {
+			return 0, "", fmt.Errorf("update the push way: %w", err)
+		}
+		return channelID, channelToken, dropChannelsApartFrom(ctx, tx, subscriptionID, ChannelPush, channelID)
+	}
 }
 
 // webhookChannel is the subscription's webhook row as it is now: where it calls,
@@ -1752,7 +1866,7 @@ func setAlertTargets(ctx context.Context, tx pgx.Tx, subscriptionID, serviceID i
 	if _, err := tx.Exec(ctx, `
 		delete from alert_deliveries d
 		using alert_channels c
-		where c.subscription_id = $1 and c.kind in ('email', 'telegram')
+		where c.subscription_id = $1 and c.kind in ('email', 'telegram', 'push')
 		  and d.channel_id = c.id
 		  and d.sent_at is null
 		  and (($2 = false and d.component_id is null)
@@ -1931,7 +2045,8 @@ func (s *Store) UserAlert(ctx context.Context, userID, serviceID int64) (*AlertV
 		       coalesce(ch.ntfy_address, ''), coalesce(ch.ntfy_settings, '{}'::jsonb),
 		       coalesce(ch.teams_address, ''),
 		       ch.email_paused, ch.webhook_paused, ch.telegram_paused, ch.slack_paused,
-		       ch.discord_paused, ch.lark_paused, ch.ntfy_paused, ch.teams_paused
+		       ch.discord_paused, ch.lark_paused, ch.ntfy_paused, ch.teams_paused,
+		       ch.push, ch.push_paused
 		from alert_subscriptions a
 		join services v on v.id = a.service_id
 		left join lateral (
@@ -1991,7 +2106,10 @@ func (s *Store) UserAlert(ctx context.Context, userID, serviceID int64) (*AlertV
 			       count(*) filter (where c.kind = 'ntfy' and c.unsubscribed_at is null
 			                          and c.paused_at is not null) > 0 as ntfy_paused,
 			       count(*) filter (where c.kind = 'teams' and c.unsubscribed_at is null
-			                          and c.paused_at is not null) > 0 as teams_paused
+			                          and c.paused_at is not null) > 0 as teams_paused,
+			       count(*) filter (where c.kind = 'push' and c.unsubscribed_at is null) > 0 as push,
+			       count(*) filter (where c.kind = 'push' and c.unsubscribed_at is null
+			                          and c.paused_at is not null) > 0 as push_paused
 			from alert_channels c
 			where c.subscription_id = a.id
 		) ch on true
@@ -2014,7 +2132,8 @@ func (s *Store) UserAlert(ctx context.Context, userID, serviceID int64) (*AlertV
 		&view.Ntfy, &ntfyRaw,
 		&view.Teams,
 		&view.EmailPaused, &view.WebhookPaused, &view.TelegramPaused, &view.SlackPaused,
-		&view.DiscordPaused, &view.LarkPaused, &view.NtfyPaused, &view.TeamsPaused)
+		&view.DiscordPaused, &view.LarkPaused, &view.NtfyPaused, &view.TeamsPaused,
+		&view.Push, &view.PushPaused)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -2064,6 +2183,62 @@ func (s *Store) UserAlert(ctx context.Context, userID, serviceID int64) (*AlertV
 		}
 		view.NtfyToken = token
 	}
+	return &view, nil
+}
+
+// GuestAlert reads a signed-out visitor's alert on one vendor for the alert
+// page, addressed by the push token when present or by the email address the
+// guest typed. Only a token identifies a guest push channel; without one the
+// caller gets whatever guest email alert uses that address.
+func (s *Store) GuestAlert(ctx context.Context, serviceID int64, token string) (*AlertView, error) {
+	if token == "" {
+		return nil, ErrNotFound
+	}
+	var view AlertView
+	err := s.pool.QueryRow(ctx, `
+		select a.id, v.slug, v.name, coalesce(v.region, ''), v.visibility, v.kind,
+		       a.created_at,
+		       case when ch.total > 0 and ch.ended < ch.total and ch.live = 0 then ch.last_paused end,
+		       case when ch.total > 0 and ch.ended = ch.total then ch.last_ended end,
+		       coalesce(ch.email_address, ''), coalesce(ch.email_paused, false),
+		       coalesce(ch.push, false), coalesce(ch.push_paused, false),
+		       coalesce(ch.push_token, '')
+		from alert_subscriptions a
+		join services v on v.id = a.service_id
+		left join lateral (
+			select (array_agg(c.address order by c.id)
+			        filter (where c.kind = 'email' and c.unsubscribed_at is null))[1] as email_address,
+			       count(*) filter (where c.kind = 'email' and c.unsubscribed_at is null and c.paused_at is not null) > 0 as email_paused,
+			       count(*) filter (where c.kind = 'push' and c.unsubscribed_at is null) > 0 as push,
+			       count(*) filter (where c.kind = 'push' and c.unsubscribed_at is null and c.paused_at is not null) > 0 as push_paused,
+			       (array_agg(c.token order by c.id)
+			        filter (where c.kind = 'push' and c.unsubscribed_at is null))[1] as push_token,
+			       count(*) as total,
+			       count(*) filter (where c.unsubscribed_at is not null) as ended,
+			       count(*) filter (where c.unsubscribed_at is null and c.paused_at is null) as live,
+			       max(c.unsubscribed_at) as last_ended,
+			       max(c.paused_at) as last_paused
+			from alert_channels c
+			where c.subscription_id = a.id
+		) ch on true
+		where a.user_id is null and a.service_id = $1
+		  and exists (
+			select 1 from alert_channels c
+			where c.subscription_id = a.id and c.kind = 'push'
+			  and c.unsubscribed_at is null and c.token = $2)
+		order by a.id
+		limit 1`, serviceID, token).Scan(
+		&view.ID, &view.VendorSlug, &view.VendorName, &view.VendorRegion,
+		&view.VendorVisibility, &view.VendorKind, &view.CreatedAt,
+		&view.PausedAt, &view.UnsubscribedAt,
+		&view.Email, &view.EmailPaused, &view.Push, &view.PushPaused, &view.PushToken)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, ErrNotFound
+	}
+	if err != nil {
+		return nil, fmt.Errorf("alerts: guest alert for service %d: %w", serviceID, err)
+	}
+	view.WholeService = true
 	return &view, nil
 }
 
@@ -2199,6 +2374,9 @@ func (s *Store) PendingAlerts(ctx context.Context, maxAttempts, limit int) ([]Pe
 			p.NtfyToken = token
 		case ChannelTeams:
 			p.TeamsURL = address
+		case ChannelPush:
+			// The destination is every device the account registered, read by the
+			// sender from push_subscriptions rather than carried in address.
 		default:
 			p.Email = address
 		}
