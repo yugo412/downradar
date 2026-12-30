@@ -207,8 +207,8 @@ vendors:
     name: Datadog
     url: https://status.datadoghq.com
     category: observability
-    profile: statuspage-v2
-    logo_url: https://dka575ofm4ao0.cloudfront.net/pages-favicon_logos/original/428/open-uri20140327-21944-1w47zpx
+    profile: datadog
+    logo_url: https://statuspage.datadoghq.com/images/dfab442b-e764-47a2-8d3a-b32e809d316d.png
 
   - slug: sentry
     name: Sentry
