@@ -12,6 +12,7 @@ const props = defineProps<{
   on: boolean
   paused?: boolean
   busy?: boolean
+  disabled?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -41,7 +42,8 @@ const switchTitle = computed(() => {
 <template>
   <div
     class="alert-way"
-    :class="{ 'is-active': active, 'is-on': on }"
+    :class="{ 'is-active': active, 'is-on': on, 'is-disabled': disabled }"
+    :title="disabled ? `Sign in to use ${label}` : undefined"
     @click="emit('select')"
   >
     <button
@@ -51,6 +53,7 @@ const switchTitle = computed(() => {
       role="tab"
       :aria-selected="active"
       :aria-controls="icon"
+      :aria-disabled="disabled || undefined"
       @click.stop="emit('select')"
     >
       <span

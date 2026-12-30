@@ -1700,6 +1700,19 @@ input[type="search"]::-webkit-search-decoration {
   background-color: var(--color-primary);
   opacity: 1;
 }
+.alert-way.is-disabled {
+  opacity: 0.5;
+}
+.alert-way.is-disabled:hover {
+  background: transparent;
+  color: color-mix(in oklab, var(--color-base-content) 62%, transparent);
+}
+.alert-way-main-solo {
+  padding-right: 0.65rem;
+}
+.alert-panel.guest-locked > :not(.guest-lock-box) {
+  display: none !important;
+}
 .alert-way-switch {
   display: inline-flex;
   align-items: center;

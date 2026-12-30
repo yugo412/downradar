@@ -1,20 +1,34 @@
 <script setup lang="ts">
 import type { AlertState, AlertWebhook, GroupDetail, Vendor, VendorDetail } from '~/types/api'
 
-definePageMeta({ middleware: 'authenticated', ssr: false })
+definePageMeta({ ssr: false })
 
 useSeoMeta({ title: 'Alert', robots: 'noindex, nofollow' })
 
 const { user } = useAuth()
 
+// A visitor without an account can still ask for an email alert on the whole
+// service, or read the feed source; the backend already accepts that shape.
+// Components, saved alert state and the other channels stay with an account.
+const isGuest = computed(() => !user.value)
+
 const route = useRoute()
 const router = useRouter()
 const slug = computed(() => String(route.params.vendor ?? ''))
+const signInLink = computed(
+  () => `/login?next=${encodeURIComponent(`/alerts/${slug.value}`)}`,
+)
 const origin = useRequestURL().origin
 
-const { data: vendor, error: vendorError } = await useFetch<VendorDetail>(
-  () => `/api/v1/services/${slug.value}/status`,
+// A signed-in visitor keeps the account route, which can see their own private
+// monitors; a guest reads the public vendor shape.
+const vendorURL = computed(() =>
+  user.value
+    ? `/api/v1/services/${slug.value}/status`
+    : `/api/v1/vendors/${slug.value}`,
 )
+
+const { data: vendor, error: vendorError } = await useFetch<VendorDetail>(vendorURL)
 
 // The header says the name and region the way the detail page does, so a service
 // with a region in its name does not repeat it in the title.
@@ -263,17 +277,23 @@ const anyWay = computed(
 
 // The rows of the channel list, with the state the preview's On/Off badge shows.
 const channelRows = computed<
-  { way: Way; label: string; icon: Way; on: boolean; paused: boolean }[]
->(() => [
-  { way: 'email', label: 'Email', icon: 'email', on: savedEmail.value !== '', paused: emailPaused.value },
-  { way: 'webhook', label: 'Webhook', icon: 'webhook', on: savedWebhook.value !== '', paused: webhookPaused.value },
-  { way: 'telegram', label: 'Telegram', icon: 'telegram', on: savedTelegram.value !== '', paused: telegramPaused.value },
-  { way: 'slack', label: 'Slack', icon: 'slack', on: savedSlack.value !== '', paused: slackPaused.value },
-  { way: 'discord', label: 'Discord', icon: 'discord', on: savedDiscord.value !== '', paused: discordPaused.value },
-  { way: 'teams', label: 'Microsoft Teams', icon: 'teams', on: savedTeams.value !== '', paused: teamsPaused.value },
-  { way: 'lark', label: 'Lark', icon: 'lark', on: savedLark.value !== '', paused: larkPaused.value },
-  { way: 'ntfy', label: 'ntfy', icon: 'ntfy', on: savedNtfy.value !== '', paused: ntfyPaused.value },
-])
+  { way: Way; label: string; icon: Way; on: boolean; paused: boolean; disabled: boolean }[]
+>(() => {
+  const rows = [
+    { way: 'email', label: 'Email', icon: 'email', on: savedEmail.value !== '', paused: emailPaused.value },
+    { way: 'webhook', label: 'Webhook', icon: 'webhook', on: savedWebhook.value !== '', paused: webhookPaused.value },
+    { way: 'telegram', label: 'Telegram', icon: 'telegram', on: savedTelegram.value !== '', paused: telegramPaused.value },
+    { way: 'slack', label: 'Slack', icon: 'slack', on: savedSlack.value !== '', paused: slackPaused.value },
+    { way: 'discord', label: 'Discord', icon: 'discord', on: savedDiscord.value !== '', paused: discordPaused.value },
+    { way: 'teams', label: 'Microsoft Teams', icon: 'teams', on: savedTeams.value !== '', paused: teamsPaused.value },
+    { way: 'lark', label: 'Lark', icon: 'lark', on: savedLark.value !== '', paused: larkPaused.value },
+    { way: 'ntfy', label: 'ntfy', icon: 'ntfy', on: savedNtfy.value !== '', paused: ntfyPaused.value },
+  ] as { way: Way; label: string; icon: Way; on: boolean; paused: boolean }[]
+  return rows.map((row) => ({
+    ...row,
+    disabled: isGuest.value && row.way !== 'email',
+  }))
+})
 
 // What is wrong with the webhook URL as it stands. An empty one is not wrong:
 // that is how the calls are stopped. Anything else has to be an address the
@@ -465,7 +485,9 @@ const saveDisabled = computed(
 const saveHint = computed(() => {
   if (nothingToTellAbout.value) return 'pick at least one thing to be told about.'
   if (!anyWay.value && !state.value?.subscribed) {
-    return 'an alert needs an address, a webhook, a chat, a Slack channel, a Discord channel, a Teams channel, a Lark group or an ntfy topic to arrive on.'
+    return isGuest.value
+      ? 'an alert needs an email address.'
+      : 'an alert needs an address, a webhook, a chat, a Slack channel, a Discord channel, a Teams channel, a Lark group or an ntfy topic to arrive on.'
   }
   return ''
 })
@@ -638,6 +660,13 @@ onMounted(async () => {
 })
 
 async function load() {
+  // A guest has no saved alert to read back; the address is the whole alert.
+  if (isGuest.value) {
+    state.value = null
+    loading.value = false
+    return
+  }
+
   try {
     const res = await $fetch<AlertState>(`/api/v1/vendors/${slug.value}/alerts`)
     state.value = res
@@ -909,6 +938,12 @@ async function disconnectDiscord() {
 // generateSecret asks for a fresh signing secret in the same save, which is the
 // only way one is made.
 function alertBody(generateSecret = false) {
+  // A guest subscription is the email address on the whole service; sending
+  // empty channel objects would read as naming those channels and be refused.
+  if (isGuest.value) {
+    return { email: email.value.trim(), wholeService: true }
+  }
+
   return {
     email: email.value.trim(),
     webhook: callsOn.value
@@ -961,7 +996,7 @@ async function save() {
       method: 'POST',
       body: alertBody(),
     })
-    await load()
+    if (!isGuest.value) await load()
     saved.value = true
   } catch (err) {
     error.value = apiError(err)
@@ -1378,7 +1413,9 @@ async function refreshCalls() {
                   {{ region }}
                 </span>
               </h1>
-              <p class="mt-2 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm text-base-content/50">
+              <p
+                class="mt-2 flex flex-col items-start gap-1 text-sm text-base-content/50 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-2.5 sm:gap-y-1"
+              >
                 <template v-if="vendor.group">
                   <span>
                     by
@@ -1389,19 +1426,19 @@ async function refreshCalls() {
                       {{ vendor.group.name }}
                     </NuxtLink>
                   </span>
-                  <span class="size-1 rounded-full bg-base-content/20" />
+                  <span class="hidden size-1 rounded-full bg-base-content/20 sm:inline-block" />
                 </template>
                 <template v-else-if="isMonitor">
                   <span>User monitor</span>
-                  <span class="size-1 rounded-full bg-base-content/20" />
+                  <span class="hidden size-1 rounded-full bg-base-content/20 sm:inline-block" />
                 </template>
                 <template v-else-if="vendor.category">
                   <span class="capitalize">{{ vendor.category }}</span>
-                  <span class="size-1 rounded-full bg-base-content/20" />
+                  <span class="hidden size-1 rounded-full bg-base-content/20 sm:inline-block" />
                 </template>
                 <span>{{ componentTotal }} components</span>
                 <template v-if="sourceLabel && !isMonitor">
-                  <span class="size-1 rounded-full bg-base-content/20" />
+                  <span class="hidden size-1 rounded-full bg-base-content/20 sm:inline-block" />
                   <span>
                     Source:
                     <a
@@ -1418,11 +1455,18 @@ async function refreshCalls() {
             </div>
           </div>
           <p
-            class="mt-3 max-w-4xl text-sm leading-relaxed text-base-content/55 sm:pl-[4.5rem]"
+            class="mt-3 text-sm leading-relaxed text-base-content/55 sm:pl-[4.5rem]"
           >
-            One alert per service, delivered by email, webhook, Telegram, Slack, Discord, Teams,
-            Lark, ntfy or a mix of them. Email, Telegram, Slack, Discord, Teams, Lark and ntfy report
-            on what you pick; a webhook always carries the whole service.
+            <template v-if="isGuest">
+              One alert per service, delivered by email. Sign in to add webhook, Telegram, Slack,
+              Discord, Teams, Lark or ntfy channels and pick components. RSS and JSON feeds are
+              public and need no account.
+            </template>
+            <template v-else>
+              One alert per service, delivered by email, webhook, Telegram, Slack, Discord, Teams,
+              Lark, ntfy or a mix of them. Email, Telegram, Slack, Discord, Teams, Lark and ntfy report
+              on what you pick; a webhook always carries the whole service.
+            </template>
           </p>
         </div>
 
@@ -1465,39 +1509,28 @@ async function refreshCalls() {
                     role="tablist"
                     aria-orientation="vertical"
                   >
-                    <AlertWayRow
-                      v-for="row in channelRows"
-                      :key="row.way"
-                      :label="row.label"
-                      :icon="row.icon"
-                      :active="way === row.way"
-                      :on="row.on"
-                      :paused="row.paused"
-                      :busy="pausing === row.way"
-                      @select="selectWay(row.way)"
-                      @pause="setPaused(row.way, $event)"
-                    />
-
-                    <div class="my-1 h-px bg-base-300/60" />
-
-                    <button
-                      id="tab-rss"
-                      type="button"
-                      class="alert-way"
-                      :class="{ 'is-active': way === 'rss' }"
-                      role="tab"
-                      :aria-selected="way === 'rss'"
-                      aria-controls="rss"
-                      @click="selectWay('rss')"
-                    >
-                      <span
-                        class="alert-way-logo"
-                        :style="{ '--channel-logo': 'url(/channels/rss.svg)' }"
-                        aria-hidden="true"
+                    <template v-for="row in channelRows" :key="row.way">
+                      <AlertWayRow
+                        :label="row.label"
+                        :icon="row.icon"
+                        :active="way === row.way"
+                        :on="row.on"
+                        :paused="row.paused"
+                        :busy="pausing === row.way"
+                        :disabled="row.disabled"
+                        @select="selectWay(row.way)"
+                        @pause="setPaused(row.way, $event)"
                       />
-                      <span class="min-w-0 flex-1 text-left">RSS / JSON feed</span>
-                      <span class="text-[10px] font-medium text-base-content/35">No setup</span>
-                    </button>
+                      <template v-if="isGuest && row.way === 'email'">
+                        <AlertRssRow :active="way === 'rss'" @select="selectWay('rss')" />
+                        <div class="my-1 h-px bg-base-300/60" />
+                      </template>
+                    </template>
+
+                    <template v-if="!isGuest">
+                      <div class="my-1 h-px bg-base-300/60" />
+                      <AlertRssRow :active="way === 'rss'" @select="selectWay('rss')" />
+                    </template>
                   </nav>
 
                   <div
@@ -1505,7 +1538,16 @@ async function refreshCalls() {
                   >
                     <p class="flex items-start gap-2">
                       <AppIcon name="info" class="mt-0.5 size-3.5 shrink-0 text-primary" />
-                      <span>Each channel can be paused on its own without touching the others.</span>
+                      <span v-if="isGuest">
+                        Guests can subscribe by email or follow the RSS feed.
+                        <NuxtLink :to="signInLink" class="font-semibold text-primary hover:underline">
+                          Sign in
+                        </NuxtLink>
+                        for more channels and components.
+                      </span>
+                      <span v-else>
+                        Each channel can be paused on its own without touching the others.
+                      </span>
                     </p>
                   </div>
                 </div>
@@ -1544,7 +1586,12 @@ async function refreshCalls() {
                           aria-describedby="alert-email-hint"
                         >
                         <p id="alert-email-hint" class="mt-1.5 text-xs text-base-content/45">
-                          Leave the address empty to stop the emails for good.
+                          <template v-if="isGuest">
+                            Every email carries a link that stops the alert.
+                          </template>
+                          <template v-else>
+                            Leave the address empty to stop the emails for good.
+                          </template>
                         </p>
                       </div>
 
@@ -1574,6 +1621,7 @@ async function refreshCalls() {
                             :name="displayName"
                             :status="vendor.status"
                             :components="vendor.componentsList ?? []"
+                            :guest="isGuest"
                           />
                         </div>
                       </div>
@@ -1610,9 +1658,11 @@ async function refreshCalls() {
                     id="webhook"
                     v-show="way === 'webhook'"
                     class="alert-panel"
+                    :class="{ 'guest-locked': isGuest }"
                     role="tabpanel"
                     aria-labelledby="tab-webhook"
                   >
+                    <AlertGuestLock v-if="isGuest" channel="Webhook" />
                     <AlertWayHead
                       title="Webhook"
                       :on="savedWebhook !== ''"
@@ -2011,9 +2061,11 @@ webhook-signature: v1,g0hM9SsE+OTPJTGt/tmIKtSyZlE3uFJELVlNIOLJ1OE=</pre>
                     id="telegram"
                     v-show="way === 'telegram'"
                     class="alert-panel"
+                    :class="{ 'guest-locked': isGuest }"
                     role="tabpanel"
                     aria-labelledby="tab-telegram"
                   >
+                    <AlertGuestLock v-if="isGuest" channel="Telegram" />
                     <AlertWayHead
                       title="Telegram"
                       :on="savedTelegram !== ''"
@@ -2136,9 +2188,11 @@ webhook-signature: v1,g0hM9SsE+OTPJTGt/tmIKtSyZlE3uFJELVlNIOLJ1OE=</pre>
                     id="slack"
                     v-show="way === 'slack'"
                     class="alert-panel"
+                    :class="{ 'guest-locked': isGuest }"
                     role="tabpanel"
                     aria-labelledby="tab-slack"
                   >
+                    <AlertGuestLock v-if="isGuest" channel="Slack" />
                     <AlertWayHead
                       title="Slack"
                       :on="savedSlack !== ''"
@@ -2295,9 +2349,11 @@ webhook-signature: v1,g0hM9SsE+OTPJTGt/tmIKtSyZlE3uFJELVlNIOLJ1OE=</pre>
                     id="discord"
                     v-show="way === 'discord'"
                     class="alert-panel"
+                    :class="{ 'guest-locked': isGuest }"
                     role="tabpanel"
                     aria-labelledby="tab-discord"
                   >
+                    <AlertGuestLock v-if="isGuest" channel="Discord" />
                     <AlertWayHead
                       title="Discord"
                       :on="savedDiscord !== ''"
@@ -2452,9 +2508,11 @@ webhook-signature: v1,g0hM9SsE+OTPJTGt/tmIKtSyZlE3uFJELVlNIOLJ1OE=</pre>
                     id="teams"
                     v-show="way === 'teams'"
                     class="alert-panel"
+                    :class="{ 'guest-locked': isGuest }"
                     role="tabpanel"
                     aria-labelledby="tab-teams"
                   >
+                    <AlertGuestLock v-if="isGuest" channel="Microsoft Teams" />
                     <AlertWayHead
                       title="Microsoft Teams"
                       :on="savedTeams !== ''"
@@ -2546,9 +2604,11 @@ webhook-signature: v1,g0hM9SsE+OTPJTGt/tmIKtSyZlE3uFJELVlNIOLJ1OE=</pre>
                     id="lark"
                     v-show="way === 'lark'"
                     class="alert-panel"
+                    :class="{ 'guest-locked': isGuest }"
                     role="tabpanel"
                     aria-labelledby="tab-lark"
                   >
+                    <AlertGuestLock v-if="isGuest" channel="Lark" />
                     <AlertWayHead
                       title="Lark"
                       :on="savedLark !== ''"
@@ -2672,9 +2732,11 @@ webhook-signature: v1,g0hM9SsE+OTPJTGt/tmIKtSyZlE3uFJELVlNIOLJ1OE=</pre>
                     id="ntfy"
                     v-show="way === 'ntfy'"
                     class="alert-panel"
+                    :class="{ 'guest-locked': isGuest }"
                     role="tabpanel"
                     aria-labelledby="tab-ntfy"
                   >
+                    <AlertGuestLock v-if="isGuest" channel="ntfy" />
                     <AlertWayHead
                       title="ntfy"
                       :on="savedNtfy !== ''"
@@ -2808,7 +2870,7 @@ webhook-signature: v1,g0hM9SsE+OTPJTGt/tmIKtSyZlE3uFJELVlNIOLJ1OE=</pre>
                     role="tabpanel"
                     aria-labelledby="tab-rss"
                   >
-                    <h3 class="text-base font-bold tracking-tight">RSS / JSON feed</h3>
+                    <h3 class="text-base font-bold tracking-tight">RSS/JSON feed</h3>
                     <AlertFeed class="mt-1 w-full" :slug="slug" :name="displayName" />
                   </div>
                 </div>
@@ -2850,8 +2912,14 @@ webhook-signature: v1,g0hM9SsE+OTPJTGt/tmIKtSyZlE3uFJELVlNIOLJ1OE=</pre>
                   </span>
                   <h3 class="mt-3 text-sm font-bold tracking-tight">3 · You stay in control</h3>
                   <p class="mt-1 text-xs leading-relaxed text-base-content/50">
-                    Every email carries a one-click unsubscribe link. Clear an address or webhook
-                    URL to stop that channel for good.
+                    <template v-if="isGuest">
+                      Every email carries a one-click unsubscribe link, so stopping the alert takes
+                      one click.
+                    </template>
+                    <template v-else>
+                      Every email carries a one-click unsubscribe link. Clear an address or webhook
+                      URL to stop that channel for good.
+                    </template>
                   </p>
                 </div>
               </div>
@@ -2904,7 +2972,11 @@ webhook-signature: v1,g0hM9SsE+OTPJTGt/tmIKtSyZlE3uFJELVlNIOLJ1OE=</pre>
                   <div>
                     <h2 class="text-sm font-bold tracking-tight">Manage or unsubscribe</h2>
                     <p class="mt-0.5 text-xs text-base-content/45">
-                      Everything here is saved to your account.
+                      {{
+                        isGuest
+                          ? 'Your alert is tied to your email address.'
+                          : 'Everything here is saved to your account.'
+                      }}
                     </p>
                   </div>
                 </div>
@@ -2920,7 +2992,11 @@ webhook-signature: v1,g0hM9SsE+OTPJTGt/tmIKtSyZlE3uFJELVlNIOLJ1OE=</pre>
                     <AppIcon name="check" class="mt-0.5 size-3.5 shrink-0 text-success" />
                     <span>
                       <strong class="font-semibold text-base-content/70">Edit anytime:</strong>
-                      come back to this page to change the address, channels or what you watch.
+                      {{
+                        isGuest
+                          ? 'come back to this page with the same address to change the alert.'
+                          : 'come back to this page to change the address, channels or what you watch.'
+                      }}
                     </span>
                   </li>
                   <li class="flex items-start gap-2">
@@ -2932,6 +3008,14 @@ webhook-signature: v1,g0hM9SsE+OTPJTGt/tmIKtSyZlE3uFJELVlNIOLJ1OE=</pre>
                   </li>
                 </ul>
                 <NuxtLink
+                  v-if="isGuest"
+                  :to="signInLink"
+                  class="btn btn-outline btn-sm mt-4 w-full gap-1.5 border-base-300 bg-base-100"
+                >
+                  <AppIcon name="bell" class="size-3.5" />Sign in to manage alerts
+                </NuxtLink>
+                <NuxtLink
+                  v-else
                   to="/alerts"
                   class="btn btn-outline btn-sm mt-4 w-full gap-1.5 border-base-300 bg-base-100"
                 >
@@ -2973,7 +3057,12 @@ webhook-signature: v1,g0hM9SsE+OTPJTGt/tmIKtSyZlE3uFJELVlNIOLJ1OE=</pre>
             >
               <p class="flex items-start gap-2">
                 <AppIcon name="info" class="mt-0.5 size-3.5 shrink-0" />
-                <span>
+                <span v-if="isGuest">
+                  Want more channels or components? Open
+                  <NuxtLink :to="signInLink" class="text-primary hover:underline">Sign in</NuxtLink>
+                  and the alert can move to an account.
+                </span>
+                <span v-else>
                   Your alert settings live on your account. Open
                   <NuxtLink to="/alerts" class="text-primary hover:underline">Your alerts</NuxtLink>
                   to pause, resume or remove them at any time.
