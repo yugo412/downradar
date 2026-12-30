@@ -731,3 +731,18 @@ profiles:
     poll_interval_seconds: 900
     active_interval_seconds: 300
     visible: false
+
+  # Datadog runs a separate status page for each region, all on its own static
+  # status page app over a single config.json document. The old Statuspage API
+  # path answers HTTP 403, so the components, degradations and maintenances are
+  # read from /config.json on the site's own URL instead. Each service is one
+  # region (US1, US3, US5, EU1, AP1, AP2, UK1, US1-FED or US2-FED), whose URL
+  # selects the site. Hidden because it can only ever be Datadog's page, so it
+  # stays out of the detect queue.
+  datadog:
+    kind: datadog
+    description: Datadog's regional status pages, read from each site's config.json.
+    endpoint: /config.json
+    poll_interval_seconds: 900
+    active_interval_seconds: 300
+    visible: false

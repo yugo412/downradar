@@ -16,6 +16,7 @@ import (
 	_ "downradar.info/backend/internal/adapters/coros"
 	_ "downradar.info/backend/internal/adapters/cronjob"
 	_ "downradar.info/backend/internal/adapters/cstate"
+	_ "downradar.info/backend/internal/adapters/datadog"
 	_ "downradar.info/backend/internal/adapters/emailvalidation"
 	_ "downradar.info/backend/internal/adapters/exoscale"
 	_ "downradar.info/backend/internal/adapters/flashduty"
