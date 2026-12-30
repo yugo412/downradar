@@ -1,5 +1,5 @@
 <script setup lang="ts">
-const updated = '16 December 2026, 04:00 UTC'
+const updated = '30 December 2026, 08:00 UTC'
 
 useSeoMeta({
   title: 'Terms of Service',
@@ -25,6 +25,12 @@ useSeoMeta({
         guarantee. A generated summary is written from that data by an AI
         provider; it can be wrong too, and the official list underneath it is the
         record.
+      </p>
+      <p class="mt-3">
+        The site can be installed as an app and keep a saved copy of public pages
+        you have opened so they remain readable offline. A page shown from a saved
+        copy is marked with when it was saved and may not reflect the current
+        status; the site checks for a newer copy when you are online.
       </p>
       <p class="mt-3">
         The site is provided as it is and may change, pause or stop at any time.

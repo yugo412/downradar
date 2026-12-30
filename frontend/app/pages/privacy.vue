@@ -1,5 +1,5 @@
 <script setup lang="ts">
-const updated = '16 December 2026, 04:00 UTC'
+const updated = '30 December 2026, 08:00 UTC'
 
 useSeoMeta({
   title: 'Privacy Policy',
@@ -64,6 +64,22 @@ useSeoMeta({
         account, or connecting Slack or Discord, and a theme cookie that
         remembers your colour preference. There are no advertising or analytics
         cookies: page views are counted without one.
+      </p>
+    </section>
+
+    <section class="border-t border-base-300/70 pt-8">
+      <h2 class="text-base font-bold tracking-tight text-base-content">Offline cache</h2>
+      <p class="mt-3">
+        The site registers a service worker so it can be installed and opened like
+        an app. For that, your browser keeps the site's static files and copies of
+        public service pages you have opened in Cache Storage on your device. Those
+        saved pages contain only public status data and are marked as saved copies
+        with the time they were stored; they never include account, alert,
+        notification, management, monitor, login or other signed-in content.
+        Signing out does not clear the public copies because they hold no private
+        information, and you can remove them at any time by clearing this site's
+        data in your browser. When a page comes from a saved copy, the site says it
+        may be out of date and checks for the current status when online.
       </p>
     </section>
 

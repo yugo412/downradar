@@ -107,6 +107,10 @@ useSeoMeta({
               the JSON API is happy to be cached.
             </li>
             <li>
+              <strong class="font-semibold text-base-content">Install it as an app.</strong> DownRadar can be added to a home screen or desktop from
+              the browser. The shell and public service pages you have opened stay available as saved copies offline, marked with when they were saved.
+            </li>
+            <li>
               <strong class="font-semibold text-base-content">Suggest a service.</strong> If something you use is missing, the search box offers
               to send it in, and a person reviews it before it starts being monitored.
             </li>

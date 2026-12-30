@@ -38,6 +38,8 @@ export function useTheme() {
   function apply(next: Theme) {
     if (import.meta.client) {
       document.documentElement.dataset.theme = next
+      const meta = document.querySelector('meta[name="theme-color"]')
+      meta?.setAttribute('content', next === 'dark' ? '#12151d' : '#ffffff')
     }
   }
 

@@ -129,11 +129,17 @@ export function useLiveFeed(listener: LiveListener) {
         // Events written while the socket was down were missed, so the page
         // reads its data again. The first connection needs nothing: the page
         // was rendered from the same data a moment ago.
-        if (everOpen) emit({ type: 'resync' })
+        if (everOpen) {
+          emit({ type: 'resync' })
+          notifyServiceWorker({ type: 'live-event', resync: true })
+        }
         everOpen = true
         return
       }
       if (payload.type === 'heartbeat') return
+      if (payload.type === 'vendor' && payload.slug) {
+        notifyServiceWorker({ type: 'live-event', slug: payload.slug })
+      }
       emit(payload)
     })
 

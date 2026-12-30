@@ -11,6 +11,44 @@ const { data: vendor, error, refresh } = await useFetch<VendorDetail>(
   () => `/api/v1/vendors/${slug.value}`,
 )
 
+// A repeat visit can be served from the service worker's saved copy. It is
+// always marked stale, so the page asks the public API for the current status
+// straight away and never presents the saved copy as live.
+const { online, stale: savedCopy, cachedAt: savedAt } = usePwa()
+const revalidatingSaved = ref(false)
+const savedRefreshFailed = ref(false)
+
+async function refreshSavedCopy() {
+  if (revalidatingSaved.value) return
+  revalidatingSaved.value = true
+  savedRefreshFailed.value = false
+  try {
+    const fresh = await $fetch<VendorDetail>(`/api/v1/vendors/${slug.value}`, {
+      headers: { 'cache-control': 'no-cache' },
+    })
+    vendor.value = fresh
+    savedCopy.value = false
+  } catch {
+    savedRefreshFailed.value = true
+  } finally {
+    revalidatingSaved.value = false
+  }
+}
+
+onMounted(() => {
+  const marker = document.querySelector('meta[name="dr-sw-cache"]')
+  if (marker?.getAttribute('content') === 'stale') {
+    savedCopy.value = true
+    savedAt.value =
+      document.querySelector('meta[name="dr-sw-cached-at"]')?.getAttribute('content') ?? ''
+  }
+  if (savedCopy.value) void refreshSavedCopy()
+})
+
+watch(online, (value) => {
+  if (value && savedCopy.value && savedRefreshFailed.value) void refreshSavedCopy()
+})
+
 // A service that does not exist is a real 404, so links and search engines see
 // the right answer. A group can be opened from its short form for the same
 // reason, but only after no service claims the slug. Anything else, such as the
@@ -49,6 +87,7 @@ async function refreshDetail() {
   refreshingLive.value = true
   try {
     await refresh()
+    if (!error.value) savedCopy.value = false
   } finally {
     refreshingLive.value = false
   }
@@ -370,6 +409,30 @@ if (vendor.value) {
       </AlertBox>
 
       <template v-else-if="vendor">
+        <AlertBox
+          v-if="savedCopy"
+          tone="warning"
+          role="status"
+          title="Saved copy — status may be out of date"
+          class="mb-4"
+        >
+          <template v-if="!online">
+            You are offline. This page was saved <LocalTime :at="savedAt || null" /> and shows the last known status, last checked <LiveAgo :at="vendor.lastPolledAt" />.
+          </template>
+          <template v-else-if="savedRefreshFailed">
+            This saved copy from <LocalTime :at="savedAt || null" /> could not be refreshed, so it may be out of date. Last checked <LiveAgo :at="vendor.lastPolledAt" />.
+            <button
+              type="button"
+              class="link ml-1 font-semibold"
+              :disabled="revalidatingSaved"
+              @click="refreshSavedCopy"
+            >Try again</button>
+          </template>
+          <template v-else>
+            Showing the copy saved <LocalTime :at="savedAt || null" />. Checking for the latest status…
+          </template>
+        </AlertBox>
+
         <!-- The logo sits above the title on a narrow screen and beside it from sm
              up, so the name keeps the width it needs on a phone. -->
         <header class="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
@@ -590,7 +653,7 @@ if (vendor.value) {
             <div class="mt-0.5 flex items-center justify-between gap-2 text-xs text-base-content/45">
               <span>{{ pollNote }}</span>
               <span
-                v-if="liveConnected"
+                v-if="liveConnected && !savedCopy"
                 class="inline-flex shrink-0 items-center gap-1 text-[11px] font-semibold text-success"
                 title="New poll results appear here as they arrive"
               >

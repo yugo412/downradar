@@ -1,6 +1,7 @@
 <script setup lang="ts">
 const { siteName, siteUrl, umamiWebsiteId } = useRuntimeConfig().public
 const { user } = useAuth()
+const { online, stale: savedCopy } = usePwa()
 
 const siteHost = siteUrl.replace(/^https?:\/\//, '').replace(/\/$/, '')
 
@@ -72,6 +73,19 @@ async function resend() {
   <div class="min-h-screen flex flex-col bg-base-200">
     <IconSprite />
     <AppNavbar />
+
+    <ClientOnly>
+      <div
+        v-if="!online && !savedCopy"
+        class="border-b border-warning/40 bg-warning/10"
+        role="status"
+      >
+        <div class="mx-auto flex max-w-7xl items-center gap-2 px-4 py-2 text-sm sm:px-6 lg:px-8">
+          <AppIcon name="alert-triangle" class="size-4 shrink-0 text-warn-strong" />
+          <span>You are offline. Pages you have not opened while online are unavailable until the connection returns.</span>
+        </div>
+      </div>
+    </ClientOnly>
 
     <ClientOnly>
       <div
