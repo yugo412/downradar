@@ -24,6 +24,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"downradar.info/backend/internal/adapters"
@@ -36,6 +37,11 @@ const (
 	pageID         = "aistudio.google.com/status"
 	bodyLimit      = 8 << 20
 	rpcMethod      = "/$rpc/google.internal.alkali.applications.makersuite.v1.MakerSuiteService/ListIncidentsHistory"
+	// The page's config changes rarely, so it is cached for a day. An expired
+	// config is refetched, and a stale one is kept only briefly while a refetch
+	// is failing.
+	configTTL        = 24 * time.Hour
+	configStaleGrace = 5 * time.Minute
 )
 
 var configScript = regexp.MustCompile(`(?s)<script[^>]*type=["']application/json["'][^>]*>(.*?)</script>`)
@@ -65,13 +71,27 @@ var updateStatus = map[int]string{
 
 type GoogleAIStudio struct {
 	client *http.Client
+
+	mu       sync.Mutex
+	config   pageConfig
+	configAt time.Time
+	// now and ttl are fields so tests can move the clock and shorten the
+	// cache without waiting a day.
+	now        func() time.Time
+	ttl        time.Duration
+	staleGrace time.Duration
 }
 
 func NewGoogleAIStudio(client *http.Client) *GoogleAIStudio {
 	if client == nil {
 		client = adapters.DefaultClient()
 	}
-	return &GoogleAIStudio{client: client}
+	return &GoogleAIStudio{
+		client:     client,
+		now:        time.Now,
+		ttl:        configTTL,
+		staleGrace: configStaleGrace,
+	}
 }
 
 func (g *GoogleAIStudio) Kind() string { return KindGoogleAIStudio }
@@ -100,20 +120,26 @@ func (g *GoogleAIStudio) Fetch(ctx context.Context, t adapters.Target) (adapters
 		return adapters.Report{}, err
 	}
 
-	pageBody, pageStatus, pageRetry, err := g.get(ctx, page, "text/html")
+	config, pageStatus, pageRetry, err := g.configFor(ctx, page)
 	if err != nil {
-		return adapters.Report{HTTPStatus: pageStatus, RetryAfter: pageRetry, Raw: pageBody}, err
-	}
-
-	config, err := readConfig(pageBody)
-	if err != nil {
-		return adapters.Report{HTTPStatus: pageStatus, Raw: pageBody}, err
+		return adapters.Report{HTTPStatus: pageStatus, RetryAfter: pageRetry}, err
 	}
 
 	parsed, _ := url.Parse(page)
 	origin := parsed.Scheme + "://" + parsed.Host
 	rpcURL := strings.TrimRight(config.rpcBase, "/") + rpcMethod
 	body, status, retryAfter, err := g.rpc(ctx, rpcURL, origin, page, config.apiKey)
+	if err != nil && retryableConfigStatus(status) {
+		// The cached key or RPC host may have rotated. Drop the cached config
+		// and try once more with a freshly read page before failing the poll.
+		g.invalidateConfig()
+		config, _, _, configErr := g.configFor(ctx, page)
+		if configErr != nil {
+			return adapters.Report{HTTPStatus: status, RetryAfter: retryAfter, Raw: body}, err
+		}
+		rpcURL = strings.TrimRight(config.rpcBase, "/") + rpcMethod
+		body, status, retryAfter, err = g.rpc(ctx, rpcURL, origin, page, config.apiKey)
+	}
 	if err != nil {
 		return adapters.Report{HTTPStatus: status, RetryAfter: retryAfter, Raw: body}, err
 	}
@@ -207,6 +233,47 @@ func (g *GoogleAIStudio) Fetch(ctx context.Context, t adapters.Target) (adapters
 	})
 
 	return rep, nil
+}
+
+func retryableConfigStatus(status int) bool {
+	return status == http.StatusBadRequest || status == http.StatusUnauthorized || status == http.StatusForbidden
+}
+
+// configFor returns the page's RPC config, reading the page only when the cache
+// is empty or past its TTL. If a refetch fails after expiry, a stale config is
+// kept for a short grace period so a transient page error does not fail the
+// poll while the last known config is still valid.
+func (g *GoogleAIStudio) configFor(ctx context.Context, page string) (pageConfig, int, time.Duration, error) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+
+	now := g.now()
+	cached := g.config.rpcBase != "" && g.config.apiKey != ""
+	if cached && now.Sub(g.configAt) < g.ttl {
+		return g.config, 0, 0, nil
+	}
+
+	body, status, retryAfter, err := g.get(ctx, page, "text/html")
+	if err == nil {
+		var config pageConfig
+		config, err = readConfig(body)
+		if err == nil {
+			g.config = config
+			g.configAt = now
+			return config, status, 0, nil
+		}
+	}
+	if cached && now.Sub(g.configAt) <= g.ttl+g.staleGrace {
+		return g.config, 0, 0, nil
+	}
+	return pageConfig{}, status, retryAfter, err
+}
+
+func (g *GoogleAIStudio) invalidateConfig() {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	g.config = pageConfig{}
+	g.configAt = time.Time{}
 }
 
 func targetPage(t adapters.Target) (string, error) {
