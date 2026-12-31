@@ -462,6 +462,19 @@ profiles:
     active_interval_seconds: 300
     visible: false
 
+  # Google AI Studio runs an Angular status page covering AI Studio and the
+  # Gemini API. The page itself has no status data: its script loads the whole
+  # incident history, including the open ones that decide the current state,
+  # from a Google RPC endpoint named in the page's own config. The adapter reads
+  # that config and calls the same RPC the page does. Hidden because it can only
+  # ever be Google AI Studio's page, so it stays out of the detect queue.
+  google-ai-studio:
+    kind: google-ai-studio
+    description: Google AI Studio and Gemini API status, read from the incident RPC the page calls.
+    poll_interval_seconds: 900
+    active_interval_seconds: 300
+    visible: false
+
   # Xbox Live's status page is a support page shell, and the data it draws lives
   # on xnotify.xboxlive.com. Hidden because it can only ever be Xbox Live's
   # page.
