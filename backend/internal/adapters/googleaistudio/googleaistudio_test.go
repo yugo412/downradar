@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -111,7 +112,7 @@ func TestGoogleAIStudioReadsTheStatusPage(t *testing.T) {
 	if got := request.Header.Get("Content-Type"); got != "application/json+protobuf" {
 		t.Errorf("Content-Type = %q", got)
 	}
-	if got := request.Header.Get("X-Goog-Api-Key"); got != "AIzaSyDdP816MREB3SkjZO04QXbjsigfcI0GWOs" {
+	if got := request.Header.Get("X-Goog-Api-Key"); got != "AIzaSyTEST_DUMMY_KEY_000000000000000000" {
 		t.Errorf("X-Goog-Api-Key = %q", got)
 	}
 	if got := request.Header.Get("Origin"); got != base {
@@ -338,6 +339,224 @@ func TestGoogleAIStudioInclude(t *testing.T) {
 	}
 	if rep.Global != adapters.HealthMajor {
 		t.Errorf("Global = %q, want the page's overall status", rep.Global)
+	}
+}
+
+func fakePage(base, key string) string {
+	config, _ := json.Marshal(map[string]string{"CoJqbf": base, "WIu0Nc": key})
+	return `<html><head><script type="application/json" id="cfg">` + string(config) + `</script></head></html>`
+}
+
+func TestGoogleAIStudioCachesConfigForTTL(t *testing.T) {
+	var mu sync.Mutex
+	pageHits := 0
+	pageBase := ""
+	pageKey := ""
+	rpcHits := map[string]int{}
+	rpcKeys := map[string]string{}
+
+	makeRPC := func(name string) *httptest.Server {
+		return httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			mu.Lock()
+			rpcHits[name]++
+			rpcKeys[name] = r.Header.Get("X-Goog-Api-Key")
+			mu.Unlock()
+			w.Header().Set("Content-Type", "application/json+protobuf")
+			_, _ = w.Write([]byte(`[[[]]]`))
+		}))
+	}
+	rpcOne := makeRPC("one")
+	t.Cleanup(rpcOne.Close)
+	rpcTwo := makeRPC("two")
+	t.Cleanup(rpcTwo.Close)
+
+	pageSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		pageHits++
+		base, key := pageBase, pageKey
+		mu.Unlock()
+		_, _ = w.Write([]byte(fakePage(base, key)))
+	}))
+	t.Cleanup(pageSrv.Close)
+
+	mu.Lock()
+	pageBase, pageKey = rpcOne.URL, "key-one"
+	mu.Unlock()
+
+	adapter := NewGoogleAIStudio(pageSrv.Client())
+	now := time.Date(2026, 12, 31, 0, 0, 0, 0, time.UTC)
+	adapter.now = func() time.Time { return now }
+	target := adapters.Target{URL: pageSrv.URL + "/status"}
+
+	for i := 0; i < 2; i++ {
+		if _, err := adapter.Fetch(context.Background(), target); err != nil {
+			t.Fatalf("Fetch %d: %v", i+1, err)
+		}
+	}
+	mu.Lock()
+	if pageHits != 1 || rpcHits["one"] != 2 || rpcKeys["one"] != "key-one" || rpcHits["two"] != 0 {
+		t.Errorf("within TTL: page hits %d, rpc %v keys %v", pageHits, rpcHits, rpcKeys)
+	}
+	mu.Unlock()
+
+	now = now.Add(23*time.Hour + 59*time.Minute)
+	if _, err := adapter.Fetch(context.Background(), target); err != nil {
+		t.Fatalf("Fetch before expiry: %v", err)
+	}
+	mu.Lock()
+	if pageHits != 1 || rpcHits["one"] != 3 {
+		t.Errorf("before expiry: page hits %d, rpc %v", pageHits, rpcHits)
+	}
+	mu.Unlock()
+
+	now = now.Add(2 * time.Minute)
+	mu.Lock()
+	pageBase, pageKey = rpcTwo.URL, "key-two"
+	mu.Unlock()
+	if _, err := adapter.Fetch(context.Background(), target); err != nil {
+		t.Fatalf("Fetch after expiry: %v", err)
+	}
+	mu.Lock()
+	if pageHits != 2 || rpcHits["two"] != 1 || rpcKeys["two"] != "key-two" || rpcHits["one"] != 3 {
+		t.Errorf("after expiry: page hits %d, rpc %v keys %v", pageHits, rpcHits, rpcKeys)
+	}
+	mu.Unlock()
+
+	if _, err := adapter.Fetch(context.Background(), target); err != nil {
+		t.Fatalf("Fetch with refreshed config: %v", err)
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if pageHits != 2 || rpcHits["two"] != 2 {
+		t.Errorf("after refreshed config: page hits %d, rpc %v", pageHits, rpcHits)
+	}
+}
+
+func TestGoogleAIStudioStaleConfigGraceAndExpiryFailure(t *testing.T) {
+	var mu sync.Mutex
+	pageHits := 0
+	failPage := false
+	rpcHits := 0
+
+	rpcSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		rpcHits++
+		mu.Unlock()
+		_, _ = w.Write([]byte(`[[[]]]`))
+	}))
+	t.Cleanup(rpcSrv.Close)
+
+	pageSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		pageHits++
+		fail := failPage
+		mu.Unlock()
+		if fail {
+			http.Error(w, "upstream error", http.StatusInternalServerError)
+			return
+		}
+		_, _ = w.Write([]byte(fakePage(rpcSrv.URL, "key-one")))
+	}))
+	t.Cleanup(pageSrv.Close)
+
+	target := adapters.Target{URL: pageSrv.URL + "/status"}
+	adapter := NewGoogleAIStudio(pageSrv.Client())
+	now := time.Date(2026, 12, 31, 0, 0, 0, 0, time.UTC)
+	adapter.now = func() time.Time { return now }
+
+	if _, err := adapter.Fetch(context.Background(), target); err != nil {
+		t.Fatalf("first Fetch: %v", err)
+	}
+	mu.Lock()
+	failPage = true
+	mu.Unlock()
+
+	now = now.Add(configTTL + time.Minute)
+	if _, err := adapter.Fetch(context.Background(), target); err != nil {
+		t.Fatalf("Fetch within stale grace should use the cached config: %v", err)
+	}
+	mu.Lock()
+	if pageHits != 2 || rpcHits != 2 {
+		t.Errorf("within grace: page hits %d, rpc hits %d", pageHits, rpcHits)
+	}
+	mu.Unlock()
+
+	now = now.Add(configStaleGrace + time.Second)
+	rep, err := adapter.Fetch(context.Background(), target)
+	if err == nil || !strings.Contains(err.Error(), "HTTP 500") {
+		t.Errorf("expired stale config error = %v, want HTTP 500", err)
+	}
+	if rep.HTTPStatus != http.StatusInternalServerError {
+		t.Errorf("HTTPStatus = %d, want 500", rep.HTTPStatus)
+	}
+
+	fresh := NewGoogleAIStudio(pageSrv.Client())
+	if _, err := fresh.Fetch(context.Background(), target); err == nil {
+		t.Error("a fresh adapter should fail when the page cannot be read")
+	}
+}
+
+func TestGoogleAIStudioRefetchesConfigOnAuthFailure(t *testing.T) {
+	var mu sync.Mutex
+	pageHits := 0
+	pageKey := "key-one"
+	rpcKey := "key-one"
+	var seenKeys []string
+
+	rpcSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		key := r.Header.Get("X-Goog-Api-Key")
+		seenKeys = append(seenKeys, key)
+		want := rpcKey
+		mu.Unlock()
+		if key != want {
+			w.WriteHeader(http.StatusForbidden)
+			_, _ = w.Write([]byte(`[7,"Permission denied"]`))
+			return
+		}
+		_, _ = w.Write([]byte(`[[[]]]`))
+	}))
+	t.Cleanup(rpcSrv.Close)
+
+	pageSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		pageHits++
+		key := pageKey
+		mu.Unlock()
+		_, _ = w.Write([]byte(fakePage(rpcSrv.URL, key)))
+	}))
+	t.Cleanup(pageSrv.Close)
+
+	adapter := NewGoogleAIStudio(pageSrv.Client())
+	adapter.now = func() time.Time { return time.Date(2026, 12, 31, 0, 0, 0, 0, time.UTC) }
+	target := adapters.Target{URL: pageSrv.URL + "/status"}
+
+	if _, err := adapter.Fetch(context.Background(), target); err != nil {
+		t.Fatalf("first Fetch: %v", err)
+	}
+	mu.Lock()
+	pageKey, rpcKey = "key-two", "key-two"
+	mu.Unlock()
+
+	if _, err := adapter.Fetch(context.Background(), target); err != nil {
+		t.Fatalf("Fetch with rotated key: %v", err)
+	}
+	if _, err := adapter.Fetch(context.Background(), target); err != nil {
+		t.Fatalf("Fetch with refreshed key: %v", err)
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if pageHits != 2 {
+		t.Errorf("page hits = %d, want 2", pageHits)
+	}
+	want := []string{"key-one", "key-one", "key-two", "key-two"}
+	if len(seenKeys) != len(want) {
+		t.Fatalf("RPC keys = %v, want %v", seenKeys, want)
+	}
+	for i := range want {
+		if seenKeys[i] != want[i] {
+			t.Errorf("RPC key %d = %q, want %q", i, seenKeys[i], want[i])
+		}
 	}
 }
 
