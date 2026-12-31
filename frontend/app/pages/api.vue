@@ -234,6 +234,10 @@ useSeoMeta({
               </div>
               <div class="endpoint-row">
                 <span class="badge badge-soft badge-primary badge-sm font-mono">GET</span>
+                <code class="break-all text-xs font-semibold">{{ base }}/api/v1/vendors/{slug}/status-history</code>
+              </div>
+              <div class="endpoint-row">
+                <span class="badge badge-soft badge-primary badge-sm font-mono">GET</span>
                 <code class="break-all text-xs font-semibold">{{ base }}/api/v1/changes</code>
               </div>
             </div>
@@ -243,7 +247,11 @@ useSeoMeta({
               incidents. The summary is present only while there is something to explain, and
               carries the time it was written. A service whose polling is paused carries
               <code class="doc-code">paused: true</code>; its other fields are the last known state.
-              The third returns the newest status changes across every service, newest first, with
+              The status-history route returns observed, time-weighted daily segments for the
+              service overall and each visible component, in UTC days, with
+              <code class="doc-code">?days=</code> (default 30, up to 60) and an optional
+              <code class="doc-code">?end=YYYY-MM-DD</code>. The changes route returns the newest
+              status changes across every service, newest first, with
               <code class="doc-code">?limit=</code> to ask for fewer than the fifty it gives, up to a
               hundred.
             </p>

@@ -55,6 +55,53 @@ export interface ComponentHistory {
   days: ComponentHistoryDay[]
 }
 
+export interface StatusSeconds {
+  ok: number
+  degraded: number
+  partial: number
+  major: number
+  maintenance: number
+  unknown: number
+}
+
+// One UTC calendar day of time-weighted observed status. A day without a
+// rollup row falls back to the legacy worst state and carries approximate.
+export interface StatusHistoryDay {
+  date: string
+  seconds: StatusSeconds
+  trackedSeconds: number
+  daySeconds: number
+  complete: boolean
+  worst: Health | ''
+  approximate?: boolean
+}
+
+export interface StatusHistoryCoverage {
+  trackedDays: number
+  totalDays: number
+  firstTracked: string
+}
+
+export interface StatusHistorySeries {
+  days: StatusHistoryDay[]
+  coverage: StatusHistoryCoverage
+}
+
+export interface StatusHistoryComponent extends StatusHistorySeries {
+  sourceId: string
+  name: string
+  group?: string
+}
+
+export interface StatusHistoryPayload {
+  slug: string
+  days: number
+  timezone: string
+  today: string
+  service: StatusHistorySeries
+  components: StatusHistoryComponent[]
+}
+
 // The component list with statuses reconstructed for one calendar day.
 export interface ComponentStatusDay {
   date: string

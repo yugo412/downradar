@@ -1147,6 +1147,9 @@ func (s *Store) ApplyMonitorResults(
 		where s.id = $1 and s.kind = $3`, serviceID, checkedAt, ServiceKindMonitor); err != nil {
 		return false, fmt.Errorf("apply monitor: update schedule: %w", err)
 	}
+	if err := s.rollupAfterPoll(ctx, tx, serviceID, checkedAt); err != nil {
+		return false, err
+	}
 	if err := tx.Commit(ctx); err != nil {
 		return false, fmt.Errorf("apply monitor: commit: %w", err)
 	}

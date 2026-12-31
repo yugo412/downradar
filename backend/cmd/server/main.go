@@ -94,6 +94,17 @@ func run() error {
 		log.Info("channel settings sealed")
 	}
 
+	go func() {
+		started := time.Now()
+		if err := st.BackfillStatusRollups(ctx, 60, time.Now().UTC()); err != nil {
+			if ctx.Err() == nil {
+				log.Error("status rollup backfill failed", "error", err)
+			}
+			return
+		}
+		log.Info("status rollup backfill complete", "days", 60, "took", time.Since(started))
+	}()
+
 	redisClient := openRedis(ctx, cfg, log)
 	if redisClient != nil {
 		defer func() { _ = redisClient.Close() }()
@@ -160,7 +171,7 @@ func run() error {
 		log.Warn("mail is off: SMTP_ADDR is not set, so no email is sent, alerts cannot be subscribed to, the contact form is refused, and no account can be made from the site")
 	}
 
-	go runCron(ctx, st, cfg, log)
+	go runCron(ctx, st, cfg, log, liveHub)
 
 	// Signing in with a provider is off until both halves of its credentials are
 	// set, the way mail is off without SMTP_ADDR: the screens do not offer the
