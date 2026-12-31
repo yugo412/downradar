@@ -505,32 +505,34 @@ if (vendor.value) {
             class="flex w-full flex-wrap items-center justify-between gap-2.5 sm:w-auto sm:justify-start lg:justify-end lg:pt-1"
           >
             <StatusBadge :status="vendor.status" class="badge-lg" />
-            <NuxtLink
-              :to="`/alerts/${vendor.slug}#email`"
-              class="btn btn-primary btn-sm h-10 gap-1.5 px-4"
-              :title="`Choose how to be alerted about ${serviceFullName(vendor)}`"
-            >
-              <AppIcon name="bell" class="size-4" />
-              <span>Get alerts</span>
-            </NuxtLink>
-            <ClientOnly>
-              <DetailMenu
-                :name="displayName"
-                :paused="Boolean(vendor.paused)"
-                :pinned="Boolean(vendor.pinned)"
-                :can-edit="canEdit"
-                :can-pause="canPause"
-                :can-pin="canPin"
-                :can-remove="canRemove"
-                :pause-label="pauseLabel"
-                :pausing="pausing"
-                :pinning="pinning"
-                @edit="editing = true"
-                @pause="togglePolling"
-                @pin="togglePin"
-                @remove="removing = true"
-              />
-            </ClientOnly>
+            <div class="flex items-center gap-2.5">
+              <NuxtLink
+                :to="`/alerts/${vendor.slug}#email`"
+                class="btn btn-primary btn-sm h-10 gap-1.5 px-4"
+                :title="`Choose how to be alerted about ${serviceFullName(vendor)}`"
+              >
+                <AppIcon name="bell" class="size-4" />
+                <span>Get alerts</span>
+              </NuxtLink>
+              <ClientOnly>
+                <DetailMenu
+                  :name="displayName"
+                  :paused="Boolean(vendor.paused)"
+                  :pinned="Boolean(vendor.pinned)"
+                  :can-edit="canEdit"
+                  :can-pause="canPause"
+                  :can-pin="canPin"
+                  :can-remove="canRemove"
+                  :pause-label="pauseLabel"
+                  :pausing="pausing"
+                  :pinning="pinning"
+                  @edit="editing = true"
+                  @pause="togglePolling"
+                  @pin="togglePin"
+                  @remove="removing = true"
+                />
+              </ClientOnly>
+            </div>
           </div>
         </header>
 
