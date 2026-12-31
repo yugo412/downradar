@@ -643,7 +643,7 @@ html[data-theme="dark"] .detail-banner {
   min-width: 0;
   align-items: center;
   gap: 0.5rem;
-  padding: 0.28rem 0.5rem;
+  padding: 0.28rem 0.75rem;
   border: 1px solid color-mix(in oklab, var(--color-base-300) 78%, transparent);
   border-radius: 0.65rem;
   background: color-mix(in oklab, var(--color-base-100) 84%, transparent);
