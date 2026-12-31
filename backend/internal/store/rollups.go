@@ -45,6 +45,10 @@ type StatusHistoryDay struct {
 	Complete       bool          `json:"complete"`
 	Worst          string        `json:"worst"`
 	Approximate    bool          `json:"approximate,omitempty"`
+	// ComponentWeighted says the service day was averaged from its visible
+	// component rollups rather than read from the service overall row.
+	ComponentWeighted bool           `json:"componentWeighted,omitempty"`
+	ComponentCounts   map[string]int `json:"componentCounts,omitempty"`
 }
 
 // StatusHistoryCoverage says how many of the days in the window carry observed
@@ -181,6 +185,31 @@ func rollupWorst(sec StatusSeconds) string {
 		}
 	}
 	return worst
+}
+
+func addStatusSeconds(a, b StatusSeconds) StatusSeconds {
+	return StatusSeconds{
+		OK:          a.OK + b.OK,
+		Degraded:    a.Degraded + b.Degraded,
+		Partial:     a.Partial + b.Partial,
+		Major:       a.Major + b.Major,
+		Maintenance: a.Maintenance + b.Maintenance,
+		Unknown:     a.Unknown + b.Unknown,
+	}
+}
+
+func divideStatusSeconds(a StatusSeconds, n int) StatusSeconds {
+	if n <= 0 {
+		return StatusSeconds{}
+	}
+	return StatusSeconds{
+		OK:          a.OK / n,
+		Degraded:    a.Degraded / n,
+		Partial:     a.Partial / n,
+		Major:       a.Major / n,
+		Maintenance: a.Maintenance / n,
+		Unknown:     a.Unknown / n,
+	}
 }
 
 func rollupTolerance(pollSeconds int) time.Duration {
@@ -1034,13 +1063,47 @@ func (s *Store) statusHistoryAt(
 			if componentID != nil {
 				key = fmt.Sprintf("%d:%s", *componentID, date)
 			}
-			if row, ok := rollups[key]; ok {
-				day.Seconds = row.seconds
-				day.TrackedSeconds = row.tracked
-				day.Worst = rollupWorst(row.seconds)
-			} else if i < len(legacy) && legacy[i] != "" {
-				day.Worst = legacy[i]
-				day.Approximate = true
+			weighted := false
+			if componentID == nil && len(components) > 0 {
+				var sum StatusSeconds
+				sumTracked := 0
+				rowsFound := 0
+				counts := map[string]int{}
+				for _, c := range components {
+					row, ok := rollups[fmt.Sprintf("%d:%s", c.id, date)]
+					if !ok {
+						continue
+					}
+					rowsFound++
+					sum = addStatusSeconds(sum, row.seconds)
+					sumTracked += row.tracked
+					if row.tracked > 0 {
+						if worst := rollupWorst(row.seconds); worst != "" {
+							counts[worst]++
+						}
+					}
+				}
+				if rowsFound > 0 {
+					n := len(components)
+					day.Seconds = divideStatusSeconds(sum, n)
+					day.TrackedSeconds = sumTracked / n
+					day.Worst = rollupWorst(day.Seconds)
+					day.ComponentWeighted = true
+					if len(counts) > 0 {
+						day.ComponentCounts = counts
+					}
+					weighted = true
+				}
+			}
+			if !weighted {
+				if row, ok := rollups[key]; ok {
+					day.Seconds = row.seconds
+					day.TrackedSeconds = row.tracked
+					day.Worst = rollupWorst(row.seconds)
+				} else if i < len(legacy) && legacy[i] != "" {
+					day.Worst = legacy[i]
+					day.Approximate = true
+				}
 			}
 			if day.TrackedSeconds > 0 || (day.Approximate && day.Worst != "") {
 				trackedDays++

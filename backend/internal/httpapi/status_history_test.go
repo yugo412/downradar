@@ -115,9 +115,14 @@ func TestStatusHistoryServesSegmentsAndCoverage(t *testing.T) {
 	}
 
 	serviceDay := findHistoryDay(t, answer.Service.Days, day.Format("2006-01-02"))
-	if serviceDay.Seconds.Degraded != 7200 || serviceDay.Seconds.OK != 86400-7200 ||
-		serviceDay.TrackedSeconds != 86400 || !serviceDay.Complete || serviceDay.Worst != "degraded" {
-		t.Errorf("service day = %+v, want 2h degraded and 22h ok over a complete day", serviceDay)
+	if serviceDay.Seconds.OK != 79200 || serviceDay.Seconds.Degraded != 3600 ||
+		serviceDay.Seconds.Major != 3600 || serviceDay.TrackedSeconds != 86400 ||
+		!serviceDay.Complete || serviceDay.Worst != "major" || !serviceDay.ComponentWeighted {
+		t.Errorf("service day = %+v, want component-weighted 22h ok, 1h degraded, 1h major", serviceDay)
+	}
+	if serviceDay.ComponentCounts["degraded"] != 1 || serviceDay.ComponentCounts["major"] != 1 ||
+		serviceDay.ComponentCounts["ok"] != 0 {
+		t.Errorf("service day component counts = %+v, want one degraded and one major", serviceDay.ComponentCounts)
 	}
 	var web, api *store.StatusHistoryComponent
 	for i := range answer.Components {

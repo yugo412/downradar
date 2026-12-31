@@ -74,6 +74,10 @@ export interface StatusHistoryDay {
   complete: boolean
   worst: Health | ''
   approximate?: boolean
+  // The service day averages its active visible component rollups; these
+  // fields carry that weighting and the daily worst-state component counts.
+  componentWeighted?: boolean
+  componentCounts?: Partial<Record<Health, number>>
 }
 
 export interface StatusHistoryCoverage {

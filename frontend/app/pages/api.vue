@@ -248,7 +248,8 @@ useSeoMeta({
               carries the time it was written. A service whose polling is paused carries
               <code class="doc-code">paused: true</code>; its other fields are the last known state.
               The status-history route returns observed, time-weighted daily segments for the
-              service overall and each visible component, in UTC days, with
+              service summary (component-weighted across its active visible components) and each
+              visible component, in UTC days, with
               <code class="doc-code">?days=</code> (default 30, up to 60) and an optional
               <code class="doc-code">?end=YYYY-MM-DD</code>. The changes route returns the newest
               status changes across every service, newest first, with
