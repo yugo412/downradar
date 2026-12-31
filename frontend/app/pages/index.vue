@@ -1075,7 +1075,7 @@ useSeoMeta({
           </div>
         </div>
 
-        <div class="mt-2.5 grid gap-1.5 sm:grid-cols-2 lg:grid-cols-3">
+        <div class="mt-2.5 grid gap-1.5 pl-10 sm:grid-cols-2 lg:grid-cols-3">
           <NuxtLink
             v-for="vendor in pinnedVendors"
             :key="vendor.slug"
