@@ -247,6 +247,10 @@ html[data-theme="dark"] {
   padding-inline: 0.8rem;
   font-size: 0.875rem;
 }
+/* The detail header badge shares its row with the h-10 Get alerts button. */
+.badge-status.badge-lg.detail-header-badge {
+  height: 2.5rem;
+}
 
 .empty-state {
   border: 1px dashed color-mix(in oklab, var(--color-base-content) 20%, transparent);

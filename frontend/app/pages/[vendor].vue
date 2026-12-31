@@ -504,7 +504,7 @@ if (vendor.value) {
           <div
             class="flex w-full flex-wrap items-center justify-between gap-2.5 sm:w-auto sm:justify-start lg:justify-end lg:pt-1"
           >
-            <StatusBadge :status="vendor.status" class="badge-lg" />
+            <StatusBadge :status="vendor.status" class="badge-lg detail-header-badge" />
             <div class="flex items-center gap-2.5">
               <NuxtLink
                 :to="`/alerts/${vendor.slug}#email`"
