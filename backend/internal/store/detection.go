@@ -66,11 +66,28 @@ func (s *Store) SetDetectedProfile(ctx context.Context, id int64, profile string
 			status                  = $5,
 			paused                  = false,
 			detection_attempts      = 0,
+			last_detected_at        = now(),
 			updated_at              = now()
 		where id = $1 and kind = $6`,
 		id, profile, pollSeconds, activeSeconds, string(StatusPublished), ServiceKindStatusPage)
 	if err != nil {
 		return fmt.Errorf("services: set detected profile %d: %w", id, err)
+	}
+	if tag.RowsAffected() == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
+
+// MarkLastDetected records that a detection attempt happened even when the
+// page could not be checked at all, so the Last detect column is honest about
+// failed attempts that did not park the row.
+func (s *Store) MarkLastDetected(ctx context.Context, id int64) error {
+	tag, err := s.pool.Exec(ctx, `
+		update services set last_detected_at = now()
+		where id = $1 and kind = $2`, id, ServiceKindStatusPage)
+	if err != nil {
+		return fmt.Errorf("services: mark last detected %d: %w", id, err)
 	}
 	if tag.RowsAffected() == 0 {
 		return ErrNotFound
@@ -115,6 +132,7 @@ func (s *Store) ParkDetection(ctx context.Context, id int64, reason string, dura
 		update services set
 			status             = $2,
 			last_polled_at     = now(),
+			last_detected_at   = now(),
 			detection_attempts = detection_attempts + 1,
 			paused             = paused or detection_attempts + 1 >= $3,
 			updated_at         = now()

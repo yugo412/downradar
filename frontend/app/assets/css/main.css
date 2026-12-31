@@ -1551,6 +1551,17 @@ html[data-theme="dark"] .status-history-swatch.u-ok {
     width: 5.75rem;
     min-width: 5.75rem;
   }
+  .admin-table th.bulk-check-col,
+  .admin-table td.bulk-check-col {
+    width: 2.4rem;
+    min-width: 2.4rem;
+    padding-inline: 0.45rem 0.15rem;
+  }
+  .admin-table th.service-col,
+  .admin-table td.service-col {
+    width: 9rem;
+    min-width: 9rem;
+  }
   .admin-table .badge {
     white-space: normal;
     max-width: 100%;

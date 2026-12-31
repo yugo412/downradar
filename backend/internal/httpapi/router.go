@@ -66,6 +66,11 @@ type handlers struct {
 	healthRedis     healthcheck.Pinger
 	alertLimit      int
 	dummyHash       string
+	// detectionTimeout bounds one profile-detection run, and bulkWorkers is the
+	// size of the worker pool a bulk check job starts. Both have production
+	// defaults; tests may lower them.
+	detectionTimeout time.Duration
+	bulkWorkers      int
 }
 
 type Options struct {
@@ -99,9 +104,13 @@ type Options struct {
 	PasswordWindow          time.Duration
 	InternalToken           string
 	Catalog                 catalog.Catalog
-	AccountMailer           *account.Mailer
-	ContactMailer           *contact.Mailer
-	Notifier                *notify.Notifier
+	// DetectionBudget overrides the per-page detection budget, and
+	// BulkCheckWorkers overrides the bulk check worker pool size, for tests.
+	DetectionBudget  time.Duration
+	BulkCheckWorkers int
+	AccountMailer    *account.Mailer
+	ContactMailer    *contact.Mailer
+	Notifier         *notify.Notifier
 	// Live is the feed the pollers publish to. Without a hub the route answers
 	// 503 and the pages keep their refresh control.
 	Live                *live.Hub
@@ -177,41 +186,52 @@ func NewRouter(st *store.Store, log *slog.Logger, opts Options) http.Handler {
 		publicURL = "http://localhost:3000"
 	}
 
+	detectBudget := opts.DetectionBudget
+	if detectBudget <= 0 {
+		detectBudget = detectionBudget
+	}
+	workers := opts.BulkCheckWorkers
+	if workers <= 0 {
+		workers = bulkCheckWorkers
+	}
+
 	h := &handlers{
-		store:           st,
-		log:             log,
-		catalog:         opts.Catalog,
-		detector:        detect.New(opts.Catalog),
-		accountMailer:   opts.AccountMailer,
-		contactMailer:   opts.ContactMailer,
-		notifier:        opts.Notifier,
-		live:            opts.Live,
-		providers:       opts.Providers,
-		slack:           opts.Slack,
-		discord:         opts.Discord,
-		publicURL:       publicURL,
-		limiter:         rateLimiter,
-		readLimiter:     newLimitSpec("read", opts.RateLimitPerMinute, opts.RateLimitBurst, window(opts.RateLimitWindow, time.Minute)),
-		suggestLimiter:  newLimitSpec("suggest", opts.SuggestPerHour, opts.SuggestBurst, window(opts.SuggestWindow, time.Hour)),
-		alertLimiter:    newLimitSpec("alert", opts.AlertPerHour, opts.AlertBurst, window(opts.AlertWindow, time.Hour)),
-		testLimiter:     newLimitSpec("alert-test", opts.AlertTestPerHour, testBurst, window(opts.AlertTestWindow, time.Hour)),
-		accountLimiter:  newLimitSpec("account", opts.AccountPerHour, opts.AccountBurst, window(opts.AccountWindow, time.Hour)),
-		contactLimiter:  newLimitSpec("contact", opts.ContactPerHour, opts.ContactBurst, window(opts.ContactWindow, time.Hour)),
-		loginLimiter:    newLimitSpec("login", opts.LoginPerHour, opts.LoginBurst, window(opts.LoginWindow, time.Hour)),
-		linkLimiter:     newLimitSpec("link", opts.LinkPerHour, opts.LinkBurst, window(opts.LinkWindow, time.Hour)),
-		passwordLimiter: newLimitSpec("password", opts.PasswordPerHour, opts.PasswordBurst, window(opts.PasswordWindow, time.Hour)),
-		internalToken:   opts.InternalToken,
-		sessionCookie:   cookieName,
-		sessionTTL:      sessionTTL,
-		sessionSecure:   opts.SessionCookieSecure,
-		alertsEnabled:   opts.AlertsEnabled,
-		telegramEnabled: opts.TelegramEnabled,
-		pushEnabled:     opts.PushEnabled,
-		pushPublicKey:   opts.PushPublicKey,
-		healthMailer:    opts.HealthMailer,
-		healthRedis:     opts.HealthRedis,
-		alertLimit:      alertLimit,
-		dummyHash:       auth.DummyHash(),
+		store:            st,
+		log:              log,
+		catalog:          opts.Catalog,
+		detector:         detect.New(opts.Catalog),
+		accountMailer:    opts.AccountMailer,
+		contactMailer:    opts.ContactMailer,
+		notifier:         opts.Notifier,
+		live:             opts.Live,
+		providers:        opts.Providers,
+		slack:            opts.Slack,
+		discord:          opts.Discord,
+		publicURL:        publicURL,
+		limiter:          rateLimiter,
+		readLimiter:      newLimitSpec("read", opts.RateLimitPerMinute, opts.RateLimitBurst, window(opts.RateLimitWindow, time.Minute)),
+		suggestLimiter:   newLimitSpec("suggest", opts.SuggestPerHour, opts.SuggestBurst, window(opts.SuggestWindow, time.Hour)),
+		alertLimiter:     newLimitSpec("alert", opts.AlertPerHour, opts.AlertBurst, window(opts.AlertWindow, time.Hour)),
+		testLimiter:      newLimitSpec("alert-test", opts.AlertTestPerHour, testBurst, window(opts.AlertTestWindow, time.Hour)),
+		accountLimiter:   newLimitSpec("account", opts.AccountPerHour, opts.AccountBurst, window(opts.AccountWindow, time.Hour)),
+		contactLimiter:   newLimitSpec("contact", opts.ContactPerHour, opts.ContactBurst, window(opts.ContactWindow, time.Hour)),
+		loginLimiter:     newLimitSpec("login", opts.LoginPerHour, opts.LoginBurst, window(opts.LoginWindow, time.Hour)),
+		linkLimiter:      newLimitSpec("link", opts.LinkPerHour, opts.LinkBurst, window(opts.LinkWindow, time.Hour)),
+		passwordLimiter:  newLimitSpec("password", opts.PasswordPerHour, opts.PasswordBurst, window(opts.PasswordWindow, time.Hour)),
+		internalToken:    opts.InternalToken,
+		sessionCookie:    cookieName,
+		sessionTTL:       sessionTTL,
+		sessionSecure:    opts.SessionCookieSecure,
+		alertsEnabled:    opts.AlertsEnabled,
+		telegramEnabled:  opts.TelegramEnabled,
+		pushEnabled:      opts.PushEnabled,
+		pushPublicKey:    opts.PushPublicKey,
+		healthMailer:     opts.HealthMailer,
+		healthRedis:      opts.HealthRedis,
+		alertLimit:       alertLimit,
+		dummyHash:        auth.DummyHash(),
+		detectionTimeout: detectBudget,
+		bulkWorkers:      workers,
 	}
 
 	mux := http.NewServeMux()
@@ -370,6 +390,12 @@ func NewRouter(st *store.Store, log *slog.Logger, opts Options) http.Handler {
 	// The profiles page reads what services.yaml declares and how many services
 	// run on each profile. Staff only: the picker itself is enough for a subscriber.
 	mux.HandleFunc("GET /api/v1/staff/profiles", h.requireStaff(h.listStaffProfiles))
+
+	// Bulk check proposed services runs as a stored background job. The start
+	// returns the job at once, and the page polls this job or the active slot.
+	mux.HandleFunc("POST /api/v1/staff/services/bulk-check", h.requireStaff(h.startBulkCheck))
+	mux.HandleFunc("GET /api/v1/staff/services/bulk-check/active", h.requireStaff(h.activeBulkCheck))
+	mux.HandleFunc("GET /api/v1/staff/services/bulk-check/{id}", h.requireStaff(h.getBulkCheck))
 
 	// The healthcheck page reads the live state of what the site depends on. It
 	// sends one real message and pings the cache, so the page asks with a POST
