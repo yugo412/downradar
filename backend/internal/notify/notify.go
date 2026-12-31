@@ -354,6 +354,10 @@ func (n *Notifier) message(alert store.PendingAlert) (string, string, error) {
 	}
 
 	subject := fmt.Sprintf("%s is now %s", what, badgeFor(alert.ToStatus).Label)
+	firstCheck := alert.FromStatus == store.FromFirstCheck
+	if firstCheck {
+		subject = fmt.Sprintf("First check: %s is %s", what, badgeFor(alert.ToStatus).Label)
+	}
 
 	// The summary is reused as the opening line only when it was written after
 	// this change. An older sentence describes a state the reader has left.
@@ -386,6 +390,7 @@ func (n *Notifier) message(alert store.PendingAlert) (string, string, error) {
 		IncidentStatus: incidentStatus,
 		IncidentImpact: incidentImpact,
 		IncidentURL:    incidentURL,
+		FirstCheck:     firstCheck,
 	})
 	if err != nil {
 		return "", "", err
@@ -437,6 +442,9 @@ type alertData struct {
 	IncidentStatus string
 	IncidentImpact string
 	IncidentURL    string
+	// FirstCheck marks the mail about a monitor's first completed check, which
+	// found it not ok.
+	FirstCheck bool
 }
 
 // incidentData is what an incident email template is written with.
@@ -479,6 +487,9 @@ var badges = map[string]badge{
 // subscriber opens next agree with each other. A status this build does not know
 // is shown as it came rather than as nothing.
 func badgeFor(status string) badge {
+	if status == store.FromFirstCheck {
+		return badge{Key: "unknown", Label: "First check", Color: "#18202b", Tint: "#bec1c5"}
+	}
 	if b, ok := badges[status]; ok {
 		return b
 	}

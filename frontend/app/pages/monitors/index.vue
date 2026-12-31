@@ -448,6 +448,18 @@ async function onChanged() {
                               Pinned
                             </span>
                           </div>
+                          <p class="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-base-content/50">
+                            <span>{{ monitorAlertLine(m.alert) }}</span>
+                            <template v-if="ownsMonitor(m) || !canManageServices">
+                              <span class="text-base-content/25">&middot;</span>
+                              <NuxtLink
+                                :to="`/alerts/${m.slug}`"
+                                class="font-semibold text-primary hover:underline"
+                              >
+                                {{ m.alert?.state && m.alert.state !== 'none' ? 'Manage' : 'Get alerts' }}
+                              </NuxtLink>
+                            </template>
+                          </p>
                         </div>
                       </td>
                       <td v-if="isAdmin" class="text-xs text-base-content/60" :title="m.ownerEmail">
@@ -635,6 +647,19 @@ async function onChanged() {
                       :class="expandedChecks.has(m.slug) ? 'rotate-180' : ''"
                     />
                   </button>
+                </div>
+
+                <div class="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-base-content/50">
+                  <span>{{ monitorAlertLine(m.alert) }}</span>
+                  <template v-if="ownsMonitor(m) || !canManageServices">
+                    <span class="text-base-content/25">&middot;</span>
+                    <NuxtLink
+                      :to="`/alerts/${m.slug}`"
+                      class="font-semibold text-primary hover:underline"
+                    >
+                      {{ m.alert?.state && m.alert.state !== 'none' ? 'Manage' : 'Get alerts' }}
+                    </NuxtLink>
+                  </template>
                 </div>
 
                 <ul

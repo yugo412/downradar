@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"downradar.info/backend/internal/adapters"
+	"downradar.info/backend/internal/auth"
 	"downradar.info/backend/internal/outbound"
 )
 
@@ -38,6 +39,14 @@ const (
 	// accounts that have no user_limits row for those kinds yet.
 	DefaultMonitorLimit          = 5
 	DefaultMonitorComponentLimit = 10
+
+	// DefaultAlertLimit is the fallback when an account has no alert limit row.
+	DefaultAlertLimit = 10
+
+	// Alert reason words reported when a monitor's default alert was not written.
+	MonitorAlertDisabled  = "disabled"
+	MonitorAlertLimit     = "alert_limit"
+	MonitorAlertNoAddress = "no_email"
 )
 
 var monitorIntervals = map[int]bool{
@@ -98,6 +107,31 @@ type NewMonitor struct {
 	Visibility          string
 	PollIntervalSeconds int
 	Components          []MonitorComponentInput
+	// CreateAlert asks for the default active owner alert. Nil means yes, so
+	// older callers and the creation form get the default unless they opt out.
+	CreateAlert *bool
+	// AlertLimit is the fallback limit used when the account has no
+	// user_limits row for alerts.
+	AlertLimit int
+}
+
+// MonitorAlertResult says what happened to the automatic alert a new monitor
+// gets. Created true carries the email channel; otherwise Reason names why it
+// was skipped, and Limit carries the account cap for alert_limit.
+type MonitorAlertResult struct {
+	Created    bool   `json:"created"`
+	Reason     string `json:"reason"`
+	Channel    string `json:"channel,omitempty"`
+	Email      string `json:"email,omitempty"`
+	Paused     bool   `json:"paused"`
+	ManagePath string `json:"managePath,omitempty"`
+	Limit      *int   `json:"limit,omitempty"`
+}
+
+// MonitorCreateResult is the new monitor's slug and the default alert outcome.
+type MonitorCreateResult struct {
+	Slug  string
+	Alert MonitorAlertResult
 }
 
 // MonitorPatch carries the fields UpdateMonitor may change. A nil field is left
@@ -259,34 +293,48 @@ func syncMonitorInterval(ctx context.Context, tx pgx.Tx, serviceID int64) error 
 	return nil
 }
 
-// CreateMonitor adds a user-created monitor and its components in one
-// transaction. The monitor is live immediately under a private slug, or public
-// if asked, and is due for a first check on the next runner pass.
+// CreateMonitor adds a user-created monitor, its components and the default
+// alert in one transaction, returning only the slug. CreateMonitorWithResult is
+// the same creation returning the alert outcome the API reports.
 func (s *Store) CreateMonitor(ctx context.Context, actor Viewer, in NewMonitor) (string, error) {
+	created, err := s.CreateMonitorWithResult(ctx, actor, in)
+	if err != nil {
+		return "", err
+	}
+	return created.Slug, nil
+}
+
+// CreateMonitorWithResult adds a user-created monitor and its components in one
+// transaction. The monitor is live immediately under a private slug, or public
+// if asked, and is due for a first check on the next runner pass. Unless the
+// caller opted out, the creator gets an active email alert on the whole monitor
+// in the same transaction; reaching the account's alert limit skips only the
+// alert, while any unexpected alert write fails the whole creation.
+func (s *Store) CreateMonitorWithResult(ctx context.Context, actor Viewer, in NewMonitor) (MonitorCreateResult, error) {
 	if actor.UserID == 0 {
-		return "", ErrMonitorOwner
+		return MonitorCreateResult{}, ErrMonitorOwner
 	}
 
 	name := strings.TrimSpace(in.Name)
 	if name == "" {
-		return "", ErrMonitorName
+		return MonitorCreateResult{}, ErrMonitorName
 	}
 	visibility := strings.ToLower(strings.TrimSpace(in.Visibility))
 	if visibility == "" {
 		visibility = VisibilityPrivate
 	}
 	if visibility != VisibilityPublic && visibility != VisibilityPrivate {
-		return "", ErrMonitorVisibility
+		return MonitorCreateResult{}, ErrMonitorVisibility
 	}
 	interval := in.PollIntervalSeconds
 	if interval == 0 {
 		interval = DefaultMonitorIntervalSeconds
 	}
 	if !ValidMonitorInterval(interval) {
-		return "", ErrMonitorInterval
+		return MonitorCreateResult{}, ErrMonitorInterval
 	}
 	if len(in.Components) == 0 {
-		return "", ErrMonitorNeedsComponent
+		return MonitorCreateResult{}, ErrMonitorNeedsComponent
 	}
 
 	components := make([]MonitorComponentInput, 0, len(in.Components))
@@ -294,10 +342,10 @@ func (s *Store) CreateMonitor(ctx context.Context, actor Viewer, in NewMonitor) 
 	for _, raw := range in.Components {
 		component, err := normalizeMonitorComponent(raw)
 		if err != nil {
-			return "", err
+			return MonitorCreateResult{}, err
 		}
 		if targets[component.URL] {
-			return "", ErrMonitorTargetTaken
+			return MonitorCreateResult{}, ErrMonitorTargetTaken
 		}
 		targets[component.URL] = true
 		components = append(components, component)
@@ -305,37 +353,37 @@ func (s *Store) CreateMonitor(ctx context.Context, actor Viewer, in NewMonitor) 
 
 	slug, err := s.uniqueSlug(ctx, Slugify(name))
 	if err != nil {
-		return "", err
+		return MonitorCreateResult{}, err
 	}
 
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
-		return "", fmt.Errorf("monitors: create begin: %w", err)
+		return MonitorCreateResult{}, fmt.Errorf("monitors: create begin: %w", err)
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 
 	if !actor.IsStaff {
 		limit, err := limitInTx(ctx, tx, actor.UserID, LimitMonitor, DefaultMonitorLimit)
 		if err != nil {
-			return "", err
+			return MonitorCreateResult{}, err
 		}
 		var used int
 		if err := tx.QueryRow(ctx, `
 			select count(*) from services
 			where owner_id = $1 and kind = $2 and active`,
 			actor.UserID, ServiceKindMonitor).Scan(&used); err != nil {
-			return "", fmt.Errorf("monitors: count for owner: %w", err)
+			return MonitorCreateResult{}, fmt.Errorf("monitors: count for owner: %w", err)
 		}
 		if used >= limit {
-			return "", ErrMonitorLimit
+			return MonitorCreateResult{}, ErrMonitorLimit
 		}
 
 		componentLimit, err := limitInTx(ctx, tx, actor.UserID, LimitMonitorComponent, DefaultMonitorComponentLimit)
 		if err != nil {
-			return "", err
+			return MonitorCreateResult{}, err
 		}
 		if len(components) > componentLimit {
-			return "", ErrMonitorComponentLimit
+			return MonitorCreateResult{}, ErrMonitorComponentLimit
 		}
 	}
 
@@ -349,16 +397,16 @@ func (s *Store) CreateMonitor(ctx context.Context, actor Viewer, in NewMonitor) 
 		visibility, actor.UserID, interval,
 	).Scan(&serviceID)
 	if isUniqueViolation(err) {
-		return "", ErrSlugTaken
+		return MonitorCreateResult{}, ErrSlugTaken
 	}
 	if err != nil {
-		return "", fmt.Errorf("monitors: create %s: %w", slug, err)
+		return MonitorCreateResult{}, fmt.Errorf("monitors: create %s: %w", slug, err)
 	}
 
 	for i, component := range components {
 		sourceID, err := nextMonitorSourceID(ctx, tx, serviceID)
 		if err != nil {
-			return "", err
+			return MonitorCreateResult{}, err
 		}
 		var componentID int64
 		err = tx.QueryRow(ctx, `
@@ -368,17 +416,133 @@ func (s *Store) CreateMonitor(ctx context.Context, actor Viewer, in NewMonitor) 
 			serviceID, sourceID, component.Name, i+1,
 		).Scan(&componentID)
 		if err != nil {
-			return "", fmt.Errorf("monitors: create component %s: %w", component.Name, err)
+			return MonitorCreateResult{}, fmt.Errorf("monitors: create component %s: %w", component.Name, err)
 		}
 		if err := s.insertMonitorCheck(ctx, tx, componentID, component); err != nil {
-			return "", err
+			return MonitorCreateResult{}, err
 		}
 	}
 
-	if err := tx.Commit(ctx); err != nil {
-		return "", fmt.Errorf("monitors: create commit: %w", err)
+	alert, err := s.createMonitorAlert(ctx, tx, actor, serviceID, slug, in)
+	if err != nil {
+		return MonitorCreateResult{}, err
 	}
-	return slug, nil
+
+	if err := tx.Commit(ctx); err != nil {
+		return MonitorCreateResult{}, fmt.Errorf("monitors: create commit: %w", err)
+	}
+	return MonitorCreateResult{Slug: slug, Alert: alert}, nil
+}
+
+// watchedServiceCountTx counts watched vendors inside a transaction using the
+// same definition as WatchedServiceCount: active published services with a
+// channel that can still deliver.
+func watchedServiceCountTx(ctx context.Context, tx pgx.Tx, userID int64) (int, error) {
+	var count int
+	err := tx.QueryRow(ctx, `
+		select count(*)
+		from alert_subscriptions a
+		join services v on v.id = a.service_id
+		where a.user_id = $1
+		  and v.active and v.status = 'published'
+		  and exists (
+			select 1 from alert_channels c
+			where c.subscription_id = a.id and c.unsubscribed_at is null
+		  )`, userID).Scan(&count)
+	if err != nil {
+		return 0, fmt.Errorf("monitors: watched services for user %d: %w", userID, err)
+	}
+	return count, nil
+}
+
+// createMonitorAlert writes the default whole-monitor email alert for the
+// creator in the monitor creation transaction. Reaching the alert quota is a
+// deliberate skip, not an error; any write failure is returned so the caller
+// rolls the monitor back with it.
+func (s *Store) createMonitorAlert(
+	ctx context.Context, tx pgx.Tx, actor Viewer, serviceID int64, slug string, in NewMonitor,
+) (MonitorAlertResult, error) {
+	result := MonitorAlertResult{ManagePath: "/alerts/" + slug}
+	if in.CreateAlert != nil && !*in.CreateAlert {
+		result.Reason = MonitorAlertDisabled
+		return result, nil
+	}
+
+	var email string
+	err := tx.QueryRow(ctx, `select coalesce(email, '') from users where id = $1`, actor.UserID).Scan(&email)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return result, ErrMonitorOwner
+	}
+	if err != nil {
+		return result, fmt.Errorf("monitors: read owner email: %w", err)
+	}
+	email = strings.TrimSpace(email)
+	if email == "" {
+		result.Reason = MonitorAlertNoAddress
+		return result, nil
+	}
+
+	if !actor.IsStaff {
+		fallback := in.AlertLimit
+		if fallback <= 0 {
+			fallback = DefaultAlertLimit
+		}
+		limit, err := limitInTx(ctx, tx, actor.UserID, LimitAlert, fallback)
+		if err != nil {
+			return result, err
+		}
+		watched, err := watchedServiceCountTx(ctx, tx, actor.UserID)
+		if err != nil {
+			return result, err
+		}
+		if watched >= limit {
+			result.Reason = MonitorAlertLimit
+			result.Limit = &limit
+			return result, nil
+		}
+	}
+
+	token, err := auth.NewToken()
+	if err != nil {
+		return result, fmt.Errorf("monitors: alert token: %w", err)
+	}
+
+	var subscriptionID int64
+	err = tx.QueryRow(ctx, `
+		insert into alert_subscriptions (user_id, service_id, event_kinds)
+		values ($1, $2, $3)
+		on conflict (service_id, user_id) where user_id is not null do update set
+			updated_at = now()
+		returning id`,
+		actor.UserID, serviceID, []string{EventStatus},
+	).Scan(&subscriptionID)
+	if err != nil {
+		return result, fmt.Errorf("monitors: create alert subscription: %w", err)
+	}
+
+	if _, err := tx.Exec(ctx, `
+		insert into alert_channels (subscription_id, kind, address, token)
+		values ($1, $2, $3, $4)
+		on conflict (subscription_id, kind, address) do update set updated_at = now()`,
+		subscriptionID, ChannelEmail, email, token,
+	); err != nil {
+		return result, fmt.Errorf("monitors: create alert email channel: %w", err)
+	}
+
+	if _, err := tx.Exec(ctx, `
+		insert into alert_targets (subscription_id, service_id)
+		values ($1, $2)
+		on conflict (subscription_id, service_id) where component_id is null do nothing`,
+		subscriptionID, serviceID,
+	); err != nil {
+		return result, fmt.Errorf("monitors: create alert target: %w", err)
+	}
+
+	result.Created = true
+	result.Channel = ChannelEmail
+	result.Email = email
+	result.Paused = false
+	return result, nil
 }
 
 // UpdateMonitor changes the fields an owner controls on a monitor. Status-page
@@ -465,6 +629,14 @@ func (s *Store) UpdateMonitor(ctx context.Context, actor Viewer, slug string, pa
 			from components c
 			where c.id = cc.component_id and c.service_id = $1 and c.active`, serviceID); err != nil {
 			return fmt.Errorf("monitors: resume checks %s: %w", slug, err)
+		}
+	}
+	// Taking a monitor off the site drops its alerts in the same transaction,
+	// matching DeleteMonitor. Restoring it does not bring them back.
+	if patch.Active != nil && !*patch.Active {
+		if _, err := tx.Exec(ctx, `
+			delete from alert_subscriptions where service_id = $1`, serviceID); err != nil {
+			return fmt.Errorf("monitors: remove alerts for %s: %w", slug, err)
 		}
 	}
 	if err := tx.Commit(ctx); err != nil {
@@ -832,7 +1004,8 @@ func (s *Store) RemoveMonitorComponent(ctx context.Context, actor Viewer, slug, 
 
 // DeleteMonitor takes a monitor off the site the way a published service is
 // removed: deactivated and kept for its history. Components, state and events
-// stay, and the runner stops selecting it because the service is inactive.
+// stay, and the runner stops selecting it because the service is inactive. Its
+// alert subscriptions are removed in the same transaction.
 func (s *Store) DeleteMonitor(ctx context.Context, actor Viewer, slug string) error {
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
@@ -848,6 +1021,13 @@ func (s *Store) DeleteMonitor(ctx context.Context, actor Viewer, slug string) er
 		update services set active = false, pinned_at = null, updated_at = now()
 		where id = $1 and kind = $2`, serviceID, ServiceKindMonitor); err != nil {
 		return fmt.Errorf("monitors: delete %s: %w", slug, err)
+	}
+	// Removing a monitor removes the alerts on it in the same transaction, so
+	// /alerts keeps no rows that can never fire. Restoring the row later does
+	// not bring those alerts back.
+	if _, err := tx.Exec(ctx, `
+		delete from alert_subscriptions where service_id = $1`, serviceID); err != nil {
+		return fmt.Errorf("monitors: remove alerts for %s: %w", slug, err)
 	}
 	if err := tx.Commit(ctx); err != nil {
 		return fmt.Errorf("monitors: delete commit: %w", err)
@@ -1062,6 +1242,18 @@ func (s *Store) ApplyMonitorResults(
 		return false, ErrNotMonitor
 	}
 
+	// A monitor's first completed check is a baseline for later transitions, but
+	// if it is not ok the owner (and anyone else watching) is told once after the
+	// normal settle window. A first check that is ok sends nothing.
+	var hadState bool
+	if err := tx.QueryRow(ctx, `
+		select exists (select 1 from service_state where service_id = $1)`, serviceID,
+	).Scan(&hadState); err != nil {
+		return false, fmt.Errorf("apply monitor: read prior state: %w", err)
+	}
+	firstCheck := !hadState
+	var firstNonOK []MonitorCheckResult
+
 	changed := false
 	for _, result := range results {
 		var active bool
@@ -1102,6 +1294,9 @@ func (s *Store) ApplyMonitorResults(
 		if err != nil {
 			return false, err
 		}
+		if firstCheck && result.Status != adapters.HealthOK {
+			firstNonOK = append(firstNonOK, result)
+		}
 		changed = changed || didChange
 	}
 
@@ -1127,12 +1322,26 @@ func (s *Store) ApplyMonitorResults(
 		return false, err
 	}
 
+	worst := adapters.Worst(states...)
 	didChange, err := s.applyServiceState(
-		ctx, tx, serviceID, adapters.Worst(states...), checkedAt, time.Time{})
+		ctx, tx, serviceID, worst, checkedAt, time.Time{})
 	if err != nil {
 		return false, err
 	}
 	changed = changed || didChange
+
+	if firstCheck && len(results) > 0 && worst != adapters.HealthOK {
+		if err := s.enqueueAlerts(ctx, tx, serviceID, FromFirstCheck, string(worst), checkedAt); err != nil {
+			return false, err
+		}
+		for _, result := range firstNonOK {
+			if err := s.enqueueComponentAlerts(
+				ctx, tx, serviceID, result.ComponentID, FromFirstCheck, string(result.Status), checkedAt,
+			); err != nil {
+				return false, err
+			}
+		}
+	}
 
 	if _, err := tx.Exec(ctx, `
 		update services s

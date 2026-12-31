@@ -60,6 +60,16 @@ type monitorComponentRow struct {
 
 // AdminService is a vendor as the management screens see it: every column that
 // can be edited, plus the state needed to decide what the row may do next.
+// MonitorAlertSummary is the owner's alert state on a monitor, without the
+// address it goes to. The list and management page use it to show whether the
+// monitor has an active, paused or no alert.
+type MonitorAlertSummary struct {
+	State        string   `json:"state"`
+	Channels     []string `json:"channels"`
+	WholeService bool     `json:"wholeService"`
+	ManagePath   string   `json:"managePath,omitempty"`
+}
+
 type AdminService struct {
 	ID                    int64      `json:"id"`
 	Slug                  string     `json:"slug"`
@@ -96,6 +106,9 @@ type AdminService struct {
 	// MonitorComponents carries the active check URLs for a monitor; status-page
 	// rows carry an empty list.
 	MonitorComponents []MonitorComponentView `json:"monitorComponents"`
+	// Alert is the owner's alert state on a monitor: active, paused or none,
+	// with the channel kinds. Status-page rows carry nil.
+	Alert *MonitorAlertSummary `json:"alert,omitempty"`
 }
 
 const adminServiceColumns = `
@@ -139,7 +152,21 @@ const adminServiceColumns = `
 		left join component_state cs on cs.component_id = c.id
 		where c.service_id = s.id and c.active
 	), '[]'::json),
-	s.group_id, coalesce(g.slug, ''), coalesce(g.name, '')`
+	s.group_id, coalesce(g.slug, ''), coalesce(g.name, ''),
+	coalesce(case when s.kind = 'monitor' and s.owner_id is not null then (
+		select json_build_object(
+			'state', case
+				when count(*) filter (where c.unsubscribed_at is null and c.paused_at is null) > 0 then 'active'
+				when count(*) filter (where c.unsubscribed_at is null) > 0 then 'paused'
+				else 'none' end,
+			'channels', coalesce(json_agg(distinct c.kind) filter (where c.unsubscribed_at is null), '[]'::json),
+			'wholeService', coalesce(bool_or(at.component_id is null), false)
+		)
+		from alert_subscriptions a
+		left join alert_channels c on c.subscription_id = a.id
+		left join alert_targets at on at.subscription_id = a.id
+		where a.service_id = s.id and a.user_id = s.owner_id
+	) end, 'null'::json)::text`
 
 const adminServiceFrom = `
 	from services s
@@ -150,6 +177,7 @@ const adminServiceFrom = `
 func (s *Store) scanAdminService(row rowScanner) (*AdminService, error) {
 	var a AdminService
 	var monitorComponents []byte
+	var alertRaw string
 	if err := row.Scan(
 		&a.ID, &a.Slug, &a.Name, &a.URL, &a.Category, &a.Region, &a.LogoURL,
 		&a.Profile, &a.Endpoint, &a.Aliases, &a.AllowSharedPage,
@@ -158,12 +186,24 @@ func (s *Store) scanAdminService(row rowScanner) (*AdminService, error) {
 		&a.LastPolledAt, &a.NextPollAt, &a.CreatedAt, &a.UpdatedAt,
 		&a.OwnerID, &a.OwnerName, &a.OwnerEmail,
 		&a.Components, &a.HasHistory, &a.Kind, &monitorComponents,
-		&a.GroupID, &a.GroupSlug, &a.GroupName,
+		&a.GroupID, &a.GroupSlug, &a.GroupName, &alertRaw,
 	); err != nil {
 		return nil, err
 	}
 	if a.Aliases == nil {
 		a.Aliases = []string{}
+	}
+	if alertRaw != "" && alertRaw != "null" {
+		var alert MonitorAlertSummary
+		if err := json.Unmarshal([]byte(alertRaw), &alert); err != nil {
+			return nil, fmt.Errorf("decode monitor alert: %w", err)
+		}
+		if alert.Channels == nil {
+			alert.Channels = []string{}
+		}
+		alert.Channels = orderChannelKinds(alert.Channels)
+		alert.ManagePath = "/alerts/" + a.Slug
+		a.Alert = &alert
 	}
 	a.MonitorComponents = []MonitorComponentView{}
 	if len(monitorComponents) > 0 {

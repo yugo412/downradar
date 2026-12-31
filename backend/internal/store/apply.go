@@ -17,6 +17,11 @@ import (
 // state it finally settles in, not one per poll.
 const alertSettleWindow = 5 * time.Minute
 
+// FromFirstCheck marks a delivery written when a monitor's first completed
+// check found it not ok. It is not a stored health value; the notifier draws it
+// as the first check rather than as a previous status.
+const FromFirstCheck = "first_check"
+
 // incidentUpdateSettleWindow is longer than the status window: incident updates
 // can arrive as a rapid sequence of status or impact moves, and one message
 // after they settle is more useful than each step.
@@ -411,11 +416,14 @@ func (s *Store) enqueueAlerts(ctx context.Context, tx pgx.Tx, serviceID int64, f
 		return fmt.Errorf("apply: enqueue alerts: %w", err)
 	}
 
-	// A burst that ends where it started has no change left to announce.
+	// A burst that ends where it started has no change left to announce, and a
+	// monitor's first-check notice that recovered before settling is dropped too.
 	if _, err := tx.Exec(ctx, `
 		delete from alert_deliveries
 		where service_id = $1 and component_id is null and kind = 'status'
-		  and sent_at is null and from_status = to_status`, serviceID); err != nil {
+		  and sent_at is null
+		  and (from_status = to_status
+		       or (from_status = $2 and to_status = 'ok'))`, serviceID, FromFirstCheck); err != nil {
 		return fmt.Errorf("apply: drop settled alerts: %w", err)
 	}
 	return nil
@@ -460,11 +468,14 @@ func (s *Store) enqueueComponentAlerts(ctx context.Context, tx pgx.Tx, serviceID
 		return fmt.Errorf("apply: enqueue component alerts: %w", err)
 	}
 
-	// A component that ends where it started has no change left to announce.
+	// A component that ends where it started has no change left to announce, and
+	// a first-check notice that recovered before settling is dropped too.
 	if _, err := tx.Exec(ctx, `
 		delete from alert_deliveries
 		where service_id = $1 and component_id = $2 and kind = 'status'
-		  and sent_at is null and from_status = to_status`, serviceID, componentID); err != nil {
+		  and sent_at is null
+		  and (from_status = to_status
+		       or (from_status = $3 and to_status = 'ok'))`, serviceID, componentID, FromFirstCheck); err != nil {
 		return fmt.Errorf("apply: drop settled component alerts: %w", err)
 	}
 	return nil

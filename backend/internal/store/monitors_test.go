@@ -951,12 +951,13 @@ func TestMakingAMonitorPrivateUnsubscribesEveryoneElse(t *testing.T) {
 	cleanupMonitorSlug(t, st, slug)
 	serviceID := monitorServiceID(t, st, slug)
 
+	// The owner already has the default alert created with the monitor, so the
+	// subscriptions below add the other account and the guest beside it.
 	subscriptions := []struct {
 		user  *int64
 		token string
 		email string
 	}{
-		{user: &owner.ID, token: slug + "-owner", email: slug + "-owner@example.com"},
 		{user: &other.ID, token: slug + "-other", email: slug + "-other@example.com"},
 		{user: nil, token: slug + "-guest", email: slug + "-guest@example.com"},
 	}
@@ -988,7 +989,9 @@ func TestMakingAMonitorPrivateUnsubscribesEveryoneElse(t *testing.T) {
 		t.Errorf("other channels = %d, want none", got)
 	}
 	if got := countRows(t, st, `
-		select count(*) from alert_channels where token = $1`, slug+"-owner"); got != 1 {
-		t.Errorf("owner channel = %d, want it kept", got)
+		select count(*) from alert_channels c
+		join alert_subscriptions a on a.id = c.subscription_id
+		where a.service_id = $1 and a.user_id = $2`, serviceID, owner.ID); got != 1 {
+		t.Errorf("owner channel = %d, want the default alert kept", got)
 	}
 }
