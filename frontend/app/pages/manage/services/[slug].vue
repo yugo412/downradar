@@ -317,24 +317,36 @@ async function confirmRemove() {
               >
                 {{ serviceStatusLabel(meta.service.status, meta.service.active) }}
               </span>
-              <ClientOnly>
-                <DetailMenu
-                  :name="serviceDisplayName(meta.service)"
-                  :paused="meta.service.paused"
-                  :pinned="meta.service.pinned"
-                  :can-edit="canEdit"
-                  :can-pause="canPause"
-                  :can-pin="canPin"
-                  :can-remove="canRemove"
-                  :pause-label="pauseLabel"
-                  :pausing="pauseBusy"
-                  :pinning="pinning"
-                  @edit="editing = true"
-                  @pause="togglePolling"
-                  @pin="togglePin"
-                  @remove="removing = true"
-                />
-              </ClientOnly>
+              <div class="flex items-center gap-2">
+                <NuxtLink
+                  :to="`/${meta.service.slug}`"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="btn btn-outline btn-sm h-9 gap-1.5 border-base-300 bg-base-100 px-3"
+                  :title="`Open /${meta.service.slug} in a new tab`"
+                >
+                  <AppIcon name="external" class="size-3.5" />
+                  <span>Open detail page</span>
+                </NuxtLink>
+                <ClientOnly>
+                  <DetailMenu
+                    :name="serviceDisplayName(meta.service)"
+                    :paused="meta.service.paused"
+                    :pinned="meta.service.pinned"
+                    :can-edit="canEdit"
+                    :can-pause="canPause"
+                    :can-pin="canPin"
+                    :can-remove="canRemove"
+                    :pause-label="pauseLabel"
+                    :pausing="pauseBusy"
+                    :pinning="pinning"
+                    @edit="editing = true"
+                    @pause="togglePolling"
+                    @pin="togglePin"
+                    @remove="removing = true"
+                  />
+                </ClientOnly>
+              </div>
             </div>
           </header>
 
