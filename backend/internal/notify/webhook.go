@@ -21,28 +21,49 @@ import (
 // placeholders are the names a webhook's headers can be written with. They are
 // what the page offers and what the sender knows how to fill in; a name that is
 // not here is left as it was written rather than sent as nothing.
-var placeholders = []string{"service", "slug", "component", "from", "to", "at", "url", "text"}
+var placeholders = []string{"service", "slug", "component", "from", "to", "at", "url", "text", "event", "incident", "incident_status", "incident_impact", "incident_url"}
 
 // webhookData is what a webhook's placeholders turn into: the same facts the
 // email says, so somebody who reads both is told one story about one change.
 type webhookData struct {
-	Service   string
-	Slug      string
-	Component string
-	From      string
-	To        string
-	At        string
-	URL       string
-	Text      string
+	Service        string
+	Slug           string
+	Component      string
+	From           string
+	To             string
+	At             string
+	URL            string
+	PageURL        string
+	Text           string
+	Event          string
+	Incident       string
+	IncidentStatus string
+	IncidentImpact string
+	IncidentURL    string
 }
 
 // webhookPayload is what every call carries in its body. The fields are not the
 // subscriber's, so a receiver can read one call and know the next; the service is
 // the vendor as it stands now, and the change that earned the call sits beside it.
 type webhookPayload struct {
+	Event      string             `json:"event"`
 	Service    webhookService     `json:"service"`
 	Changed    webhookChange      `json:"changed"`
 	Components []webhookComponent `json:"components"`
+	Incident   *webhookIncident   `json:"incident,omitempty"`
+}
+
+// webhookIncident is the incident snapshot an incident call carries, or the
+// open incident attached to a status call as context.
+type webhookIncident struct {
+	ID         int64  `json:"id,omitempty"`
+	SourceID   string `json:"sourceId,omitempty"`
+	Title      string `json:"title"`
+	Status     string `json:"status,omitempty"`
+	Impact     string `json:"impact,omitempty"`
+	StartedAt  string `json:"startedAt,omitempty"`
+	ResolvedAt string `json:"resolvedAt,omitempty"`
+	URL        string `json:"url,omitempty"`
 }
 
 // webhookService is the vendor the alert is on. Status is written as the site
@@ -250,38 +271,86 @@ func (n *Notifier) webhookData(alert store.PendingAlert) webhookData {
 		what = fmt.Sprintf("%s on %s", alert.ComponentName, label)
 	}
 	to := badgeFor(alert.ToStatus).Label
+	eventKind := alert.EventKind
+	if eventKind == "" {
+		eventKind = store.EventStatus
+	}
 
-	return webhookData{
-		Service:   vendorLabel(alert.VendorName, alert.VendorRegion),
+	data := webhookData{
+		Service:   label,
 		Slug:      alert.VendorSlug,
 		Component: alert.ComponentName,
 		From:      badgeFor(alert.FromStatus).Label,
 		To:        to,
 		At:        alert.ChangedAt.UTC().Format(time.RFC3339),
 		URL:       n.pageURL(alert.VendorSlug, alert.VendorVisibility),
+		PageURL:   n.pageURL(alert.VendorSlug, alert.VendorVisibility),
 		Text:      fmt.Sprintf("%s is now %s", what, to),
+		Event:     eventKind,
 	}
+	if store.IsIncidentEvent(eventKind) {
+		data.URL = n.incidentURL(alert)
+		data.Text = incidentInlineLine(alert)
+		data.Component = ""
+		data.From = ""
+		data.To = incidentStatusLabelOf(alert)
+	}
+	if alert.Incident != nil && alert.Incident.Title != "" {
+		data.Incident = alert.Incident.Title
+		data.IncidentStatus = incidentStatusLabel(alert.Incident.Status)
+		data.IncidentImpact = incidentImpactLabel(alert.Incident.Impact)
+		data.IncidentURL = n.incidentURL(alert)
+	}
+	return data
 }
 
 // webhookBody writes what a call carries. The subscriber's own words go in the
 // headers; here the statuses are the stored names, because a receiver matches on
 // those. The encoder writes the values, so a quote in a name cannot break out.
 func webhookBody(alert store.PendingAlert, data webhookData, snapshot store.ServiceSnapshot) (string, error) {
+	eventKind := alert.EventKind
+	if eventKind == "" {
+		eventKind = store.EventStatus
+	}
+	changed := webhookChange{
+		Component: alert.ComponentName,
+		From:      alert.FromStatus,
+		To:        alert.ToStatus,
+		At:        data.At,
+		Text:      data.Text,
+	}
+	if store.IsIncidentEvent(eventKind) {
+		changed.Component = ""
+		changed.From = ""
+		changed.To = ""
+	}
 	payload := webhookPayload{
+		Event: eventKind,
 		Service: webhookService{
 			Name:   vendorLabel(alert.VendorName, alert.VendorRegion),
 			Slug:   alert.VendorSlug,
-			URL:    data.URL,
+			URL:    data.PageURL,
 			Status: snapshot.Status,
 		},
-		Changed: webhookChange{
-			Component: alert.ComponentName,
-			From:      alert.FromStatus,
-			To:        alert.ToStatus,
-			At:        data.At,
-			Text:      data.Text,
-		},
+		Changed:    changed,
 		Components: make([]webhookComponent, 0, len(snapshot.Components)),
+	}
+	if alert.Incident != nil && alert.Incident.Title != "" {
+		inc := &webhookIncident{
+			ID:       alert.Incident.ID,
+			SourceID: alert.Incident.SourceID,
+			Title:    alert.Incident.Title,
+			Status:   alert.Incident.Status,
+			Impact:   alert.Incident.Impact,
+			URL:      nIncidentLink(data, alert),
+		}
+		if alert.Incident.StartedAt != nil {
+			inc.StartedAt = alert.Incident.StartedAt.UTC().Format(time.RFC3339)
+		}
+		if alert.Incident.ResolvedAt != nil {
+			inc.ResolvedAt = alert.Incident.ResolvedAt.UTC().Format(time.RFC3339)
+		}
+		payload.Incident = inc
 	}
 	for _, component := range snapshot.Components {
 		payload.Components = append(payload.Components, webhookComponent{
@@ -296,6 +365,19 @@ func webhookBody(alert store.PendingAlert, data webhookData, snapshot store.Serv
 		return "", fmt.Errorf("write the body: %w", err)
 	}
 	return string(encoded), nil
+}
+
+// nIncidentLink is the incident URL the payload carries: the source's own link
+// when there is one, otherwise the vendor's incidents tab, matching the link
+// the other channels show.
+func nIncidentLink(data webhookData, alert store.PendingAlert) string {
+	if alert.Incident != nil && alert.Incident.URL != "" {
+		return alert.Incident.URL
+	}
+	if data.PageURL != "" {
+		return data.PageURL + "?tab=incidents"
+	}
+	return data.IncidentURL
 }
 
 // webhookMessageID is the webhook-id a call carries. A delivery keeps the id of
@@ -409,6 +491,16 @@ func value(data webhookData, name string) string {
 		return data.URL
 	case "text":
 		return data.Text
+	case "event":
+		return data.Event
+	case "incident":
+		return data.Incident
+	case "incident_status":
+		return data.IncidentStatus
+	case "incident_impact":
+		return data.IncidentImpact
+	case "incident_url":
+		return data.IncidentURL
 	default:
 		return ""
 	}

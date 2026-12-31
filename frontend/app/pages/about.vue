@@ -86,9 +86,10 @@ useSeoMeta({
               <strong class="font-semibold text-base-content">Be told when it changes.</strong> The bell on a service page takes an address and
               mails you after a change settles, in either direction, so a recovery is announced as much
               as an outage. A vendor that flips back and forth gets one message for the state it ends in.
-              No account is needed for email. An account can also send the same change to a webhook,
-              Telegram, Slack, Discord, Teams, Lark or an ntfy topic, and every email carries a link that stops
-              them.
+              An alert can cover status changes, new and resolved incidents, or both, and a status
+              message carries the open incident as context when there is one. No account is needed for
+              email. An account can also send the same alert to a webhook, Telegram, Slack, Discord,
+              Teams, Lark or an ntfy topic, and every email carries a link that stops them.
             </li>
             <li>
               <strong class="font-semibold text-base-content">Keep your alerts in one place.</strong> With an account, everything you follow is
@@ -97,9 +98,10 @@ useSeoMeta({
             </li>
             <li>
               <strong class="font-semibold text-base-content">Keep up with what you follow.</strong> A signed in account has a bell in the header
-              with an unread count. It lists the status changes delivered to at least one of your alert
-              channels, and staff see operational notes there about polling and alert delivery. New notices
-              appear in the bell and on the notifications page while the site is open, without a reload.
+              with an unread count. It lists the status changes and incidents delivered to at least one
+              of your alert channels, and staff see operational notes there about polling and alert
+              delivery. New notices appear in the bell and on the notifications page while the site is
+              open, without a reload.
             </li>
             <li>
               <strong class="font-semibold text-base-content">Take the data elsewhere.</strong> The

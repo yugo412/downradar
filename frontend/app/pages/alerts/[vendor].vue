@@ -250,6 +250,31 @@ const discordNotice = ref<{ ok: boolean; text: string } | null>(null)
 const whole = ref(true)
 const picked = ref<string[]>([])
 
+// What the alert covers. New alerts default to status changes plus incidents
+// opened and resolved; existing alerts keep what the API says, which after the
+// migration is status only until their owner turns incidents on. Incident
+// updates are opt-in beta and off by default.
+const DEFAULT_NEW_EVENTS = ['status', 'incident_opened', 'incident_resolved']
+const events = ref<string[]>([...DEFAULT_NEW_EVENTS])
+const supportsIncidents = computed(
+  () => vendor.value?.supportsIncidents === true && !isMonitor.value,
+)
+const componentOnly = computed(() => !whole.value && picked.value.length > 0)
+
+function defaultEventsFor(supported: boolean) {
+  return supported ? [...DEFAULT_NEW_EVENTS] : ['status']
+}
+
+function applyEventKinds(kinds: string[] | undefined, subscribed: boolean) {
+  if (subscribed && kinds && kinds.length) {
+    events.value = supportsIncidents.value
+      ? [...kinds]
+      : kinds.filter((kind) => kind === 'status')
+    return
+  }
+  events.value = defaultEventsFor(supportsIncidents.value)
+}
+
 const emailsOn = computed(() => email.value.trim() !== '')
 const callsOn = computed(() => hook.value.url.trim() !== '')
 const chatsOn = computed(() => chat.value.trim() !== '')
@@ -485,10 +510,13 @@ const guestPushNeedsDevice = computed(
   () => isGuest.value && pushAlertOn.value && !guestSubscription.value && !guestPushToken.value,
 )
 
+const noEvents = computed(() => events.value.length === 0)
+
 const saveDisabled = computed(
   () =>
     busy.value ||
     nothingToTellAbout.value ||
+    noEvents.value ||
     guestPushNeedsDevice.value ||
     (!anyWay.value && !state.value?.subscribed) ||
     !!hookProblem.value ||
@@ -500,6 +528,7 @@ const saveDisabled = computed(
 )
 
 const saveHint = computed(() => {
+  if (noEvents.value) return 'pick at least one event to be told about.'
   if (nothingToTellAbout.value) return 'pick at least one thing to be told about.'
   if (guestPushNeedsDevice.value) return 'turn on Web Push for this browser first.'
   if (!anyWay.value && !state.value?.subscribed) {
@@ -624,8 +653,13 @@ const placeholderHint = [
   { token: '{{from}}', says: 'the state it left' },
   { token: '{{to}}', says: 'the state it is in now' },
   { token: '{{at}}', says: 'when it changed, as an RFC 3339 timestamp' },
-  { token: '{{url}}', says: 'the service’s page here' },
-  { token: '{{text}}', says: 'a sentence about the change, ready to send' },
+  { token: '{{url}}', says: 'the incident link for an incident event, otherwise the service’s page here' },
+  { token: '{{text}}', says: 'a sentence about the change or incident, ready to send' },
+  { token: '{{event}}', says: 'status, incident_opened, incident_resolved or incident_updated' },
+  { token: '{{incident}}', says: 'the incident title, empty when there is none' },
+  { token: '{{incident_status}}', says: 'the incident status, empty when there is none' },
+  { token: '{{incident_impact}}', says: 'the incident impact, empty when there is none' },
+  { token: '{{incident_url}}', says: 'the link to the incident or the incidents tab, empty when there is none' },
 ]
 
 // What a call carries, shown as the call would look for this service: its own
@@ -635,6 +669,7 @@ const sample = computed(() => {
   const components = vendor.value?.componentsList ?? []
   return JSON.stringify(
     {
+      event: 'status',
       service: {
         name: vendor.value?.name ?? '',
         slug: slug.value,
@@ -816,6 +851,7 @@ async function load() {
       email.value = res.subscribed ? res.email ?? '' : ''
       pushAlertOn.value = res.subscribed ? res.push === true && res.pushPaused !== true : false
       guestPushSaved.value = res.push === true
+      applyEventKinds(res.eventKinds, res.subscribed === true)
     } catch {
       state.value = null
     } finally {
@@ -856,6 +892,7 @@ async function load() {
 
     whole.value = res.subscribed ? res.wholeService ?? true : true
     picked.value = res.subscribed ? res.components ?? [] : []
+    applyEventKinds(res.eventKinds, res.subscribed === true)
 
     // The way that is already set up decides which panel opens. With more than
     // one there is no single answer, so the page keeps the panel it opened with.
@@ -1105,6 +1142,7 @@ function alertBody(generateSecret = false) {
       email: email.value.trim(),
       push: pushAlertOn.value,
       wholeService: true,
+      eventKinds: events.value,
     }
     if (guestPushToken.value) body.pushToken = guestPushToken.value
     if (pushAlertOn.value && guestSubscription.value) body.pushSubscription = guestSubscription.value
@@ -1131,6 +1169,7 @@ function alertBody(generateSecret = false) {
     push: pushAlertOn.value,
     wholeService: whole.value,
     components: picked.value,
+    eventKinds: events.value,
   }
 }
 
@@ -1637,14 +1676,14 @@ async function refreshCalls() {
             class="mt-3 text-sm leading-relaxed text-base-content/55 sm:pl-[4.5rem]"
           >
             <template v-if="isGuest">
-              One alert per service, delivered by email. Sign in to add web push, webhook, Telegram,
-              Slack, Discord, Teams, Lark or ntfy channels and pick components. RSS and JSON feeds
-              are public and need no account.
+              One alert per service, delivered by email: pick status changes, incidents, or both.
+              Sign in to add web push, webhook, Telegram, Slack, Discord, Teams, Lark or ntfy
+              channels and pick components. RSS and JSON feeds are public and need no account.
             </template>
             <template v-else>
               One alert per service, delivered by email, web push, webhook, Telegram, Slack, Discord,
-              Teams, Lark, ntfy or a mix of them. Email, web push, Telegram, Slack, Discord, Teams,
-              Lark and ntfy report on what you pick; a webhook always carries the whole service.
+              Teams, Lark, ntfy or a mix of them. Choose status changes, incidents or both, and what
+              they report on; a webhook always carries the whole service.
             </template>
           </p>
         </div>
@@ -1740,8 +1779,9 @@ async function refreshCalls() {
                       :on="savedEmail !== ''"
                       :paused="emailPaused"
                     >
-                      An email each time one of the things you pick below changes, in either
-                      direction. Every email carries a link that stops them.
+                      An email each time something you pick changes status or reports an incident,
+                      depending on what this alert covers. Every email carries a link that stops
+                      them.
                     </AlertWayHead>
 
                     <form class="mt-4" novalidate @submit.prevent="save">
@@ -1796,6 +1836,11 @@ async function refreshCalls() {
                             :components="vendor.componentsList ?? []"
                             :guest="isGuest"
                           />
+                          <AlertEvents
+                            v-model:events="events"
+                            :supports-incidents="supportsIncidents"
+                            :component-only="componentOnly"
+                          />
                         </div>
                       </div>
 
@@ -1839,8 +1884,8 @@ async function refreshCalls() {
                       :on="pushConfigured"
                       :paused="pushPaused"
                     >
-                      A browser notification on your phone or desktop whenever one of the things
-                      you pick changes, in either direction, even when DownRadar is closed.
+                      A browser notification on your phone or desktop whenever something you pick
+                      changes status or reports an incident, even when DownRadar is closed.
                     </AlertWayHead>
 
                     <PushDevices
@@ -1873,6 +1918,11 @@ async function refreshCalls() {
                           :status="vendor.status"
                           :components="vendor.componentsList ?? []"
                           :guest="isGuest"
+                        />
+                        <AlertEvents
+                          v-model:events="events"
+                          :supports-incidents="supportsIncidents"
+                          :component-only="componentOnly"
                         />
                       </div>
                     </div>
@@ -1919,8 +1969,8 @@ async function refreshCalls() {
                       :on="savedWebhook !== ''"
                       :paused="webhookPaused"
                     >
-                      A call is made each time this service changes, in either direction: its own
-                      status and every component it reports.
+                      A call is made each time something this alert covers happens: a status change
+                      or an incident event, depending on the events chosen above.
                     </AlertWayHead>
 
                     <div
@@ -2322,8 +2372,8 @@ webhook-signature: v1,g0hM9SsE+OTPJTGt/tmIKtSyZlE3uFJELVlNIOLJ1OE=</pre>
                       :on="savedTelegram !== ''"
                       :paused="telegramPaused"
                     >
-                      A message in a chat each time one of the things you pick changes, in either
-                      direction.
+                      A message in a chat each time something you pick changes status or reports an
+                      incident.
                     </AlertWayHead>
 
                     <template v-if="telegramEnabled">
@@ -2449,8 +2499,8 @@ webhook-signature: v1,g0hM9SsE+OTPJTGt/tmIKtSyZlE3uFJELVlNIOLJ1OE=</pre>
                       :on="savedSlack !== ''"
                       :paused="slackPaused"
                     >
-                      A message in a Slack channel each time one of the things you pick changes, in
-                      either direction.
+                      A message in a Slack channel each time something you pick changes status or
+                      reports an incident.
                     </AlertWayHead>
 
                     <AlertBox
@@ -2610,8 +2660,8 @@ webhook-signature: v1,g0hM9SsE+OTPJTGt/tmIKtSyZlE3uFJELVlNIOLJ1OE=</pre>
                       :on="savedDiscord !== ''"
                       :paused="discordPaused"
                     >
-                      A post in a Discord channel whenever one of the things you pick changes, in
-                      either direction.
+                      A post in a Discord channel whenever something you pick changes status or
+                      reports an incident.
                     </AlertWayHead>
 
                     <AlertBox
@@ -2769,8 +2819,8 @@ webhook-signature: v1,g0hM9SsE+OTPJTGt/tmIKtSyZlE3uFJELVlNIOLJ1OE=</pre>
                       :on="savedTeams !== ''"
                       :paused="teamsPaused"
                     >
-                      A card in a Teams channel or chat whenever one of the things you pick changes,
-                      in either direction. Teams delivers it through a Workflows webhook; the old
+                      A card in a Teams channel or chat whenever something you pick changes status
+                      or reports an incident. Teams delivers it through a Workflows webhook; the old
                       Office 365 connectors are retired.
                     </AlertWayHead>
 
@@ -2865,8 +2915,8 @@ webhook-signature: v1,g0hM9SsE+OTPJTGt/tmIKtSyZlE3uFJELVlNIOLJ1OE=</pre>
                       :on="savedLark !== ''"
                       :paused="larkPaused"
                     >
-                      A card in a Lark group whenever one of the things you pick changes, in either
-                      direction.
+                      A card in a Lark group whenever something you pick changes status or reports
+                      an incident.
                     </AlertWayHead>
 
                     <details class="mt-3 rounded-xl border border-base-300/80">
@@ -2993,8 +3043,8 @@ webhook-signature: v1,g0hM9SsE+OTPJTGt/tmIKtSyZlE3uFJELVlNIOLJ1OE=</pre>
                       :on="savedNtfy !== ''"
                       :paused="ntfyPaused"
                     >
-                      A push notification on your phone whenever one of the things you pick changes,
-                      in either direction. No chat account is needed.
+                      A push notification on your phone whenever something you pick changes status
+                      or reports an incident. No chat account is needed.
                     </AlertWayHead>
 
                     <details class="mt-3 rounded-xl border border-base-300/80">
@@ -3135,12 +3185,13 @@ webhook-signature: v1,g0hM9SsE+OTPJTGt/tmIKtSyZlE3uFJELVlNIOLJ1OE=</pre>
                   <span class="grid size-9 place-items-center rounded-xl bg-primary/10 text-primary">
                     <AppIcon name="activity" class="size-[18px]" />
                   </span>
-                  <h3 class="mt-3 text-sm font-bold tracking-tight">1 · Status changes</h3>
+                  <h3 class="mt-3 text-sm font-bold tracking-tight">
+                    1 · Status changes and incidents
+                  </h3>
                   <p class="mt-1 text-xs leading-relaxed text-base-content/50">
                     We check {{ isMonitor ? 'this monitor' : serviceFullName(vendor) }} every
                     {{ pollMinutes }} minutes by default{{ isMonitor ? '' : ', and every 5 minutes while an incident is open' }}.
-                    The interval can be changed per service or profile; a change in either
-                    direction triggers the alert.
+                    A status change or an incident can trigger an alert, depending on what you pick.
                   </p>
                 </div>
               </div>

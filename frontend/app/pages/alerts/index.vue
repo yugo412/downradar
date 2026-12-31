@@ -112,7 +112,9 @@ function serviceLink(alert: AccountAlert) {
 function watches(alert: AccountAlert) {
   const parts = alert.wholeService ? ['The whole service'] : []
   parts.push(...(alert.components ?? []))
-  return parts.join(' · ') || 'The whole service'
+  const target = parts.join(' · ') || 'The whole service'
+  const summary = alertEventSummary(alert.eventKinds)
+  return summary ? `${target} · ${summary}` : target
 }
 
 // What a row arrives by, which is what the list says about where an alert goes:
@@ -456,8 +458,8 @@ watch(
             <h1 class="text-[1.75rem] leading-tight font-bold tracking-[-0.03em] sm:text-3xl">Alerts</h1>
           </div>
           <p class="mt-1 max-w-2xl text-sm leading-relaxed text-base-content/50">
-            You get a message each time one of these changes status. Emails, chats and posts
-            carry a link that stops them as well.
+            You get a message when a service you watch changes status or reports an incident.
+            Emails, chats and posts carry a link that stops them as well.
           </p>
         </div>
 
@@ -579,7 +581,15 @@ watch(
                           {{ alert.vendorRegion }}
                         </span>
                       </NuxtLink>
-                      <p class="mt-0.5 text-[11px] text-base-content/40">{{ watches(alert) }}</p>
+                      <p class="mt-0.5 text-[11px] text-base-content/40">
+                        {{ watches(alert) }}
+                        <span
+                          v-if="alertHasIncidentUpdates(alert.eventKinds)"
+                          class="badge badge-soft badge-info badge-xs ml-1 align-middle"
+                        >
+                          Beta
+                        </span>
+                      </p>
                       <div class="mt-1"><StatusBadge :status="alert.vendorStatus" size="xs" /></div>
                     </td>
                     <td class="hidden text-xs text-base-content/55 sm:table-cell">{{ arrives(alert) }}</td>

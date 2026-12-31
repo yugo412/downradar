@@ -239,6 +239,44 @@ export function incidentStatusLabel(status?: string | null): string {
   return words ? words.charAt(0).toUpperCase() + words.slice(1) : ''
 }
 
+export function incidentImpactLabel(impact?: string | null): string {
+  const raw = (impact ?? '').trim()
+  if (!raw) return ''
+  const words = raw.replace(/[_-]+/g, ' ').replace(/\s+/g, ' ').trim().toLowerCase()
+  return words ? words.charAt(0).toUpperCase() + words.slice(1) : ''
+}
+
+// The readable summary of what an alert covers, appended to the watched target
+// on the alerts list. A status-only selection keeps the old wording without a
+// suffix; incident events add the summary beside what is watched.
+export function alertEventSummary(eventKinds?: string[] | null): string {
+  const kinds = eventKinds && eventKinds.length ? eventKinds : ['status']
+  const hasStatus = kinds.includes('status')
+  const hasIncidents = kinds.includes('incident_opened') || kinds.includes('incident_resolved')
+  const hasUpdates = kinds.includes('incident_updated')
+  if (hasStatus && hasIncidents && hasUpdates) return 'Status + Incidents + Updates'
+  if (hasStatus && hasIncidents) return 'Status + Incidents'
+  if (hasStatus && hasUpdates) return 'Status + Incident updates'
+  if (hasStatus) return ''
+  if (hasIncidents && hasUpdates) return 'Incidents + Updates'
+  if (hasIncidents) return 'Incidents only'
+  if (hasUpdates) return 'Incident updates only'
+  return ''
+}
+
+export function alertHasIncidentUpdates(eventKinds?: string[] | null): boolean {
+  return (eventKinds ?? []).includes('incident_updated')
+}
+
+export function alertHasIncidentEvents(eventKinds?: string[] | null): boolean {
+  const kinds = eventKinds ?? []
+  return (
+    kinds.includes('incident_opened') ||
+    kinds.includes('incident_resolved') ||
+    kinds.includes('incident_updated')
+  )
+}
+
 // The states a page can name. Kept beside the words they are shown with, so a URL
 // naming one the app does not know is dropped rather than left as a picked filter
 // with nothing under it.

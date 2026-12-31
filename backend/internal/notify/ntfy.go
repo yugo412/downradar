@@ -83,6 +83,34 @@ func (n *Notifier) ntfyMessage(alert store.PendingAlert, test bool) ntfyMessage 
 		what = fmt.Sprintf("%s on %s", alert.ComponentName, label)
 	}
 
+	if store.IsIncidentEvent(alert.EventKind) {
+		title, copyBody := incidentNotificationCopy(alert)
+		if test {
+			title = "Test: " + title
+		}
+		url := n.incidentURL(alert)
+		body := []string{}
+		if test {
+			body = append(body, "This is a test message from DownRadar.")
+		}
+		body = append(body, copyBody, alert.ChangedAt.UTC().Format("2006-01-02 15:04 MST"))
+		actions := fmt.Sprintf("view, View incident, %s", url)
+		page := n.pageURL(alert.VendorSlug, alert.VendorVisibility)
+		if page != url {
+			actions += fmt.Sprintf("; view, %s, %s", pageLinkLabel(alert.VendorKind), page)
+		}
+		if !test && alert.Token != "" {
+			unsubscribe := fmt.Sprintf("%s/alerts/unsubscribe?token=%s", n.publicURL, alert.Token)
+			actions += fmt.Sprintf("; view, Stop alerts, %s", unsubscribe)
+		}
+		return ntfyMessage{
+			Title:   title,
+			Body:    strings.Join(body, "\n"),
+			Click:   url,
+			Actions: actions,
+		}
+	}
+
 	title := fmt.Sprintf("%s is now %s", what, badgeFor(alert.ToStatus).Label)
 	if test {
 		title = "Test: " + title
@@ -97,6 +125,13 @@ func (n *Notifier) ntfyMessage(alert store.PendingAlert, test bool) ntfyMessage 
 		fmt.Sprintf("From %s to %s at %s.", badgeFor(alert.FromStatus).Label,
 			badgeFor(alert.ToStatus).Label, alert.ChangedAt.UTC().Format("2006-01-02 15:04 MST")),
 	)
+	if alert.Incident != nil && alert.Incident.Title != "" {
+		line := "Active incident: " + alert.Incident.Title
+		if meta := incidentSummary(alert.Incident); meta != "" {
+			line += " (" + meta + ")"
+		}
+		body = append(body, line, n.incidentURL(alert))
+	}
 
 	actions := fmt.Sprintf("view, %s, %s", pageLinkLabel(alert.VendorKind), url)
 	if !test {

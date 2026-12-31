@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -15,6 +16,42 @@ import (
 // sent. A vendor that flips back and forth within it gets one message for the
 // state it finally settles in, not one per poll.
 const alertSettleWindow = 5 * time.Minute
+
+// incidentUpdateSettleWindow is longer than the status window: incident updates
+// can arrive as a rapid sequence of status or impact moves, and one message
+// after they settle is more useful than each step.
+const incidentUpdateSettleWindow = 15 * time.Minute
+
+// resolvedIncidentStatuses are the provider and adapter words that mean an
+// incident is over even when the source did not fill in resolved_at. Status is
+// normalised to lower case with spaces and hyphens turned into underscores
+// before matching.
+var resolvedIncidentStatuses = []string{
+	"resolved", "completed", "finished", "canceled", "cancelled",
+	"postmortem", "closed", "done", "fixed",
+}
+
+func incidentStatusKey(status string) string {
+	status = strings.ToLower(strings.TrimSpace(status))
+	status = strings.ReplaceAll(status, " ", "_")
+	status = strings.ReplaceAll(status, "-", "_")
+	return status
+}
+
+// incidentResolved reports whether an incident is over, by timestamp or by a
+// terminal status token.
+func incidentResolved(status string, resolvedAt *time.Time) bool {
+	if resolvedAt != nil {
+		return true
+	}
+	key := incidentStatusKey(status)
+	for _, token := range resolvedIncidentStatuses {
+		if key == token {
+			return true
+		}
+	}
+	return false
+}
 
 func (s *Store) ApplyReport(ctx context.Context, serviceID int64, rep adapters.Report) (bool, error) {
 	tx, err := s.pool.Begin(ctx)
@@ -114,12 +151,37 @@ func (s *Store) ApplyReport(ctx context.Context, serviceID int64, rep adapters.R
 		if inc.SourceID == "" {
 			continue
 		}
+
+		// Read what was there before the upsert, both to tell which kind of
+		// incident event this is and to see whether anything actually moved.
+		var prior struct {
+			ID         int64
+			Name       string
+			Status     string
+			Impact     string
+			ResolvedAt *time.Time
+			URL        string
+		}
+		hadPrior := true
+		err := tx.QueryRow(ctx, `
+			select id, name, status, coalesce(impact, ''), resolved_at, coalesce(url, '')
+			from incidents
+			where service_id = $1 and source_id = $2`, serviceID, inc.SourceID,
+		).Scan(&prior.ID, &prior.Name, &prior.Status, &prior.Impact, &prior.ResolvedAt, &prior.URL)
+		if errors.Is(err, pgx.ErrNoRows) {
+			hadPrior = false
+		} else if err != nil {
+			return false, fmt.Errorf("apply: read incident %s: %w", inc.SourceID, err)
+		}
+		priorResolved := hadPrior && incidentResolved(prior.Status, prior.ResolvedAt)
+		newResolved := incidentResolved(inc.Status, inc.ResolvedAt)
+
 		// The row the page shows is only rewritten when something about the
 		// incident actually moved. A poll that brings back the same incident
 		// returns no row, which is how the poller knows the incident list does
 		// not need re-reading.
-		var touched int
-		err := tx.QueryRow(ctx, `
+		var incidentID int64
+		err = tx.QueryRow(ctx, `
 			insert into incidents (service_id, source_id, name, status, impact,
 			                       started_at, resolved_at, url, updated_at)
 			values ($1, $2, $3, $4, $5, $6, $7, $8, now())
@@ -135,10 +197,10 @@ func (s *Store) ApplyReport(ctx context.Context, serviceID int64, rep adapters.R
 			      is distinct from
 			      (excluded.name, excluded.status, excluded.impact,
 			       excluded.resolved_at, excluded.url)
-			returning 1`,
+			returning id`,
 			serviceID, inc.SourceID, inc.Name, inc.Status, nullify(inc.Impact),
 			nullTime(inc.StartedAt), inc.ResolvedAt, nullify(inc.URL),
-		).Scan(&touched)
+		).Scan(&incidentID)
 		if errors.Is(err, pgx.ErrNoRows) {
 			continue
 		}
@@ -146,6 +208,36 @@ func (s *Store) ApplyReport(ctx context.Context, serviceID int64, rep adapters.R
 			return false, fmt.Errorf("apply: upsert incident %s: %w", inc.SourceID, err)
 		}
 		changed = true
+
+		eventKind := ""
+		switch {
+		case !hadPrior:
+			eventKind = EventIncidentOpened
+		case !priorResolved && newResolved:
+			eventKind = EventIncidentResolved
+		case priorResolved && !newResolved:
+			eventKind = EventIncidentOpened
+		case !priorResolved && !newResolved:
+			eventKind = EventIncidentUpdated
+		}
+		if eventKind == "" {
+			continue
+		}
+
+		resolvedSnapshot := inc.ResolvedAt
+		if eventKind == EventIncidentResolved && resolvedSnapshot == nil {
+			resolvedSnapshot = &changedAt
+		}
+		if err := s.enqueueIncidentAlerts(ctx, tx, serviceID, incidentID, eventKind, inc, resolvedSnapshot, changedAt); err != nil {
+			return false, err
+		}
+	}
+
+	// Attach the open incident of this moment to any status delivery that is
+	// still waiting, so a status change and the incident opened in the same poll
+	// reach the reader together and the context is never an older incident.
+	if err := s.attachIncidentContext(ctx, tx, serviceID); err != nil {
+		return false, err
 	}
 
 	if _, err := tx.Exec(ctx,
@@ -289,19 +381,28 @@ func (s *Store) enqueueAlerts(ctx context.Context, tx pgx.Tx, serviceID int64, f
 		join alert_channels c on c.subscription_id = a.id
 		where a.service_id = $1
 		  and c.unsubscribed_at is null and c.paused_at is null
+		  and 'status' = any(a.event_kinds)
 		  and (
 			c.kind = 'webhook'
 			or exists (
 				select 1 from alert_targets t
 				where t.subscription_id = a.id and t.service_id = $1 and t.component_id is null)
 		  )
-		on conflict (channel_id, service_id, coalesce(component_id, 0)) where sent_at is null
+		on conflict (channel_id, service_id, coalesce(component_id, 0)) where sent_at is null and kind = 'status'
 		do update set
 			to_status     = excluded.to_status,
 			changed_at    = excluded.changed_at,
 			deliver_after = excluded.deliver_after,
 			attempts      = 0,
-			error         = null`,
+			error         = null,
+			incident_id = null,
+			incident_source_id = null,
+			incident_title = null,
+			incident_status = null,
+			incident_impact = null,
+			incident_url = null,
+			incident_started_at = null,
+			incident_resolved_at = null`,
 		serviceID, from, to, changedAt, changedAt.Add(alertSettleWindow)); err != nil {
 		return fmt.Errorf("apply: enqueue alerts: %w", err)
 	}
@@ -309,7 +410,7 @@ func (s *Store) enqueueAlerts(ctx context.Context, tx pgx.Tx, serviceID int64, f
 	// A burst that ends where it started has no change left to announce.
 	if _, err := tx.Exec(ctx, `
 		delete from alert_deliveries
-		where service_id = $1 and component_id is null
+		where service_id = $1 and component_id is null and kind = 'status'
 		  and sent_at is null and from_status = to_status`, serviceID); err != nil {
 		return fmt.Errorf("apply: drop settled alerts: %w", err)
 	}
@@ -329,19 +430,28 @@ func (s *Store) enqueueComponentAlerts(ctx context.Context, tx pgx.Tx, serviceID
 		join alert_channels c on c.subscription_id = a.id
 		where a.service_id = $1
 		  and c.unsubscribed_at is null and c.paused_at is null
+		  and 'status' = any(a.event_kinds)
 		  and (
 			c.kind = 'webhook'
 			or exists (
 				select 1 from alert_targets t
 				where t.subscription_id = a.id and t.component_id = $2)
 		  )
-		on conflict (channel_id, service_id, coalesce(component_id, 0)) where sent_at is null
+		on conflict (channel_id, service_id, coalesce(component_id, 0)) where sent_at is null and kind = 'status'
 		do update set
 			to_status     = excluded.to_status,
 			changed_at    = excluded.changed_at,
 			deliver_after = excluded.deliver_after,
 			attempts      = 0,
-			error         = null`,
+			error         = null,
+			incident_id = null,
+			incident_source_id = null,
+			incident_title = null,
+			incident_status = null,
+			incident_impact = null,
+			incident_url = null,
+			incident_started_at = null,
+			incident_resolved_at = null`,
 		serviceID, componentID, from, to, changedAt, changedAt.Add(alertSettleWindow)); err != nil {
 		return fmt.Errorf("apply: enqueue component alerts: %w", err)
 	}
@@ -349,9 +459,114 @@ func (s *Store) enqueueComponentAlerts(ctx context.Context, tx pgx.Tx, serviceID
 	// A component that ends where it started has no change left to announce.
 	if _, err := tx.Exec(ctx, `
 		delete from alert_deliveries
-		where service_id = $1 and component_id = $2
+		where service_id = $1 and component_id = $2 and kind = 'status'
 		  and sent_at is null and from_status = to_status`, serviceID, componentID); err != nil {
 		return fmt.Errorf("apply: drop settled component alerts: %w", err)
+	}
+	return nil
+}
+
+// enqueueIncidentAlerts writes one delivery per live channel of every alert on
+// the vendor that chose this incident event. Incidents are vendor-level in the
+// MVP, so component-only subscriptions with incident events still receive them.
+// The snapshot is copied here so the message describes the incident as it was
+// when the poll saw it. Updates coalesce on the same pending row with a longer
+// settle window, and a resolved event supersedes any pending update.
+func (s *Store) enqueueIncidentAlerts(
+	ctx context.Context, tx pgx.Tx, serviceID, incidentID int64,
+	eventKind string, inc adapters.Incident, resolvedSnapshot *time.Time, changedAt time.Time,
+) error {
+	window := alertSettleWindow
+	if eventKind == EventIncidentUpdated {
+		window = incidentUpdateSettleWindow
+	}
+
+	if eventKind == EventIncidentResolved {
+		if _, err := tx.Exec(ctx, `
+			delete from alert_deliveries d
+			using alert_channels c, alert_subscriptions a
+			where d.channel_id = c.id and c.subscription_id = a.id
+			  and d.service_id = $1 and d.incident_id = $2
+			  and d.kind = 'incident_updated' and d.sent_at is null
+			  and a.service_id = $1
+			  and $3 = any(a.event_kinds)
+			  and c.unsubscribed_at is null and c.paused_at is null`,
+			serviceID, incidentID, EventIncidentResolved); err != nil {
+			return fmt.Errorf("apply: drop superseded incident updates: %w", err)
+		}
+	}
+
+	if _, err := tx.Exec(ctx, `
+		insert into alert_deliveries
+			(channel_id, service_id, component_id, kind, incident_id, incident_source_id,
+			 incident_title, incident_status, incident_impact, incident_url,
+			 incident_started_at, incident_resolved_at,
+			 from_status, to_status, changed_at, deliver_after)
+		select c.id, a.service_id, null, $2, $3, $4, $5, $6, $7, $8, $9, $10, '', '', $11, $12
+		from alert_subscriptions a
+		join alert_channels c on c.subscription_id = a.id
+		where a.service_id = $1
+		  and c.unsubscribed_at is null and c.paused_at is null
+		  and $2 = any(a.event_kinds)
+		on conflict (channel_id, incident_id, kind) where sent_at is null and incident_id is not null
+		do update set
+			incident_source_id = excluded.incident_source_id,
+			incident_title = excluded.incident_title,
+			incident_status = excluded.incident_status,
+			incident_impact = excluded.incident_impact,
+			incident_url = excluded.incident_url,
+			incident_started_at = excluded.incident_started_at,
+			incident_resolved_at = excluded.incident_resolved_at,
+			changed_at = excluded.changed_at,
+			deliver_after = excluded.deliver_after,
+			attempts = 0,
+			error = null`,
+		serviceID, eventKind, incidentID, inc.SourceID, inc.Name, inc.Status,
+		nullify(inc.Impact), nullify(inc.URL), nullTime(inc.StartedAt), resolvedSnapshot,
+		changedAt, changedAt.Add(window)); err != nil {
+		return fmt.Errorf("apply: enqueue incident alerts: %w", err)
+	}
+	return nil
+}
+
+// attachIncidentContext copies the newest open incident onto every pending
+// status delivery of the vendor. A status alert with no open incident keeps no
+// context, which is why enqueue resets the context columns before this runs.
+func (s *Store) attachIncidentContext(ctx context.Context, tx pgx.Tx, serviceID int64) error {
+	var incidentID int64
+	var sourceID, title, status, impact, url string
+	var startedAt, resolvedAt *time.Time
+	err := tx.QueryRow(ctx, `
+		select id, source_id, name, status, coalesce(impact, ''), coalesce(url, ''),
+		       started_at, resolved_at
+		from incidents
+		where service_id = $1
+		  and resolved_at is null
+		  and not (lower(replace(replace(status, ' ', '_'), '-', '_')) = any($2::text[]))
+		order by started_at desc nulls last, id desc
+		limit 1`, serviceID, resolvedIncidentStatuses,
+	).Scan(&incidentID, &sourceID, &title, &status, &impact, &url, &startedAt, &resolvedAt)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("apply: read open incident for status context: %w", err)
+	}
+
+	if _, err := tx.Exec(ctx, `
+		update alert_deliveries
+		set incident_id = $2,
+		    incident_source_id = $3,
+		    incident_title = $4,
+		    incident_status = $5,
+		    incident_impact = $6,
+		    incident_url = $7,
+		    incident_started_at = $8,
+		    incident_resolved_at = $9
+		where service_id = $1 and kind = 'status' and sent_at is null`,
+		serviceID, incidentID, sourceID, title, status, nullify(impact), nullify(url),
+		startedAt, resolvedAt); err != nil {
+		return fmt.Errorf("apply: attach incident context: %w", err)
 	}
 	return nil
 }

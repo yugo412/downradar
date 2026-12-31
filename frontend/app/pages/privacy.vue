@@ -26,13 +26,13 @@ useSeoMeta({
         <li>
           <strong class="font-semibold text-base-content">Alert details:</strong> the address or webhook a message goes
           to, Telegram chat and bot details, Slack, Discord, Teams or Lark webhook
-          URLs and signing secrets, ntfy topic URLs and access tokens, the vendor and
-          components you watch, pause state, and delivery attempts.
+          URLs and signing secrets, ntfy topic URLs and access tokens, the vendor,
+          components and event kinds you watch, pause state, and delivery attempts.
         </li>
         <li>
           <strong class="font-semibold text-base-content">Notification details:</strong> the notices sent to your
-          account, which account received each one, and whether you have read
-          it.
+          account, which account received each one, whether you have read it, and
+          the incident title, status, impact and link shown on an alert notice.
         </li>
         <li>
           <strong class="font-semibold text-base-content">Push devices:</strong> when you turn on Web Push
@@ -90,8 +90,9 @@ useSeoMeta({
         data in your browser. When a page comes from a saved copy, the site says it
         may be out of date and checks for the current status when online. Web Push
         notifications are delivered through your browser's push service; the
-        notification payload contains only the service name, status and page link,
-        and no private account data.
+        notification payload contains only the service name, status, event kind,
+        incident snapshot when one applies and page or incident link, and no
+        private account data.
       </p>
     </section>
 

@@ -104,6 +104,13 @@ type VendorDetail struct {
 	RecentEvents     []EventView       `json:"recentEvents"`
 	Incidents        []IncidentView    `json:"incidents"`
 	GeneratedSummary *GeneratedSummary `json:"generatedSummary,omitempty"`
+	// SupportsIncidents says the adapter behind this service can emit
+	// incidents, so alert settings can offer incident events only where they
+	// can actually happen. It is set by the API from profile metadata.
+	SupportsIncidents bool `json:"supportsIncidents"`
+	// Profile is the adapter profile row, kept out of the public answer because
+	// it is staff metadata used to resolve the capability above.
+	Profile string `json:"-"`
 }
 
 func (s *Store) ListVendors(ctx context.Context) ([]VendorSummary, error) {
@@ -276,7 +283,8 @@ func (s *Store) GetVendor(ctx context.Context, slug string, viewer Viewer) (*Ven
 		       case when s.kind = $4 then s.poll_interval_seconds else 0 end,
 		       coalesce(sm.summary, ''), sm.generated_at,
 		       coalesce(sm.model, ''), coalesce(sm.input_hash, ''), s.aliases,
-		       coalesce(g.slug, ''), coalesce(g.name, ''), coalesce(g.logo_url, '')
+		       coalesce(g.slug, ''), coalesce(g.name, ''), coalesce(g.logo_url, ''),
+		       coalesce(s.profile, '')
 		from services s
 		left join users u on u.id = s.owner_id
 		left join service_state ss on ss.service_id = s.id
@@ -288,7 +296,7 @@ func (s *Store) GetVendor(ctx context.Context, slug string, viewer Viewer) (*Ven
 		       or $3::boolean)`, slug, viewer.UserID, viewer.IsStaff, ServiceKindMonitor,
 	).Scan(&serviceID, &v.Slug, &v.Name, &v.URL, &v.Category, &v.Region, &v.LogoURL, &v.Status, &v.ChangedAt, &v.LastPolledAt, &v.Paused,
 		&v.Pinned, &v.Kind, &v.OwnerName, &v.PollIntervalSeconds, &summaryText, &summaryAt, &summaryModel, &summaryHash,
-		&v.Aliases, &groupSlug, &groupName, &groupLogoURL)
+		&v.Aliases, &groupSlug, &groupName, &groupLogoURL, &v.Profile)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, ErrNotFound
 	}

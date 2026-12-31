@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 
+	"downradar.info/backend/internal/adapters"
 	"downradar.info/backend/internal/auth"
 	"downradar.info/backend/internal/store"
 )
@@ -120,6 +121,24 @@ type alertRequest struct {
 	// the whole vendor; a webhook ignores both, so it needs no pick.
 	WholeService *bool    `json:"wholeService"`
 	Components   []string `json:"components"`
+
+	// EventKinds is what the alert should cover: status changes, incidents, or
+	// both. Leaving it out preserves an existing alert's events and gives a new
+	// alert the defaults, so older clients keep working.
+	EventKinds *[]string `json:"eventKinds"`
+}
+
+// serviceSupportsIncidents reports whether a service's adapter can emit
+// incidents, from the profile metadata rather than from past incident rows.
+func (h *handlers) serviceSupportsIncidents(kind, profile string) bool {
+	if kind != store.ServiceKindStatusPage {
+		return false
+	}
+	p, ok := h.catalog.Profiles[profile]
+	if !ok {
+		return false
+	}
+	return adapters.SupportsIncidents(p.Kind)
 }
 
 // subscribeAlert takes what somebody wants to hear about one vendor. An address
@@ -340,6 +359,31 @@ func (h *handlers) subscribeAlert(w http.ResponseWriter, r *http.Request) {
 	}
 	serviceID, name := svc.ID, svc.Name
 
+	supportsIncidents := h.serviceSupportsIncidents(svc.Kind, svc.Profile)
+	var eventKinds []string
+	if body.EventKinds != nil {
+		normalized, err := store.NormalizeAlertEvents(*body.EventKinds)
+		if err != nil {
+			message := "event kinds must be status, incident_opened, incident_resolved or incident_updated"
+			if errors.Is(err, store.ErrNoAlertEvents) {
+				message = "at least one event must be chosen"
+			}
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": message})
+			return
+		}
+		if store.IncidentEventsSelected(normalized) && !supportsIncidents {
+			writeJSON(w, http.StatusBadRequest, map[string]string{
+				"error": "this service's status page does not publish incident history yet",
+			})
+			return
+		}
+		eventKinds = normalized
+	} else if !supportsIncidents {
+		// An old client that omits the field on a source without incident
+		// history should get the status-only selection it always had.
+		eventKinds = []string{store.EventStatus}
+	}
+
 	// A request that names neither is the older shape and meant the vendor's own
 	// status; the bell only sent that, and an old page sends it still. An empty list
 	// names nothing, refused below rather than read as the whole vendor.
@@ -554,6 +598,9 @@ func (h *handlers) subscribeAlert(w http.ResponseWriter, r *http.Request) {
 	// that way and what a webhook is checked against. One that is already there
 	// keeps its token.
 	change := store.AlertChange{Targets: store.AlertTargets{Whole: whole, Components: componentIDs}}
+	if eventKinds != nil {
+		change.EventKinds = eventKinds
+	}
 	if saveEmail {
 		token, err := auth.NewToken()
 		if err != nil {
@@ -651,6 +698,16 @@ func (h *handlers) subscribeAlert(w http.ResponseWriter, r *http.Request) {
 				"error": "A signing secret is only for signed calls",
 			})
 			return
+		case errors.Is(saveErr, store.ErrNoAlertEvents):
+			writeJSON(w, http.StatusBadRequest, map[string]string{
+				"error": "at least one event must be chosen",
+			})
+			return
+		case errors.Is(saveErr, store.ErrInvalidAlertEvent):
+			writeJSON(w, http.StatusBadRequest, map[string]string{
+				"error": "event kinds must be status, incident_opened, incident_resolved or incident_updated",
+			})
+			return
 		case errors.Is(saveErr, store.ErrPushLimit):
 			writeJSON(w, http.StatusConflict, map[string]string{
 				"error": "This browser push alert has reached its limit of devices.",
@@ -681,7 +738,7 @@ func (h *handlers) subscribeAlert(w http.ResponseWriter, r *http.Request) {
 		"ntfy", ntfy != nil && ntfy.URL != "",
 		"push", savePush && pushOn,
 		"signed_in", userID != nil, "webhook_secret", secret != "",
-		"whole", whole, "components", len(componentIDs))
+		"whole", whole, "components", len(componentIDs), "events", eventKinds)
 	writeJSON(w, http.StatusCreated, answer)
 }
 
@@ -1424,7 +1481,8 @@ func (h *handlers) guestAlert(w http.ResponseWriter, r *http.Request) {
 	if errors.Is(err, store.ErrNotFound) {
 		writeJSON(w, http.StatusOK, map[string]any{
 			"subscribed": false, "push": false, "pushPaused": false,
-			"pushEnabled": h.pushEnabled, "pushPublicKey": h.pushPublicKey, "telegramEnabled": h.telegramEnabled,
+			"supportsIncidents": h.serviceSupportsIncidents(svc.Kind, svc.Profile),
+			"pushEnabled":       h.pushEnabled, "pushPublicKey": h.pushPublicKey, "telegramEnabled": h.telegramEnabled,
 		})
 		return
 	}
@@ -1433,18 +1491,20 @@ func (h *handlers) guestAlert(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	answer := map[string]any{
-		"subscribed":      true,
-		"email":           view.Email,
-		"paused":          view.State() == store.AlertPaused,
-		"emailPaused":     view.EmailPaused,
-		"push":            view.Push,
-		"pushPaused":      view.PushPaused,
-		"pushToken":       view.PushToken,
-		"wholeService":    true,
-		"components":      []string{},
-		"pushEnabled":     h.pushEnabled,
-		"pushPublicKey":   h.pushPublicKey,
-		"telegramEnabled": h.telegramEnabled,
+		"subscribed":        true,
+		"supportsIncidents": h.serviceSupportsIncidents(svc.Kind, svc.Profile),
+		"email":             view.Email,
+		"eventKinds":        view.EventKinds,
+		"paused":            view.State() == store.AlertPaused,
+		"emailPaused":       view.EmailPaused,
+		"push":              view.Push,
+		"pushPaused":        view.PushPaused,
+		"pushToken":         view.PushToken,
+		"wholeService":      true,
+		"components":        []string{},
+		"pushEnabled":       h.pushEnabled,
+		"pushPublicKey":     h.pushPublicKey,
+		"telegramEnabled":   h.telegramEnabled,
 	}
 	writeJSON(w, http.StatusOK, answer)
 }
@@ -1552,6 +1612,7 @@ func (h *handlers) listStaffAlerts(w http.ResponseWriter, r *http.Request) {
 			"wholeService":     alert.WholeService,
 			"components":       alert.Components,
 			"channels":         alert.Channels,
+			"eventKinds":       alert.EventKinds,
 		})
 	}
 
@@ -1586,6 +1647,7 @@ func (h *handlers) listUserAlerts(w http.ResponseWriter, r *http.Request) {
 			"wholeService":     alert.WholeService,
 			"components":       alert.Components,
 			"channels":         alert.Channels,
+			"eventKinds":       alert.EventKinds,
 		})
 	}
 
@@ -1720,17 +1782,18 @@ func (h *handlers) getUserAlert(w http.ResponseWriter, r *http.Request) {
 	view, err := h.store.UserAlert(r.Context(), h.user(r).ID, serviceID)
 	if errors.Is(err, store.ErrNotFound) {
 		writeJSON(w, http.StatusOK, map[string]any{
-			"subscribed":      false,
-			"calls":           calls,
-			"channelStatus":   channelStatus,
-			"telegramEnabled": h.telegramEnabled,
-			"telegramBot":     "",
-			"slackEnabled":    h.slack != nil && h.alertsEnabled,
-			"discordEnabled":  h.discord != nil && h.alertsEnabled,
-			"pushEnabled":     h.pushEnabled,
-			"pushPublicKey":   h.pushPublicKey,
-			"pushPaused":      false,
-			"push":            false,
+			"subscribed":        false,
+			"supportsIncidents": h.serviceSupportsIncidents(svc.Kind, svc.Profile),
+			"calls":             calls,
+			"channelStatus":     channelStatus,
+			"telegramEnabled":   h.telegramEnabled,
+			"telegramBot":       "",
+			"slackEnabled":      h.slack != nil && h.alertsEnabled,
+			"discordEnabled":    h.discord != nil && h.alertsEnabled,
+			"pushEnabled":       h.pushEnabled,
+			"pushPublicKey":     h.pushPublicKey,
+			"pushPaused":        false,
+			"push":              false,
 		})
 		return
 	}
@@ -1740,37 +1803,39 @@ func (h *handlers) getUserAlert(w http.ResponseWriter, r *http.Request) {
 	}
 
 	writeJSON(w, http.StatusOK, map[string]any{
-		"subscribed":      true,
-		"email":           view.Email,
-		"paused":          view.State() == store.AlertPaused,
-		"emailPaused":     view.EmailPaused,
-		"webhookPaused":   view.WebhookPaused,
-		"telegramPaused":  view.TelegramPaused,
-		"slackPaused":     view.SlackPaused,
-		"discordPaused":   view.DiscordPaused,
-		"teamsPaused":     view.TeamsPaused,
-		"larkPaused":      view.LarkPaused,
-		"ntfyPaused":      view.NtfyPaused,
-		"push":            view.Push,
-		"pushPaused":      view.PushPaused,
-		"wholeService":    view.WholeService,
-		"components":      view.ComponentIDs,
-		"webhook":         view.Webhook,
-		"telegram":        view.Telegram,
-		"slack":           view.Slack,
-		"slackChannel":    view.SlackChannel,
-		"discord":         view.Discord,
-		"discordChannel":  view.DiscordChannel,
-		"teams":           view.Teams,
-		"lark":            view.Lark,
-		"larkSecret":      view.LarkSecret,
-		"ntfy":            view.Ntfy,
-		"ntfyToken":       view.NtfyToken,
-		"telegramEnabled": h.telegramEnabled,
-		"slackEnabled":    h.slack != nil && h.alertsEnabled,
-		"discordEnabled":  h.discord != nil && h.alertsEnabled,
-		"pushEnabled":     h.pushEnabled,
-		"pushPublicKey":   h.pushPublicKey,
+		"subscribed":        true,
+		"supportsIncidents": h.serviceSupportsIncidents(svc.Kind, svc.Profile),
+		"email":             view.Email,
+		"eventKinds":        view.EventKinds,
+		"paused":            view.State() == store.AlertPaused,
+		"emailPaused":       view.EmailPaused,
+		"webhookPaused":     view.WebhookPaused,
+		"telegramPaused":    view.TelegramPaused,
+		"slackPaused":       view.SlackPaused,
+		"discordPaused":     view.DiscordPaused,
+		"teamsPaused":       view.TeamsPaused,
+		"larkPaused":        view.LarkPaused,
+		"ntfyPaused":        view.NtfyPaused,
+		"push":              view.Push,
+		"pushPaused":        view.PushPaused,
+		"wholeService":      view.WholeService,
+		"components":        view.ComponentIDs,
+		"webhook":           view.Webhook,
+		"telegram":          view.Telegram,
+		"slack":             view.Slack,
+		"slackChannel":      view.SlackChannel,
+		"discord":           view.Discord,
+		"discordChannel":    view.DiscordChannel,
+		"teams":             view.Teams,
+		"lark":              view.Lark,
+		"larkSecret":        view.LarkSecret,
+		"ntfy":              view.Ntfy,
+		"ntfyToken":         view.NtfyToken,
+		"telegramEnabled":   h.telegramEnabled,
+		"slackEnabled":      h.slack != nil && h.alertsEnabled,
+		"discordEnabled":    h.discord != nil && h.alertsEnabled,
+		"pushEnabled":       h.pushEnabled,
+		"pushPublicKey":     h.pushPublicKey,
 		// The bot is the owner's own, and the page shows it masked with a switch to
 		// reveal it, so it can be seen and replaced rather than only pasted again.
 		"telegramBot":   view.TelegramBot,

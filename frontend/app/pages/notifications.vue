@@ -171,6 +171,22 @@ function alertLink(item: FeedNotification) {
   if (!item.alertId) return ''
   return canManageServices.value ? `/alerts/all#alert-${item.alertId}` : '/alerts'
 }
+
+function incidentLink(item: FeedNotification) {
+  if (!item.incidentTitle && !item.incidentUrl) return ''
+  if (item.incidentUrl) return item.incidentUrl
+  const service = serviceLink(item)
+  return service ? `${service}?tab=incidents` : ''
+}
+
+function incidentMeta(item: FeedNotification) {
+  const status = incidentStatusLabel(item.incidentStatus)
+  const impact = incidentImpactLabel(item.incidentImpact)
+  if (status && impact) return `${status} · Impact: ${impact}`
+  if (status) return status
+  if (impact) return `Impact: ${impact}`
+  return ''
+}
 </script>
 
 <template>
@@ -371,13 +387,37 @@ function alertLink(item: FeedNotification) {
           <span class="notif-page-dot" aria-hidden="true" />
           <div class="min-w-0 flex-1">
             <div class="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
-              <h2 class="notif-page-title">{{ item.title }}</h2>
+              <h2 class="notif-page-title">
+                {{ item.title }}
+                <span
+                  v-if="item.eventKind === 'incident_updated'"
+                  class="badge badge-soft badge-info badge-xs ml-1 align-middle"
+                >Beta</span>
+              </h2>
               <LiveAgo
                 :at="item.createdAt"
                 class="shrink-0 pt-0.5 text-[11px] font-medium text-base-content/40"
               />
             </div>
             <p class="notif-page-body">{{ item.body }}</p>
+            <div
+              v-if="item.eventKind === 'status' && item.incidentTitle"
+              class="notif-incident-context"
+            >
+              <div class="min-w-0">
+                <p class="notif-incident-label">Active incident</p>
+                <p class="notif-incident-title">{{ item.incidentTitle }}</p>
+                <p v-if="incidentMeta(item)" class="notif-incident-meta">{{ incidentMeta(item) }}</p>
+              </div>
+              <a
+                v-if="incidentLink(item)"
+                :href="incidentLink(item)"
+                class="notif-incident-link"
+                @click="markRead(item)"
+              >
+                View incident &rarr;
+              </a>
+            </div>
             <div class="notif-page-meta">
               <NuxtLink
                 v-if="serviceLink(item)"
@@ -389,7 +429,19 @@ function alertLink(item: FeedNotification) {
                 <span v-if="item.serviceRegion" class="suggestion-code">{{ item.serviceRegion }}</span>
               </NuxtLink>
               <span
-                v-if="serviceLink(item) && alertLink(item)"
+                v-if="serviceLink(item) && (alertLink(item) || (item.eventKind && item.eventKind !== 'status' && incidentLink(item)))"
+                class="size-1 rounded-full bg-base-content/20"
+              />
+              <a
+                v-if="item.eventKind && item.eventKind !== 'status' && incidentLink(item)"
+                :href="incidentLink(item)"
+                class="inline-flex items-center gap-1 font-semibold text-primary hover:underline"
+                @click="markRead(item)"
+              >
+                View incident
+              </a>
+              <span
+                v-if="item.eventKind && item.eventKind !== 'status' && incidentLink(item) && alertLink(item)"
                 class="size-1 rounded-full bg-base-content/20"
               />
               <NuxtLink
