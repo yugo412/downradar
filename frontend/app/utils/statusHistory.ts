@@ -97,6 +97,17 @@ export function dayStatusSummary(day: StatusHistoryDay): string {
     .join(' · ')
 }
 
+export function dayComponentCountsText(day: StatusHistoryDay): string {
+  if (!day.componentCounts) return ''
+  return STATUS_HISTORY_ORDER.map((status) => ({
+    status,
+    count: day.componentCounts?.[status as keyof NonNullable<StatusHistoryDay['componentCounts']>] ?? 0,
+  }))
+    .filter((item) => item.count > 0)
+    .map((item) => `${item.count} ${statusMeta(item.status).label.toLowerCase()}`)
+    .join(' · ')
+}
+
 export function dayAriaLabel(day: StatusHistoryDay, today: string): string {
   const heading =
     today && day.date === today
@@ -120,6 +131,10 @@ export function dayAriaLabel(day: StatusHistoryDay, today: string): string {
     parts.push(
       `Tracked ${formatSpanSeconds(day.trackedSeconds)} of 24h${day.complete ? '' : ' so far'}`,
     )
+  }
+  if (day.componentWeighted) {
+    const counts = dayComponentCountsText(day)
+    if (counts) parts.push(`Components: ${counts}`)
   }
   if (day.worst) parts.push(`Worst: ${statusMeta(day.worst).label}`)
   return parts.join(' · ')

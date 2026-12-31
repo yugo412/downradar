@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"fmt"
 	"testing"
 	"time"
 )
@@ -523,4 +524,185 @@ func mustServiceID(t *testing.T, st *Store, slug string) int64 {
 		t.Fatalf("PublicService %s: %v", slug, err)
 	}
 	return id
+}
+
+// The service card is component-time weighted: one long-degraded component
+// among seven healthy ones leaves the bar mostly green, even when the service
+// overall row was degraded all day.
+func TestStatusHistoryServiceAveragesComponentRollups(t *testing.T) {
+	st := integrationStore(t)
+	ctx := context.Background()
+	slug := uniqueName("status-history-weighted")
+	serviceID := alertService(t, st, slug)
+	now := time.Now().UTC()
+	today := rollupDayStart(now)
+
+	componentIDs := make([]int64, 0, 8)
+	for i := 0; i < 8; i++ {
+		var id int64
+		if err := st.pool.QueryRow(ctx, `
+			insert into components (service_id, source_id, name, position, active)
+			values ($1, $2, $3, $4, true) returning id`,
+			serviceID, fmt.Sprintf("c%d", i), fmt.Sprintf("Component %d", i), i).Scan(&id); err != nil {
+			t.Fatalf("create component %d: %v", i, err)
+		}
+		componentIDs = append(componentIDs, id)
+	}
+
+	insertRollup := func(componentID *int64, day time.Time, sec StatusSeconds, tracked int) {
+		t.Helper()
+		if _, err := st.pool.Exec(ctx, `
+			insert into daily_rollups
+				(service_id, component_id, day, ok_seconds, degraded_seconds, partial_seconds,
+				 major_seconds, maintenance_seconds, unknown_seconds, tracked_seconds, incident_count, updated_at)
+			values ($1, $2, $3::date, $4, $5, $6, $7, $8, $9, $10, 0, now())
+			on conflict (service_id, day) where component_id is null do update set
+				ok_seconds = excluded.ok_seconds, degraded_seconds = excluded.degraded_seconds,
+				partial_seconds = excluded.partial_seconds, major_seconds = excluded.major_seconds,
+				maintenance_seconds = excluded.maintenance_seconds, unknown_seconds = excluded.unknown_seconds,
+				tracked_seconds = excluded.tracked_seconds, updated_at = now()`,
+			serviceID, componentID, rollupDate(day), sec.OK, sec.Degraded, sec.Partial,
+			sec.Major, sec.Maintenance, sec.Unknown, tracked); err != nil {
+			// The component conflict target differs from the service one.
+			if componentID != nil {
+				if _, err := st.pool.Exec(ctx, `
+					insert into daily_rollups
+						(service_id, component_id, day, ok_seconds, degraded_seconds, partial_seconds,
+						 major_seconds, maintenance_seconds, unknown_seconds, tracked_seconds, incident_count, updated_at)
+					values ($1, $2, $3::date, $4, $5, $6, $7, $8, $9, $10, 0, now())
+					on conflict (component_id, day) where component_id is not null do update set
+						ok_seconds = excluded.ok_seconds, degraded_seconds = excluded.degraded_seconds,
+						partial_seconds = excluded.partial_seconds, major_seconds = excluded.major_seconds,
+						maintenance_seconds = excluded.maintenance_seconds, unknown_seconds = excluded.unknown_seconds,
+						tracked_seconds = excluded.tracked_seconds, updated_at = now()`,
+					serviceID, *componentID, rollupDate(day), sec.OK, sec.Degraded, sec.Partial,
+					sec.Major, sec.Maintenance, sec.Unknown, tracked); err != nil {
+					t.Fatalf("insert component rollup: %v", err)
+				}
+				return
+			}
+			t.Fatalf("insert service rollup: %v", err)
+		}
+	}
+
+	degradedDay := today.AddDate(0, 0, -20)
+	for i := 0; i < 20; i++ {
+		day := today.AddDate(0, 0, -(20 - i))
+		// The old service overall row was degraded all day.
+		insertRollup(nil, day, StatusSeconds{Degraded: 86400}, 86400)
+		for j, id := range componentIDs {
+			compID := id
+			if j == 0 {
+				insertRollup(&compID, day, StatusSeconds{Degraded: 86400}, 86400)
+			} else {
+				insertRollup(&compID, day, StatusSeconds{OK: 86400}, 86400)
+			}
+		}
+	}
+
+	history, err := st.statusHistoryAt(ctx, slug, Public(), 30, "", now)
+	if err != nil {
+		t.Fatalf("StatusHistory: %v", err)
+	}
+	for _, day := range history.Service.Days {
+		if day.Date < rollupDate(degradedDay) || day.Date >= rollupDate(today) {
+			continue
+		}
+		if day.Seconds.OK != 75600 || day.Seconds.Degraded != 10800 || day.TrackedSeconds != 86400 {
+			t.Fatalf("%s = %+v, want 7/8 ok and 1/8 degraded", day.Date, day)
+		}
+		if day.Worst != "degraded" || !day.ComponentWeighted {
+			t.Errorf("%s worst/weighted = %q/%v", day.Date, day.Worst, day.ComponentWeighted)
+		}
+		if day.ComponentCounts["ok"] != 7 || day.ComponentCounts["degraded"] != 1 {
+			t.Errorf("%s counts = %+v, want 7 ok and 1 degraded", day.Date, day.ComponentCounts)
+		}
+	}
+}
+
+// Mixed unknown/maintenance, an untracked component and today's partial day
+// keep the component-weighted average and fall back to the service row only
+// when no component has a rollup for that day.
+func TestStatusHistoryServiceAggregationEdgeCases(t *testing.T) {
+	st := integrationStore(t)
+	ctx := context.Background()
+	slug := uniqueName("status-history-edges")
+	serviceID := alertService(t, st, slug)
+	now := time.Now().UTC()
+	today := rollupDayStart(now)
+	day := today.AddDate(0, 0, -2)
+
+	ids := make([]int64, 0, 4)
+	for i := 0; i < 4; i++ {
+		var id int64
+		if err := st.pool.QueryRow(ctx, `
+			insert into components (service_id, source_id, name, position, active)
+			values ($1, $2, $3, $4, true) returning id`,
+			serviceID, fmt.Sprintf("e%d", i), fmt.Sprintf("Edge %d", i), i).Scan(&id); err != nil {
+			t.Fatalf("create component: %v", err)
+		}
+		ids = append(ids, id)
+	}
+	insertComp := func(id int64, at time.Time, sec StatusSeconds, tracked int) {
+		t.Helper()
+		if _, err := st.pool.Exec(ctx, `
+			insert into daily_rollups
+				(service_id, component_id, day, ok_seconds, degraded_seconds, partial_seconds,
+				 major_seconds, maintenance_seconds, unknown_seconds, tracked_seconds, updated_at)
+			values ($1, $2, $3::date, $4, $5, $6, $7, $8, $9, $10, now())`,
+			serviceID, id, rollupDate(at), sec.OK, sec.Degraded, sec.Partial, sec.Major,
+			sec.Maintenance, sec.Unknown, tracked); err != nil {
+			t.Fatalf("insert component rollup: %v", err)
+		}
+	}
+	// Day: 2 ok, 1 maintenance, 1 unknown with a half-day gap.
+	insertComp(ids[0], day, StatusSeconds{OK: 86400}, 86400)
+	insertComp(ids[1], day, StatusSeconds{OK: 86400}, 86400)
+	insertComp(ids[2], day, StatusSeconds{Maintenance: 86400}, 86400)
+	insertComp(ids[3], day, StatusSeconds{Unknown: 43200}, 43200)
+	// Today partial: 4 components with different tracked time.
+	insertComp(ids[0], today, StatusSeconds{OK: 3600}, 3600)
+	insertComp(ids[1], today, StatusSeconds{OK: 1800}, 1800)
+	insertComp(ids[2], today, StatusSeconds{OK: 0}, 0)
+	insertComp(ids[3], today, StatusSeconds{Degraded: 900}, 900)
+	// A day with only the service row falls back to it.
+	fallbackDay := today.AddDate(0, 0, -3)
+	if _, err := st.pool.Exec(ctx, `
+		insert into daily_rollups
+			(service_id, component_id, day, ok_seconds, tracked_seconds)
+		values ($1, null, $2::date, 86400, 86400)`, serviceID, rollupDate(fallbackDay)); err != nil {
+		t.Fatalf("insert service fallback row: %v", err)
+	}
+
+	history, err := st.statusHistoryAt(ctx, slug, Public(), 7, "", now)
+	if err != nil {
+		t.Fatalf("StatusHistory: %v", err)
+	}
+	mixed := findHistoryDayForStore(t, history.Service.Days, rollupDate(day))
+	if mixed.Seconds.OK != 43200 || mixed.Seconds.Maintenance != 21600 || mixed.Seconds.Unknown != 10800 ||
+		mixed.TrackedSeconds != 75600 || mixed.Worst != "unknown" || !mixed.ComponentWeighted {
+		t.Errorf("mixed day = %+v, want ok 12h maintenance 6h unknown 3h tracked 21h", mixed)
+	}
+	if mixed.ComponentCounts["ok"] != 2 || mixed.ComponentCounts["maintenance"] != 1 || mixed.ComponentCounts["unknown"] != 1 {
+		t.Errorf("mixed counts = %+v", mixed.ComponentCounts)
+	}
+	partial := findHistoryDayForStore(t, history.Service.Days, rollupDate(today))
+	if partial.TrackedSeconds != 1575 || partial.Seconds.OK != 1350 || partial.Seconds.Degraded != 225 || partial.Complete {
+		t.Errorf("today partial = %+v, want tracked 1575 ok 1350 degraded 225 incomplete", partial)
+	}
+	fallback := findHistoryDayForStore(t, history.Service.Days, rollupDate(fallbackDay))
+	if fallback.Seconds.OK != 86400 || fallback.TrackedSeconds != 86400 || fallback.ComponentWeighted {
+		t.Errorf("fallback day = %+v, want service row unchanged", fallback)
+	}
+}
+
+func findHistoryDayForStore(t *testing.T, days []StatusHistoryDay, date string) StatusHistoryDay {
+	t.Helper()
+	for _, day := range days {
+		if day.Date == date {
+			return day
+		}
+	}
+	t.Fatalf("day %s not found", date)
+	return StatusHistoryDay{}
 }

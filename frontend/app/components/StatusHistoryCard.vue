@@ -49,7 +49,7 @@ const chartAria = computed(() => {
   if (!visibleDays.value.length) return 'Status history: no history recorded yet'
   const first = visibleDays.value[0]!.date
   const last = visibleDays.value[visibleDays.value.length - 1]!.date
-  return `Observed status history from ${dayFullDateUTC(first)} to ${dayFullDateUTC(last)} in UTC, ${trackedDayCount.value} of ${visibleDays.value.length} days tracked. ${summaryLine.value}`
+  return `Component-weighted observed status history from ${dayFullDateUTC(first)} to ${dayFullDateUTC(last)} in UTC, ${trackedDayCount.value} of ${visibleDays.value.length} days tracked. ${summaryLine.value}`
 })
 
 const activeDay = computed(() =>
@@ -142,6 +142,10 @@ function statusRows(day: StatusHistoryDay) {
   return dayStatusLines(day)
 }
 
+function componentCountsText(day: StatusHistoryDay) {
+  return dayComponentCountsText(day)
+}
+
 function daySecondsCell(day: StatusHistoryDay, status: keyof StatusHistoryDay['seconds']) {
   const seconds = day.seconds?.[status] ?? 0
   return seconds > 0 ? formatSpanSeconds(seconds) : '—'
@@ -166,6 +170,9 @@ function daySecondsCell(day: StatusHistoryDay, status: keyof StatusHistoryDay['s
     </div>
     <p class="mt-1 text-xs leading-relaxed text-base-content/50">
       {{ summaryLine }}
+    </p>
+    <p class="mt-0.5 text-[11px] leading-relaxed text-base-content/45">
+      Service bars are component-weighted: each active component counts equally.
     </p>
 
     <div
@@ -268,6 +275,12 @@ function daySecondsCell(day: StatusHistoryDay, status: keyof StatusHistoryDay['s
           <p class="mt-1.5 text-[11px] text-base-content/55">
             Tracked {{ formatSpanSeconds(activeDay.trackedSeconds) }} of 24h
             <template v-if="!activeDay.complete"> · so far today</template>
+          </p>
+          <p
+            v-if="activeDay.componentWeighted && componentCountsText(activeDay)"
+            class="mt-1 text-[11px] text-base-content/60"
+          >
+            Components: {{ componentCountsText(activeDay) }}
           </p>
           <p v-if="activeDay.worst" class="mt-1 text-[11px] text-base-content/60">
             Worst: {{ statusMeta(activeDay.worst).label }}
