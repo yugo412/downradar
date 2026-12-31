@@ -180,7 +180,9 @@ official lists rather than a summary that describes the wrong state.
 
 Umami analytics is optional. `NUXT_PUBLIC_UMAMI_WEBSITE_ID` is empty in
 `.env.example`, so local development loads no Umami script and sends no page
-views. Production supplies the live site id in its environment.
+views. Production supplies the live site id in its environment. The script is
+loaded from the `NUXT_PUBLIC_UMAMI_DOMAIN` host in `.env`, which defaults to
+`metrics.downradar.info` when unset.
 
 Things that are easy to get wrong:
 

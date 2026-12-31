@@ -1,5 +1,5 @@
 <script setup lang="ts">
-const { siteName, siteUrl, umamiWebsiteId } = useRuntimeConfig().public
+const { siteName, siteUrl, umamiWebsiteId, umamiDomain } = useRuntimeConfig().public
 const { user } = useAuth()
 const { online, stale: savedCopy } = usePwa()
 
@@ -37,7 +37,7 @@ useHead(() => ({
   script: umamiWebsiteId
     ? [
         {
-          src: 'https://micin.web.id/script.js',
+          src: `https://${umamiDomain}/script.js`,
           defer: true,
           'data-website-id': umamiWebsiteId,
         },
