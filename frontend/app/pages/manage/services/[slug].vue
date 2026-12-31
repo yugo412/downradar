@@ -309,10 +309,10 @@ async function confirmRemove() {
             <div
               class="flex w-full flex-wrap items-center justify-between gap-2.5 sm:w-auto sm:justify-start lg:justify-end lg:pt-1"
             >
-              <StatusBadge v-if="detail" :status="detail.status" class="badge-lg" />
+              <StatusBadge v-if="detail" :status="detail.status" class="badge-lg detail-header-badge" />
               <span
                 v-else
-                class="badge badge-soft badge-status whitespace-nowrap"
+                class="badge badge-soft badge-status badge-lg detail-header-badge whitespace-nowrap"
                 :class="serviceStatusClass(meta.service.status, meta.service.active)"
               >
                 {{ serviceStatusLabel(meta.service.status, meta.service.active) }}
@@ -320,10 +320,8 @@ async function confirmRemove() {
               <div class="flex items-center gap-2">
                 <NuxtLink
                   :to="`/${meta.service.slug}`"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  class="btn btn-outline btn-sm h-9 gap-1.5 border-base-300 bg-base-100 px-3"
-                  :title="`Open /${meta.service.slug} in a new tab`"
+                  class="btn btn-outline btn-sm h-10 gap-1.5 border-base-300 bg-base-100 px-3"
+                  :title="`Open /${meta.service.slug}`"
                 >
                   <AppIcon name="external" class="size-3.5" />
                   <span>Open detail page</span>
