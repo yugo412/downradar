@@ -6,6 +6,7 @@ const props = defineProps<{
   name: string
   status: string
   components: ComponentStatus[]
+  supportsIncidents?: boolean
 }>()
 
 const { user } = useAuth()
@@ -21,6 +22,11 @@ const paused = ref(false)
 // the whole service is the only thing that can be picked.
 const whole = ref(true)
 const picked = ref<string[]>([])
+const events = ref<string[]>(
+  props.supportsIncidents === true
+    ? ['status', 'incident_opened', 'incident_resolved']
+    : ['status'],
+)
 
 const open = ref(false)
 const email = ref('')
@@ -48,7 +54,9 @@ const signInLink = computed(
   () => `/login?next=${encodeURIComponent(`/alerts/${props.slug}`)}`,
 )
 
-const nothingPicked = computed(() => !whole.value && picked.value.length === 0)
+const nothingPicked = computed(
+  () => (!whole.value && picked.value.length === 0) || events.value.length === 0,
+)
 
 watch(user, () => void check(), { immediate: true })
 
@@ -102,6 +110,7 @@ async function subscribe() {
         email: email.value.trim(),
         wholeService: whole.value,
         components: picked.value,
+        eventKinds: events.value,
       },
     })
     // Only an account can be read back later, so a signed out visitor's alert
@@ -262,6 +271,10 @@ async function subscribe() {
             :components="components"
             guest
             fill
+          />
+          <AlertEvents
+            v-model:events="events"
+            :supports-incidents="props.supportsIncidents === true"
           />
         </div>
 

@@ -74,6 +74,45 @@ func TestTheShellCarriesADarkBadgeForEveryState(t *testing.T) {
 	}
 }
 
+// The incident email's title and status lines carry a light-mode inline colour.
+// They need a class the dark block overrides, otherwise the inline value wins
+// and leaves them dark on the dark panel.
+func TestTheIncidentEmailHasADarkCounterpartForItsText(t *testing.T) {
+	body, err := Render("incident", map[string]any{
+		"VendorName":  "Example",
+		"EventKind":   "incident_resolved",
+		"Title":       "Elevated API errors",
+		"Status":      "Resolved",
+		"Impact":      "Major",
+		"ChangedAt":   "2026-10-17 08:15 UTC",
+		"URL":         "https://downradar.info/example",
+		"IncidentURL": "https://status.example.com/incidents/1",
+		"ActionLabel": "View the live status",
+		"Unsubscribe": "https://downradar.info/alerts/unsubscribe?token=tok",
+	})
+	if err != nil {
+		t.Fatalf("Render: %v", err)
+	}
+	if !strings.Contains(body, ".ink {") || !strings.Contains(body, "color: #e3e8ef !important;") {
+		t.Error("the shell has no dark rule for .ink text")
+	}
+	if count := strings.Count(body, `class="ink"`); count < 2 {
+		t.Errorf("incident text has %d .ink classes, want title and status at least", count)
+	}
+	var panel string
+	if i := strings.Index(body, `class="panel"`); i >= 0 {
+		if j := strings.Index(body[i:], ">"); j >= 0 {
+			panel = body[i : i+j]
+		}
+	}
+	if !strings.Contains(panel, "border-radius:12px") {
+		t.Fatalf("could not find the incident panel: %q", panel)
+	}
+	if !strings.Contains(body, ".panel {\n          background-color: #0b1017 !important;\n          border-color: #2c333f !important;\n          color: #e3e8ef !important;") {
+		t.Error("the dark panel rule does not set a readable text colour")
+	}
+}
+
 // What a visitor typed is text, not markup: a name from the form must not be
 // able to put anything of its own into the email.
 func TestRenderEscapesWhatCameFromAForm(t *testing.T) {

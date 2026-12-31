@@ -633,6 +633,7 @@ func (h *handlers) getVendor(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, r, err)
 		return
 	}
+	detail.SupportsIncidents = h.serviceSupportsIncidents(detail.Kind, detail.Profile)
 	writeJSON(w, http.StatusOK, detail)
 }
 

@@ -135,6 +135,55 @@ func (n *Notifier) larkMessage(alert store.PendingAlert, test bool) larkPayload 
 		what = fmt.Sprintf("%s on %s", alert.ComponentName, label)
 	}
 
+	if store.IsIncidentEvent(alert.EventKind) {
+		title, copyBody := incidentNotificationCopy(alert)
+		if test {
+			title = "Test: " + title
+		}
+		details := copyBody + "\nIncident: " + displayIncidentTitle(incidentTitleOf(alert))
+		if status := incidentStatusLabelOf(alert); status != "" {
+			details += "\nStatus: " + status
+		}
+		if impact := incidentImpactOf(alert); impact != "" {
+			details += "\nImpact: " + impact
+		}
+		details += "\nChanged: " + alert.ChangedAt.UTC().Format("2006-01-02 15:04 MST")
+		if test {
+			details = "This is a test message from downradar.info.\n\n" + details
+		}
+		page := n.pageURL(alert.VendorSlug, alert.VendorVisibility)
+		incidentURL := n.incidentURL(alert)
+		elements := []any{
+			larkDiv{Tag: "div", Text: larkText{Tag: "plain_text", Content: details}},
+			larkAction{
+				Tag: "action",
+				Actions: []larkButton{
+					{Tag: "button", Text: larkText{Tag: "plain_text", Content: "View incident"}, URL: incidentURL, Type: "primary"},
+					{Tag: "button", Text: larkText{Tag: "plain_text", Content: pageLinkLabel(alert.VendorKind)}, URL: page, Type: "default"},
+				},
+			},
+		}
+		if !test && alert.Token != "" {
+			elements = append(elements, larkAction{
+				Tag: "action",
+				Actions: []larkButton{{
+					Tag:  "button",
+					Text: larkText{Tag: "plain_text", Content: "Stop these alerts"},
+					URL:  fmt.Sprintf("%s/alerts/unsubscribe?token=%s", n.publicURL, alert.Token),
+					Type: "default",
+				}},
+			})
+		}
+		return larkPayload{
+			MsgType: "interactive",
+			Card: larkCard{
+				Config:   larkConfig{WideScreenMode: true},
+				Header:   larkHeader{Template: larkIncidentTemplate(alert), Title: larkText{Tag: "plain_text", Content: title}},
+				Elements: elements,
+			},
+		}
+	}
+
 	from := badgeFor(alert.FromStatus)
 	to := badgeFor(alert.ToStatus)
 
@@ -145,6 +194,13 @@ func (n *Notifier) larkMessage(alert store.PendingAlert, test bool) larkPayload 
 
 	details := fmt.Sprintf("From: %s\nTo: %s\nChanged: %s",
 		from.Label, to.Label, alert.ChangedAt.UTC().Format("2006-01-02 15:04 MST"))
+	if alert.Incident != nil && alert.Incident.Title != "" {
+		details += "\nActive incident: " + alert.Incident.Title
+		if meta := incidentSummary(alert.Incident); meta != "" {
+			details += " (" + meta + ")"
+		}
+		details += " · " + n.incidentURL(alert)
+	}
 	if test {
 		details = "This is a test message from downradar.info.\n\n" + details
 	}
@@ -263,4 +319,14 @@ func larkTemplate(status string) string {
 		return template
 	}
 	return "grey"
+}
+
+func larkIncidentTemplate(alert store.PendingAlert) string {
+	if alert.EventKind == store.EventIncidentResolved {
+		return "green"
+	}
+	if impact := strings.ToLower(strings.TrimSpace(incidentImpactOf(alert))); impact == "major" || impact == "critical" || impact == "high" {
+		return "red"
+	}
+	return "orange"
 }

@@ -133,6 +133,70 @@ func (n *Notifier) teamsMessage(alert store.PendingAlert, test bool) teamsPayloa
 		what = fmt.Sprintf("%s on %s", alert.ComponentName, label)
 	}
 
+	if store.IsIncidentEvent(alert.EventKind) {
+		title, copyBody := incidentNotificationCopy(alert)
+		if test {
+			title = "Test: " + title
+		}
+		body := []any{
+			teamsText{
+				Type:   "TextBlock",
+				Text:   title,
+				Weight: "Bolder",
+				Size:   "Medium",
+				Color:  teamsIncidentColor(alert),
+				Wrap:   true,
+			},
+			teamsText{Type: "TextBlock", Text: copyBody, Wrap: true},
+		}
+		if test {
+			body = append([]any{teamsText{
+				Type: "TextBlock",
+				Text: "This is a test message from downradar.info.",
+				Wrap: true,
+			}}, body...)
+		}
+		facts := []teamsFact{
+			{Title: "Service", Value: label},
+			{Title: "Incident", Value: displayIncidentTitle(incidentTitleOf(alert))},
+		}
+		if status := incidentStatusLabelOf(alert); status != "" {
+			facts = append(facts, teamsFact{Title: "Status", Value: status})
+		}
+		if impact := incidentImpactOf(alert); impact != "" {
+			facts = append(facts, teamsFact{Title: "Impact", Value: impact})
+		}
+		body = append(body, teamsFactSet{Type: "FactSet", Facts: facts})
+
+		page := n.pageURL(alert.VendorSlug, alert.VendorVisibility)
+		incidentURL := n.incidentURL(alert)
+		card := teamsCard{
+			Schema:  "http://adaptivecards.io/schemas/adaptive-card.json",
+			Type:    "AdaptiveCard",
+			Version: "1.2",
+			Body:    body,
+			Actions: []teamsAction{
+				{Type: "Action.OpenUrl", Title: "View incident", URL: incidentURL},
+				{Type: "Action.OpenUrl", Title: pageLinkLabel(alert.VendorKind), URL: page},
+			},
+		}
+		if !test && alert.Token != "" {
+			card.Actions = append(card.Actions, teamsAction{
+				Type:  "Action.OpenUrl",
+				Title: "Stop these alerts",
+				URL:   fmt.Sprintf("%s/alerts/unsubscribe?token=%s", n.publicURL, alert.Token),
+			})
+		}
+		return teamsPayload{
+			Type: "message",
+			Text: copyBody + " " + incidentURL,
+			Attachments: []teamsAttachment{{
+				ContentType: "application/vnd.microsoft.card.adaptive",
+				Content:     card,
+			}},
+		}
+	}
+
 	from := badgeFor(alert.FromStatus)
 	to := badgeFor(alert.ToStatus)
 
@@ -156,6 +220,14 @@ func (n *Notifier) teamsMessage(alert store.PendingAlert, test bool) teamsPayloa
 				from.Label, alert.ChangedAt.UTC().Format("2006-01-02 15:04 MST")),
 			Wrap: true,
 		},
+	}
+	if alert.Incident != nil && alert.Incident.Title != "" {
+		line := "Active incident: " + alert.Incident.Title
+		if meta := incidentSummary(alert.Incident); meta != "" {
+			line += " (" + meta + ")"
+		}
+		line += " · " + n.incidentURL(alert)
+		body = append(body, teamsText{Type: "TextBlock", Text: line, Wrap: true})
 	}
 
 	if test {
@@ -242,4 +314,35 @@ func teamsColor(status string) string {
 		return color
 	}
 	return "Default"
+}
+
+func teamsIncidentColor(alert store.PendingAlert) string {
+	if alert.EventKind == store.EventIncidentResolved {
+		return "Good"
+	}
+	if impact := strings.ToLower(strings.TrimSpace(incidentImpactOf(alert))); impact == "critical" || impact == "major" || impact == "high" {
+		return "Attention"
+	}
+	return "Warning"
+}
+
+func incidentTitleOf(alert store.PendingAlert) string {
+	if alert.Incident == nil {
+		return ""
+	}
+	return alert.Incident.Title
+}
+
+func incidentStatusLabelOf(alert store.PendingAlert) string {
+	if alert.Incident == nil {
+		return ""
+	}
+	return incidentStatusLabel(alert.Incident.Status)
+}
+
+func incidentImpactOf(alert store.PendingAlert) string {
+	if alert.Incident == nil {
+		return ""
+	}
+	return incidentImpactLabel(alert.Incident.Impact)
 }

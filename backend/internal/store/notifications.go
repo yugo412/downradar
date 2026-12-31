@@ -44,6 +44,14 @@ type NotificationInput struct {
 	// DedupeKey makes one event that arrives through several alert channels
 	// write a single notice. An empty key is not deduplicated.
 	DedupeKey string
+	// EventKind and the incident fields are optional structured context for an
+	// alert notice: for an incident event they describe that incident, and for a
+	// status change they describe the open incident shown beneath the card.
+	EventKind      string
+	IncidentTitle  string
+	IncidentStatus string
+	IncidentImpact string
+	IncidentURL    string
 }
 
 // NotificationView is one notice as its recipient sees it. ServiceSlug and
@@ -54,6 +62,11 @@ type NotificationView struct {
 	Audience          string     `json:"audience"`
 	Title             string     `json:"title"`
 	Body              string     `json:"body"`
+	EventKind         string     `json:"eventKind,omitempty"`
+	IncidentTitle     string     `json:"incidentTitle,omitempty"`
+	IncidentStatus    string     `json:"incidentStatus,omitempty"`
+	IncidentImpact    string     `json:"incidentImpact,omitempty"`
+	IncidentURL       string     `json:"incidentUrl,omitempty"`
 	ServiceSlug       string     `json:"serviceSlug,omitempty"`
 	ServiceName       string     `json:"serviceName,omitempty"`
 	ServiceRegion     string     `json:"serviceRegion,omitempty"`
@@ -131,11 +144,15 @@ func (s *Store) createNotificationTx(ctx context.Context, tx pgx.Tx, in Notifica
 
 	var id int64
 	err = tx.QueryRow(ctx, `
-		insert into notifications (audience, title, body, service_id, alert_id, created_by, dedupe_key)
-		values ($1, $2, $3, $4, $5, $6, $7)
+		insert into notifications
+			(audience, title, body, service_id, alert_id, created_by, dedupe_key,
+			 event_kind, incident_title, incident_status, incident_impact, incident_url)
+		values ($1, $2, $3, $4, $5, $6, $7, nullif($8, ''), nullif($9, ''),
+		        nullif($10, ''), nullif($11, ''), nullif($12, ''))
 		on conflict (dedupe_key) do nothing
 		returning id`,
 		in.Audience, in.Title, in.Body, in.ServiceID, in.AlertID, in.CreatedBy, dedupe,
+		in.EventKind, in.IncidentTitle, in.IncidentStatus, in.IncidentImpact, in.IncidentURL,
 	).Scan(&id)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return 0, nil, nil
@@ -204,6 +221,9 @@ func notificationRecipients(ctx context.Context, tx pgx.Tx, in NotificationInput
 func (s *Store) Notifications(ctx context.Context, userID int64, limit int) ([]NotificationView, error) {
 	rows, err := s.pool.Query(ctx, `
 		select n.id, n.audience, n.title, n.body,
+		       coalesce(n.event_kind, ''), coalesce(n.incident_title, ''),
+		       coalesce(n.incident_status, ''), coalesce(n.incident_impact, ''),
+		       coalesce(n.incident_url, ''),
 		       coalesce(s.slug, ''), coalesce(s.name, ''), coalesce(s.region, ''),
 		       coalesce(s.visibility, ''), coalesce(s.kind, ''),
 		       n.alert_id, coalesce(av.slug, ''),
@@ -224,8 +244,9 @@ func (s *Store) Notifications(ctx context.Context, userID int64, limit int) ([]N
 	out := []NotificationView{}
 	for rows.Next() {
 		var n NotificationView
-		if err := rows.Scan(&n.ID, &n.Audience, &n.Title, &n.Body, &n.ServiceSlug,
-			&n.ServiceName, &n.ServiceRegion, &n.ServiceVisibility, &n.ServiceKind,
+		if err := rows.Scan(&n.ID, &n.Audience, &n.Title, &n.Body,
+			&n.EventKind, &n.IncidentTitle, &n.IncidentStatus, &n.IncidentImpact, &n.IncidentURL,
+			&n.ServiceSlug, &n.ServiceName, &n.ServiceRegion, &n.ServiceVisibility, &n.ServiceKind,
 			&n.AlertID, &n.AlertVendorSlug, &n.CreatedAt,
 			&n.ReadAt); err != nil {
 			return nil, fmt.Errorf("notifications: scan feed: %w", err)

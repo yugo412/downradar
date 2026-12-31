@@ -1,0 +1,63 @@
+{{/* An incident on a vendor's status page was opened, resolved or updated.
+     The wording is deliberately short, and the incident's own status and
+     impact are drawn as plain lines so every provider's vocabulary is readable.
+     A link goes to the incident when the source gave one, or to the vendor's
+     incidents tab when it did not. */}}
+{{define "incident"}}
+<p
+  class="heading"
+  style="margin:0 0 4px;font-size:20px;font-weight:700;line-height:1.3;letter-spacing:-0.02em;color:#18202b;"
+>
+  {{.VendorName}}
+</p>
+<p style="margin:12px 0 0;font-size:15px;line-height:1.65;">
+  {{if eq .EventKind "incident_opened"}}
+    An incident was reported on {{.VendorName}}: <strong>{{.Title}}</strong>.
+  {{else if eq .EventKind "incident_resolved"}}
+    An incident was resolved on {{.VendorName}}: <strong>{{.Title}}</strong>.
+  {{else}}
+    An incident on {{.VendorName}} was updated: <strong>{{.Title}}</strong> is now {{.Status}}.
+  {{end}}
+</p>
+<table
+  role="presentation"
+  width="100%"
+  class="panel"
+  style="margin:18px 0 0;background-color:#f4f7fa;border:1px solid #dee3eb;border-radius:12px;border-collapse:separate;"
+>
+  <tr>
+    <td style="padding:14px 16px;">
+      <p class="muted" style="margin:0;font-size:11px;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;color:#7b8491;">
+        Incident
+      </p>
+      <p class="ink" style="margin:5px 0 0;font-size:15px;font-weight:600;line-height:1.45;color:#18202b;">
+        {{.Title}}
+      </p>
+      <p class="ink" style="margin:6px 0 0;font-size:13px;line-height:1.55;color:#18202b;">
+        <strong>Status:</strong> {{.Status}}
+        {{if .Impact}}<span class="faint" style="color:#8b96a5;"> &middot; </span><strong>Impact:</strong> {{.Impact}}{{end}}
+      </p>
+      <p class="muted" style="margin:8px 0 0;font-size:12px;line-height:1.5;color:#7b8491;">
+        {{.ChangedAt}}
+      </p>
+      <p style="margin:10px 0 0;font-size:13px;line-height:1.5;">
+        <a href="{{.IncidentURL}}" class="link" style="color:#096aea;font-weight:600;text-decoration:underline;">View incident &rarr;</a>
+      </p>
+    </td>
+  </tr>
+</table>
+<p style="margin:20px 0;">
+  <a
+    href="{{.URL}}"
+    class="btn"
+    style="display:inline-block;padding:11px 20px;border:1px solid #096aea;border-radius:8px;background-color:#096aea;color:#f7faff;font-size:15px;font-weight:600;line-height:1.2;text-decoration:none;"
+    >{{.ActionLabel}}</a
+  >
+</p>
+<p class="muted" style="margin:0;font-size:13px;line-height:1.6;color:#5d6570;">
+  You asked for an email about {{.VendorName}}.
+  <a href="{{.Unsubscribe}}" class="link" style="color:#096aea;text-decoration:underline;"
+    >Stop these emails</a
+  >.
+</p>
+{{end}}

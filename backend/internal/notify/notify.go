@@ -281,28 +281,47 @@ func (n *Notifier) notifySubscriber(ctx context.Context, alert store.PendingAler
 		return
 	}
 
-	label := vendorLabel(alert.VendorName, alert.VendorRegion)
-	what := label
-	if alert.ComponentName != "" {
-		what = fmt.Sprintf("%s on %s", alert.ComponentName, label)
+	title, body := incidentNotificationCopy(alert)
+	eventKind := alert.EventKind
+	if eventKind == "" {
+		eventKind = store.EventStatus
 	}
-	title := fmt.Sprintf("%s is now %s", what, badgeFor(alert.ToStatus).Label)
-	body := fmt.Sprintf("The status changed from %s to %s.",
-		badgeFor(alert.FromStatus).Label, badgeFor(alert.ToStatus).Label)
+	var incidentTitle, incidentStatus, incidentImpact, incidentURL string
+	if alert.Incident != nil {
+		incidentTitle = alert.Incident.Title
+		incidentStatus = alert.Incident.Status
+		incidentImpact = alert.Incident.Impact
+		incidentURL = alert.Incident.URL
+	}
 
 	serviceID := alert.ServiceID
 	alertID := alert.SubscriptionID
 	key := fmt.Sprintf("alert:%d:%d:%d:%s:%s", alert.SubscriptionID, alert.ServiceID,
 		alert.ComponentID, alert.ChangedAt.UTC().Format(time.RFC3339Nano), alert.ToStatus)
+	if store.IsIncidentEvent(eventKind) {
+		incidentKey := ""
+		incidentID := int64(0)
+		if alert.Incident != nil {
+			incidentKey = alert.Incident.SourceID
+			incidentID = alert.Incident.ID
+		}
+		key = fmt.Sprintf("alert:%d:%d:%s:%d:%s:%s", alert.SubscriptionID, alert.ServiceID,
+			eventKind, incidentID, incidentKey, alert.ChangedAt.UTC().Format(time.RFC3339Nano))
+	}
 
 	if _, err := n.store.CreateNotification(ctx, store.NotificationInput{
-		Audience:   store.AudienceSubscribers,
-		Recipients: []int64{*alert.UserID},
-		Title:      title,
-		Body:       body,
-		ServiceID:  &serviceID,
-		AlertID:    &alertID,
-		DedupeKey:  key,
+		Audience:       store.AudienceSubscribers,
+		Recipients:     []int64{*alert.UserID},
+		Title:          title,
+		Body:           body,
+		ServiceID:      &serviceID,
+		AlertID:        &alertID,
+		DedupeKey:      key,
+		EventKind:      eventKind,
+		IncidentTitle:  incidentTitle,
+		IncidentStatus: incidentStatus,
+		IncidentImpact: incidentImpact,
+		IncidentURL:    incidentURL,
 	}); err != nil {
 		n.log.Error("failed to record the subscriber notification",
 			"vendor", alert.VendorSlug, "title", title, "error", err)
@@ -324,6 +343,10 @@ func (n *Notifier) sendEmail(ctx context.Context, alert store.PendingAlert) erro
 // the way out. A subscriber who picked components is told which one moved, not
 // just the vendor, and the wording itself lives in the email template.
 func (n *Notifier) message(alert store.PendingAlert) (string, string, error) {
+	if store.IsIncidentEvent(alert.EventKind) {
+		return n.incidentMessage(alert)
+	}
+
 	label := vendorLabel(alert.VendorName, alert.VendorRegion)
 	what := label
 	if alert.ComponentName != "" {
@@ -340,17 +363,55 @@ func (n *Notifier) message(alert store.PendingAlert) (string, string, error) {
 		summary = alert.GeneratedSummary
 	}
 
+	var incidentTitle, incidentStatus, incidentImpact, incidentURL string
+	if alert.Incident != nil && alert.Incident.Title != "" {
+		incidentTitle = alert.Incident.Title
+		incidentStatus = incidentStatusLabel(alert.Incident.Status)
+		incidentImpact = incidentImpactLabel(alert.Incident.Impact)
+		incidentURL = n.incidentURL(alert)
+	}
+
 	body, err := mail.Render("alert", alertData{
-		VendorName:    vendorLabel(alert.VendorName, alert.VendorRegion),
-		ComponentName: alert.ComponentName,
-		Summary:       summary,
-		What:          what,
-		From:          badgeFor(alert.FromStatus),
-		To:            badgeFor(alert.ToStatus),
-		ChangedAt:     alert.ChangedAt.UTC().Format("2006-01-02 15:04 MST"),
-		URL:           n.pageURL(alert.VendorSlug, alert.VendorVisibility),
-		ActionLabel:   emailActionLabel(alert.VendorKind),
-		Unsubscribe:   fmt.Sprintf("%s/alerts/unsubscribe?token=%s", n.publicURL, alert.Token),
+		VendorName:     vendorLabel(alert.VendorName, alert.VendorRegion),
+		ComponentName:  alert.ComponentName,
+		Summary:        summary,
+		What:           what,
+		From:           badgeFor(alert.FromStatus),
+		To:             badgeFor(alert.ToStatus),
+		ChangedAt:      alert.ChangedAt.UTC().Format("2006-01-02 15:04 MST"),
+		URL:            n.pageURL(alert.VendorSlug, alert.VendorVisibility),
+		ActionLabel:    emailActionLabel(alert.VendorKind),
+		Unsubscribe:    fmt.Sprintf("%s/alerts/unsubscribe?token=%s", n.publicURL, alert.Token),
+		IncidentTitle:  incidentTitle,
+		IncidentStatus: incidentStatus,
+		IncidentImpact: incidentImpact,
+		IncidentURL:    incidentURL,
+	})
+	if err != nil {
+		return "", "", err
+	}
+	return subject, body, nil
+}
+
+// incidentMessage is the email for an incident opened, resolved or updated
+// event. Its wording lives in the incident template.
+func (n *Notifier) incidentMessage(alert store.PendingAlert) (string, string, error) {
+	inc := alert.Incident
+	if inc == nil {
+		inc = &store.AlertIncident{}
+	}
+	subject := incidentEmailSubject(alert)
+	body, err := mail.Render("incident", incidentData{
+		VendorName:  vendorLabel(alert.VendorName, alert.VendorRegion),
+		EventKind:   alert.EventKind,
+		Title:       displayIncidentTitle(inc.Title),
+		Status:      incidentStatusLabel(inc.Status),
+		Impact:      incidentImpactLabel(inc.Impact),
+		ChangedAt:   alert.ChangedAt.UTC().Format("2006-01-02 15:04 MST"),
+		URL:         n.pageURL(alert.VendorSlug, alert.VendorVisibility),
+		IncidentURL: n.incidentURL(alert),
+		ActionLabel: emailActionLabel(alert.VendorKind),
+		Unsubscribe: fmt.Sprintf("%s/alerts/unsubscribe?token=%s", n.publicURL, alert.Token),
 	})
 	if err != nil {
 		return "", "", err
@@ -362,16 +423,34 @@ func (n *Notifier) message(alert store.PendingAlert) (string, string, error) {
 // overlap on purpose: the heading is the vendor and the component under it, while
 // the closing line names the thing the subscriber asked about.
 type alertData struct {
-	VendorName    string
-	ComponentName string
-	Summary       string
-	What          string
-	From          badge
-	To            badge
-	ChangedAt     string
-	URL           string
-	ActionLabel   string
-	Unsubscribe   string
+	VendorName     string
+	ComponentName  string
+	Summary        string
+	What           string
+	From           badge
+	To             badge
+	ChangedAt      string
+	URL            string
+	ActionLabel    string
+	Unsubscribe    string
+	IncidentTitle  string
+	IncidentStatus string
+	IncidentImpact string
+	IncidentURL    string
+}
+
+// incidentData is what an incident email template is written with.
+type incidentData struct {
+	VendorName  string
+	EventKind   string
+	Title       string
+	Status      string
+	Impact      string
+	ChangedAt   string
+	URL         string
+	IncidentURL string
+	ActionLabel string
+	Unsubscribe string
 }
 
 // badge is a status as the email draws it: the word the site uses for it and the

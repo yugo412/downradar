@@ -161,6 +161,9 @@ export interface VendorDetail extends Vendor {
   recentEvents: StatusEvent[]
   incidents: Incident[]
   generatedSummary?: GeneratedSummary | null
+  // Whether this source's adapter can emit incidents, so the alert page can
+  // offer incident events only where they can happen.
+  supportsIncidents?: boolean
 }
 
 export interface PollRun {
@@ -466,6 +469,10 @@ export interface AlertState {
   pushPublicKey?: string
   wholeService?: boolean
   components?: string[]
+  // What the alert covers; status is the original behaviour and incident
+  // events are the addition. Omitted on older API responses means status only.
+  eventKinds?: string[]
+  supportsIncidents?: boolean
   webhook?: AlertWebhook | null
   // The chat a message goes to, the bot that speaks to it, and whether the site
   // has a sender loop at all. The bot belongs to the subscriber, and its token is
@@ -521,6 +528,7 @@ export interface AccountAlert {
   wholeService: boolean
   components: string[]
   channels: string[]
+  eventKinds?: string[]
 }
 
 // One notice in the account's global feed. The links are optional: a polling
@@ -531,6 +539,11 @@ export interface FeedNotification {
   audience: 'staff' | 'subscribers' | 'everyone'
   title: string
   body: string
+  eventKind?: string
+  incidentTitle?: string
+  incidentStatus?: string
+  incidentImpact?: string
+  incidentUrl?: string
   serviceSlug?: string
   serviceName?: string
   serviceRegion?: string
@@ -561,6 +574,7 @@ export interface StaffAlert {
   wholeService: boolean
   components: string[]
   channels: string[]
+  eventKinds?: string[]
 }
 
 export interface ServicePayload {

@@ -138,6 +138,9 @@ type AlertView struct {
 	// Webhook is the second way the subscription can arrive, which a page that
 	// shows it filled in needs. It is nil when the alert does not call anywhere.
 	Webhook *AlertWebhook `json:"webhook,omitempty"`
+
+	// EventKinds is what the alert covers: status changes, incidents, or both.
+	EventKinds []string `json:"eventKinds"`
 }
 
 // State is what the row is doing now.
@@ -168,7 +171,7 @@ type StaffAlertView struct {
 func (s *Store) UserAlerts(ctx context.Context, userID int64) ([]AlertView, error) {
 	rows, err := s.pool.Query(ctx, `
 		select a.id, v.slug, v.name, coalesce(v.region, ''), coalesce(ss.status, 'unknown'), v.visibility, v.kind,
-		       coalesce(ch.address, ''), a.created_at,
+		       coalesce(ch.address, ''), a.created_at, a.event_kinds,
 		       case when ch.total > 0 and ch.ended < ch.total and ch.live = 0
 		            then ch.last_paused end,
 		       case when ch.total > 0 and ch.ended = ch.total
@@ -217,7 +220,7 @@ func (s *Store) UserAlerts(ctx context.Context, userID int64) ([]AlertView, erro
 		var v AlertView
 		if err := rows.Scan(&v.ID, &v.VendorSlug, &v.VendorName, &v.VendorRegion, &v.VendorStatus,
 			&v.VendorVisibility, &v.VendorKind,
-			&v.Email, &v.CreatedAt, &v.PausedAt, &v.UnsubscribedAt,
+			&v.Email, &v.CreatedAt, &v.EventKinds, &v.PausedAt, &v.UnsubscribedAt,
 			&v.WholeService, &v.Components, &v.EmailPaused, &v.WebhookPaused,
 			&v.Channels); err != nil {
 			return nil, fmt.Errorf("alerts: scan list: %w", err)
@@ -259,7 +262,7 @@ func orderChannelKinds(kinds []string) []string {
 func (s *Store) StaffAlerts(ctx context.Context) ([]StaffAlertView, error) {
 	rows, err := s.pool.Query(ctx, `
 		select a.id, v.slug, v.name, coalesce(v.region, ''), coalesce(ss.status, 'unknown'), v.visibility, v.kind,
-		       a.created_at,
+		       a.created_at, a.event_kinds,
 		       case when ch.total > 0 and ch.ended < ch.total and ch.live = 0
 		            then ch.last_paused end,
 		       case when ch.total > 0 and ch.ended = ch.total
@@ -306,7 +309,7 @@ func (s *Store) StaffAlerts(ctx context.Context) ([]StaffAlertView, error) {
 		var v StaffAlertView
 		if err := rows.Scan(&v.ID, &v.VendorSlug, &v.VendorName, &v.VendorRegion, &v.VendorStatus,
 			&v.VendorVisibility, &v.VendorKind,
-			&v.CreatedAt, &v.PausedAt, &v.UnsubscribedAt,
+			&v.CreatedAt, &v.EventKinds, &v.PausedAt, &v.UnsubscribedAt,
 			&v.WholeService, &v.Components, &v.Channels,
 			&v.SubscriberName, &v.SubscriberEmail, &v.Guest); err != nil {
 			return nil, fmt.Errorf("alerts: scan staff list: %w", err)
@@ -491,13 +494,31 @@ func (s *Store) ChannelDeliveryStatuses(ctx context.Context, userID, serviceID i
 	return out, rows.Err()
 }
 
+// AlertIncident is the snapshot of an incident carried by a delivery: for an
+// incident event it is the incident that happened, and for a status event it is
+// the open incident shown as context. It is copied when the delivery is
+// written, so the message describes that moment even if the incident later
+// changes or resolves.
+type AlertIncident struct {
+	ID         int64
+	SourceID   string
+	Title      string
+	Status     string
+	Impact     string
+	URL        string
+	StartedAt  *time.Time
+	ResolvedAt *time.Time
+}
+
 // PendingAlert is one message waiting to go out, carrying the change it is about
 // so it describes the moment it happened even if status has moved on. ComponentID
 // is zero for the vendor as a whole; ComponentName names the watched component.
-// Kind says how it goes.
+// Kind says how it goes, and EventKind says what happened: a status change or an
+// incident event.
 type PendingAlert struct {
 	ID             int64
 	Kind           string
+	EventKind      string
 	Email          string
 	ChatID         string
 	TelegramBot    string
@@ -528,6 +549,10 @@ type PendingAlert struct {
 	ToStatus         string
 	ChangedAt        time.Time
 	Attempts         int
+	// Incident is the incident snapshot for an incident event, or the open
+	// incident shown as context on a status notification. It is nil when neither
+	// applies.
+	Incident *AlertIncident
 	// GeneratedSummary is the vendor sentence stored when the state changed.
 	// SummaryGeneratedAt says when it was written, so the sender can leave it out
 	// if the row is older than the change the alert is about.
@@ -563,17 +588,18 @@ type AlertService struct {
 	Name       string
 	Visibility string
 	Kind       string
+	Profile    string
 }
 
 func (s *Store) AlertService(ctx context.Context, slug string, viewer Viewer) (AlertService, error) {
 	var svc AlertService
 	err := s.pool.QueryRow(ctx, `
-		select id, name, visibility, kind from services
+		select id, name, visibility, kind, coalesce(profile, '') from services
 		where slug = $1 and active and status = 'published'
 		  and (visibility = 'public'
 		       or ($2::bigint > 0 and owner_id = $2)
 		       or $3::boolean)`, slug, viewer.UserID, viewer.IsStaff,
-	).Scan(&svc.ID, &svc.Name, &svc.Visibility, &svc.Kind)
+	).Scan(&svc.ID, &svc.Name, &svc.Visibility, &svc.Kind, &svc.Profile)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return AlertService{}, ErrNotFound
 	}
@@ -749,6 +775,11 @@ type AlertChange struct {
 	// Targets is what the ways that report on a pick send about: the vendor's own
 	// status, the components of it that were picked, or both.
 	Targets AlertTargets
+
+	// EventKinds is the event selection for the alert. Nil leaves an existing
+	// alert's selection alone and gives a new alert the default selection; an
+	// explicit list must name at least one event.
+	EventKinds []string
 }
 
 // EmailOnly is the alert as the bell has always sent it: one address, and what it
@@ -867,6 +898,16 @@ func (s *Store) SubscribeAlertResult(ctx context.Context, serviceID int64, userI
 // never left on a webhook or a device on a channel the save did not finish writing.
 func (s *Store) subscribeAlert(ctx context.Context, serviceID int64, userID *int64, change AlertChange) (SubscribeResult, error) {
 	var result SubscribeResult
+
+	var events []string
+	if change.EventKinds != nil {
+		normalized, err := NormalizeAlertEvents(change.EventKinds)
+		if err != nil {
+			return result, err
+		}
+		events = normalized
+	}
+
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
 		return result, fmt.Errorf("alerts: begin tx: %w", err)
@@ -882,15 +923,20 @@ func (s *Store) subscribeAlert(ctx context.Context, serviceID int64, userID *int
 	case err == nil:
 		if _, err := tx.Exec(ctx, `
 			update alert_subscriptions
-			set user_id = coalesce($2, user_id), updated_at = now()
-			where id = $1`, subscriptionID, userID); err != nil {
+			set user_id = coalesce($2, user_id),
+			    event_kinds = case when $3::text[] is null then event_kinds else $3 end,
+			    updated_at = now()
+			where id = $1`, subscriptionID, userID, events); err != nil {
 			return result, fmt.Errorf("alerts: subscribe on service %d: %w", serviceID, err)
 		}
 
 	case errors.Is(err, pgx.ErrNoRows):
+		if events == nil {
+			events = DefaultAlertEvents
+		}
 		if err := tx.QueryRow(ctx,
-			`insert into alert_subscriptions (user_id, service_id) values ($1, $2) returning id`,
-			userID, serviceID).Scan(&subscriptionID); err != nil {
+			`insert into alert_subscriptions (user_id, service_id, event_kinds) values ($1, $2, $3) returning id`,
+			userID, serviceID, events).Scan(&subscriptionID); err != nil {
 			return result, fmt.Errorf("alerts: subscribe on service %d: %w", serviceID, err)
 		}
 
@@ -2031,7 +2077,7 @@ func (s *Store) UserAlert(ctx context.Context, userID, serviceID int64) (*AlertV
 	var larkRaw []byte
 	var ntfyRaw []byte
 	err := s.pool.QueryRow(ctx, `
-		select a.id, v.slug, v.name, coalesce(v.region, ''), coalesce(ch.address, ''), a.created_at,
+		select a.id, v.slug, v.name, coalesce(v.region, ''), coalesce(ch.address, ''), a.created_at, a.event_kinds,
 		       case when ch.total > 0 and ch.ended < ch.total and ch.live = 0
 		            then ch.last_paused end,
 		       case when ch.total > 0 and ch.ended = ch.total
@@ -2122,7 +2168,7 @@ func (s *Store) UserAlert(ctx context.Context, userID, serviceID int64) (*AlertV
 		order by a.id
 		limit 1`, userID, serviceID,
 	).Scan(&view.ID, &view.VendorSlug, &view.VendorName, &view.VendorRegion, &view.Email,
-		&view.CreatedAt, &view.PausedAt, &view.UnsubscribedAt,
+		&view.CreatedAt, &view.EventKinds, &view.PausedAt, &view.UnsubscribedAt,
 		&view.WholeService, &view.ComponentIDs,
 		&webhookAddress, &webhookSettings,
 		&view.Telegram, &telegramSettings,
@@ -2197,7 +2243,7 @@ func (s *Store) GuestAlert(ctx context.Context, serviceID int64, token string) (
 	var view AlertView
 	err := s.pool.QueryRow(ctx, `
 		select a.id, v.slug, v.name, coalesce(v.region, ''), v.visibility, v.kind,
-		       a.created_at,
+		       a.created_at, a.event_kinds,
 		       case when ch.total > 0 and ch.ended < ch.total and ch.live = 0 then ch.last_paused end,
 		       case when ch.total > 0 and ch.ended = ch.total then ch.last_ended end,
 		       coalesce(ch.email_address, ''), coalesce(ch.email_paused, false),
@@ -2229,7 +2275,7 @@ func (s *Store) GuestAlert(ctx context.Context, serviceID int64, token string) (
 		order by a.id
 		limit 1`, serviceID, token).Scan(
 		&view.ID, &view.VendorSlug, &view.VendorName, &view.VendorRegion,
-		&view.VendorVisibility, &view.VendorKind, &view.CreatedAt,
+		&view.VendorVisibility, &view.VendorKind, &view.CreatedAt, &view.EventKinds,
 		&view.PausedAt, &view.UnsubscribedAt,
 		&view.Email, &view.EmailPaused, &view.Push, &view.PushPaused, &view.PushToken)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -2300,11 +2346,14 @@ func (s *Store) UnsubscribeUserAlert(ctx context.Context, userID, serviceID int6
 // PendingAlerts is the next batch for the sender, oldest first.
 func (s *Store) PendingAlerts(ctx context.Context, maxAttempts, limit int) ([]PendingAlert, error) {
 	rows, err := s.pool.Query(ctx, `
-		select d.id, c.id, a.id, c.kind, c.address, c.settings, d.service_id,
+		select d.id, c.id, a.id, c.kind, coalesce(d.kind, 'status'), c.address, c.settings, d.service_id,
 		       coalesce(d.component_id, 0), s.name, s.slug, coalesce(s.region, ''), s.visibility, s.kind,
 		       coalesce(cm.name, ''), c.token, a.user_id,
 		       d.from_status, d.to_status, d.changed_at, d.attempts,
-		       coalesce(sm.summary, ''), sm.generated_at
+		       coalesce(sm.summary, ''), sm.generated_at,
+		       coalesce(d.incident_id, 0), coalesce(d.incident_source_id, ''), coalesce(d.incident_title, ''),
+		       coalesce(d.incident_status, ''), coalesce(d.incident_impact, ''), coalesce(d.incident_url, ''),
+		       d.incident_started_at, d.incident_resolved_at
 		from alert_deliveries d
 		join alert_channels c on c.id = d.channel_id
 		join alert_subscriptions a on a.id = c.subscription_id
@@ -2326,12 +2375,19 @@ func (s *Store) PendingAlerts(ctx context.Context, maxAttempts, limit int) ([]Pe
 		var p PendingAlert
 		var address string
 		var settings []byte
-		if err := rows.Scan(&p.ID, &p.ChannelID, &p.SubscriptionID, &p.Kind, &address, &settings, &p.ServiceID,
+		var incident AlertIncident
+		if err := rows.Scan(&p.ID, &p.ChannelID, &p.SubscriptionID, &p.Kind, &p.EventKind, &address, &settings, &p.ServiceID,
 			&p.ComponentID, &p.VendorName, &p.VendorSlug, &p.VendorRegion, &p.VendorVisibility, &p.VendorKind,
 			&p.ComponentName, &p.Token, &p.UserID,
 			&p.FromStatus, &p.ToStatus, &p.ChangedAt, &p.Attempts,
-			&p.GeneratedSummary, &p.SummaryGeneratedAt); err != nil {
+			&p.GeneratedSummary, &p.SummaryGeneratedAt,
+			&incident.ID, &incident.SourceID, &incident.Title,
+			&incident.Status, &incident.Impact, &incident.URL,
+			&incident.StartedAt, &incident.ResolvedAt); err != nil {
 			return nil, fmt.Errorf("alerts: scan pending: %w", err)
+		}
+		if incident.ID != 0 || incident.SourceID != "" || incident.Title != "" {
+			p.Incident = &incident
 		}
 		if !s.summariesEnabled {
 			p.GeneratedSummary = ""

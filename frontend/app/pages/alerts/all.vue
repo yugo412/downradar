@@ -44,7 +44,9 @@ function serviceLink(alert: StaffAlert) {
 function watches(alert: StaffAlert) {
   const parts = alert.wholeService ? ['The whole service'] : []
   parts.push(...(alert.components ?? []))
-  return parts.join(' · ') || 'The whole service'
+  const target = parts.join(' · ') || 'The whole service'
+  const summary = alertEventSummary(alert.eventKinds)
+  return summary ? `${target} · ${summary}` : target
 }
 
 // What a row arrives by. The destination is not part of this list: this is a
@@ -513,7 +515,12 @@ watch(
                       <div class="mt-1">
                         <StatusBadge :status="alert.vendorStatus" size="xs" />
                       </div>
-                      <p class="mt-1 text-[11px] text-base-content/45">{{ watches(alert) }}</p>
+                      <p class="mt-1 text-[11px] text-base-content/45">
+                        {{ watches(alert) }}<span
+                          v-if="alertHasIncidentUpdates(alert.eventKinds)"
+                          class="badge badge-soft badge-info badge-xs ml-1 align-middle"
+                        >Beta</span>
+                      </p>
                     </td>
                     <td class="text-xs whitespace-nowrap text-base-content/55">
                       {{ arrives(alert) }}
@@ -590,7 +597,12 @@ watch(
                   <div class="mt-1">
                     <StatusBadge :status="alert.vendorStatus" size="xs" />
                   </div>
-                  <p class="mt-1 text-[11px] text-base-content/45">{{ watches(alert) }}</p>
+                  <p class="mt-1 text-[11px] text-base-content/45">
+                        {{ watches(alert) }}<span
+                          v-if="alertHasIncidentUpdates(alert.eventKinds)"
+                          class="badge badge-soft badge-info badge-xs ml-1 align-middle"
+                        >Beta</span>
+                      </p>
                 </div>
 
                 <p class="mt-2 text-xs text-base-content/55">{{ arrives(alert) }}</p>

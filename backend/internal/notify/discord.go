@@ -153,6 +153,43 @@ func (n *Notifier) discordMessage(alert store.PendingAlert, test bool) discordPa
 		what = fmt.Sprintf("%s on %s", alert.ComponentName, label)
 	}
 
+	if store.IsIncidentEvent(alert.EventKind) {
+		title, body := incidentNotificationCopy(alert)
+		if test {
+			title = "Test: " + title
+			body = "This is a test message from downradar.info.\n\n" + body
+		}
+		page := n.pageURL(alert.VendorSlug, alert.VendorVisibility)
+		incidentURL := n.incidentURL(alert)
+		color := discordIncidentColor(alert)
+		payload := discordPayload{
+			Embeds: []discordEmbed{{
+				Title:       title,
+				URL:         incidentURL,
+				Description: body,
+				Color:       color,
+				Timestamp:   alert.ChangedAt.UTC().Format(time.RFC3339),
+				Footer:      &discordFooter{Text: "downradar.info"},
+			}},
+			Components: []discordActionRow{{
+				Type: 1,
+				Components: []discordButton{
+					{Type: 2, Style: 5, Label: "View incident", URL: incidentURL},
+					{Type: 2, Style: 5, Label: pageLinkLabel(alert.VendorKind), URL: page},
+				},
+			}},
+		}
+		if !test && alert.Token != "" {
+			payload.Components[0].Components = append(payload.Components[0].Components, discordButton{
+				Type:  2,
+				Style: 5,
+				Label: "Stop these alerts",
+				URL:   fmt.Sprintf("%s/alerts/unsubscribe?token=%s", n.publicURL, alert.Token),
+			})
+		}
+		return payload
+	}
+
 	from := badgeFor(alert.FromStatus)
 	to := badgeFor(alert.ToStatus)
 
@@ -165,6 +202,13 @@ func (n *Notifier) discordMessage(alert store.PendingAlert, test bool) discordPa
 		from.Label, alert.ChangedAt.UTC().Format("2006-01-02 15:04 MST"))
 	if test {
 		description = "This is a test message from downradar.info.\n\n" + description
+	}
+	if alert.Incident != nil && alert.Incident.Title != "" {
+		description += "\n\nActive incident: " + alert.Incident.Title
+		if meta := incidentSummary(alert.Incident); meta != "" {
+			description += " (" + meta + ")"
+		}
+		description += " · " + n.incidentURL(alert)
 	}
 
 	page := n.pageURL(alert.VendorSlug, alert.VendorVisibility)
@@ -198,6 +242,23 @@ func (n *Notifier) discordMessage(alert store.PendingAlert, test bool) discordPa
 	}
 
 	return payload
+}
+
+func discordIncidentColor(alert store.PendingAlert) int {
+	if alert.EventKind == store.EventIncidentResolved {
+		return discordColor("ok")
+	}
+	if alert.Incident != nil {
+		switch strings.ToLower(strings.TrimSpace(alert.Incident.Impact)) {
+		case "critical", "major", "high":
+			return discordColor("major")
+		case "minor", "moderate", "medium":
+			return discordColor("degraded")
+		case "maintenance", "none":
+			return discordColor("maintenance")
+		}
+	}
+	return discordColor("major")
 }
 
 // discordCall posts one message. An empty body with a 2xx is the normal answer;

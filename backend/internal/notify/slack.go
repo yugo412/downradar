@@ -171,6 +171,53 @@ func (n *Notifier) slackMessage(alert store.PendingAlert, test bool) (slackPaylo
 		what = fmt.Sprintf("%s on %s", alert.ComponentName, label)
 	}
 
+	if store.IsIncidentEvent(alert.EventKind) {
+		line := incidentInlineLine(alert)
+		incidentURL := n.incidentURL(alert)
+		meta := incidentSummary(alert.Incident)
+		metaLine := alert.ChangedAt.UTC().Format("2006-01-02 15:04 MST")
+		if meta != "" {
+			metaLine = meta + " · " + metaLine
+		}
+		blocks := []slackBlock{
+			{Type: "section", Text: &slackText{Type: "mrkdwn", Text: "*" + slackEscape(line) + "*"}},
+			{Type: "context", Elements: []any{slackText{Type: "mrkdwn", Text: metaLine}}},
+		}
+		if alert.Incident != nil && alert.Incident.Title != "" {
+			blocks = append(blocks, slackBlock{
+				Type: "context",
+				Elements: []any{slackText{Type: "mrkdwn",
+					Text: fmt.Sprintf("Active incident: *%s*", slackEscape(alert.Incident.Title))}},
+			})
+		}
+		blocks = append(blocks, slackBlock{
+			Type: "actions",
+			Elements: []any{
+				slackButton{
+					Type: "button",
+					Text: slackText{Type: "plain_text", Text: "View incident", Emoji: true},
+					URL:  incidentURL,
+				},
+				slackButton{
+					Type: "button",
+					Text: slackText{Type: "plain_text", Text: pageLinkLabel(alert.VendorKind), Emoji: true},
+					URL:  n.pageURL(alert.VendorSlug, alert.VendorVisibility),
+				},
+			},
+		})
+		if alert.Token != "" {
+			blocks = append(blocks, slackBlock{
+				Type: "context",
+				Elements: []any{slackText{
+					Type: "mrkdwn",
+					Text: fmt.Sprintf("<%s/alerts/unsubscribe?token=%s|Stop these alerts>",
+						n.publicURL, alert.Token),
+				}},
+			})
+		}
+		return slackPayload{Text: line, Blocks: blocks}, nil
+	}
+
 	from := badgeFor(alert.FromStatus)
 	to := badgeFor(alert.ToStatus)
 
@@ -204,6 +251,18 @@ func (n *Notifier) slackMessage(alert store.PendingAlert, test bool) (slackPaylo
 				}},
 			},
 		},
+	}
+
+	if alert.Incident != nil && alert.Incident.Title != "" {
+		line := fmt.Sprintf("Active incident: *%s*", slackEscape(alert.Incident.Title))
+		if meta := incidentSummary(alert.Incident); meta != "" {
+			line += " · " + slackEscape(meta)
+		}
+		line += fmt.Sprintf(" · <%s|View incident>", n.incidentURL(alert))
+		payload.Blocks = append(payload.Blocks, slackBlock{
+			Type:     "context",
+			Elements: []any{slackText{Type: "mrkdwn", Text: line}},
+		})
 	}
 
 	if test {

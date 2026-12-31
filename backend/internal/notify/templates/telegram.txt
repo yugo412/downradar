@@ -4,11 +4,24 @@ tried from the page is the shape of a real one, with a line saying that it is a
 test and no way out, because nothing has been saved yet for a link to stop. */ -}}
 {{define "telegram"}}
 {{.What}} moved from {{.From}} to {{.To}} at {{.ChangedAt}}.
-
+{{if .IncidentTitle}}
+Active incident: {{.IncidentTitle}}{{if .IncidentStatus}} ({{.IncidentStatus}}){{end}}
+{{.IncidentURL}}
+{{end}}
 {{.URL}}
 {{if .Test}}
 This is a test message from DownRadar. The change above is made up, and nothing is saved yet.
 {{else if .Unsubscribe}}
+Pause or stop these messages: {{.Unsubscribe}}
+{{end}}
+{{end}}
+
+{{define "telegram_incident"}}
+{{.IncidentLine}}
+{{if .IncidentStatus}}{{.IncidentStatus}}{{if .IncidentImpact}} · Impact: {{.IncidentImpact}}{{end}} at {{.ChangedAt}}{{else}}At {{.ChangedAt}}{{end}}
+
+{{.URL}}
+{{if .Unsubscribe}}
 Pause or stop these messages: {{.Unsubscribe}}
 {{end}}
 {{end}}

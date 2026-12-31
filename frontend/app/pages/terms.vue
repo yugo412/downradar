@@ -79,6 +79,13 @@ useSeoMeta({
         endpoints, topics and secrets you configure.
       </p>
       <p class="mt-3">
+        An alert can cover status changes, incident opened and incident resolved,
+        and, while in beta, incident updates. Incident events are vendor-level and
+        only offered for a status page whose source publishes incident history.
+        Incident updates are off by default and may be coalesced into fewer
+        messages.
+      </p>
+      <p class="mt-3">
         In-site notifications appear only in the account feed while you are signed
         in, and the page and the bell in the header update while the site is open,
         falling back to a refresh or periodic check when the live connection is

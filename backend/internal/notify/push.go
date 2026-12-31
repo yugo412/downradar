@@ -22,13 +22,26 @@ const pushTTL = 24 * 60 * 60
 // notification and open the right page without another request, and never
 // carries a private token or another account's data.
 type pushPayload struct {
-	Title   string `json:"title"`
-	Body    string `json:"body"`
-	Tag     string `json:"tag,omitempty"`
-	URL     string `json:"url"`
-	Status  string `json:"status,omitempty"`
-	Service string `json:"service,omitempty"`
-	Test    bool   `json:"test,omitempty"`
+	Title    string        `json:"title"`
+	Body     string        `json:"body"`
+	Tag      string        `json:"tag,omitempty"`
+	URL      string        `json:"url"`
+	Status   string        `json:"status,omitempty"`
+	Service  string        `json:"service,omitempty"`
+	Event    string        `json:"event,omitempty"`
+	Incident *pushIncident `json:"incident,omitempty"`
+	Test     bool          `json:"test,omitempty"`
+}
+
+// pushIncident is the incident snapshot a push notification carries: the
+// incident itself for an incident event, or the open incident shown beneath a
+// status notification.
+type pushIncident struct {
+	ID     int64  `json:"id,omitempty"`
+	Title  string `json:"title"`
+	Status string `json:"status,omitempty"`
+	Impact string `json:"impact,omitempty"`
+	URL    string `json:"url,omitempty"`
 }
 
 // PushResult is what one test push came back with, for the alert page.
@@ -71,30 +84,58 @@ func (n *Notifier) pushMessage(alert store.PendingAlert, test bool) pushPayload 
 		what = fmt.Sprintf("%s on %s", alert.ComponentName, label)
 	}
 
-	title := fmt.Sprintf("%s is now %s", what, badgeFor(alert.ToStatus).Label)
-	if test {
-		title = "Test: " + title
+	eventKind := alert.EventKind
+	if eventKind == "" {
+		eventKind = store.EventStatus
 	}
+	incidentEvent := store.IsIncidentEvent(eventKind)
+
+	title := fmt.Sprintf("%s is now %s", what, badgeFor(alert.ToStatus).Label)
 	body := fmt.Sprintf("From %s to %s at %s.",
 		badgeFor(alert.FromStatus).Label, badgeFor(alert.ToStatus).Label,
 		alert.ChangedAt.UTC().Format("2006-01-02 15:04 MST"))
-	if test {
-		body = "This is a test notification from DownRadar. " + body
-	}
-
+	url := n.pageURL(alert.VendorSlug, alert.VendorVisibility)
 	tag := alert.VendorSlug
 	if alert.ComponentName != "" {
 		tag = alert.VendorSlug + ":" + alert.ComponentName
 	}
+	if incidentEvent {
+		title, body = incidentNotificationCopy(alert)
+		url = n.incidentURL(alert)
+		if alert.Incident != nil && alert.Incident.SourceID != "" {
+			tag = alert.VendorSlug + ":incident:" + alert.Incident.SourceID
+		} else {
+			tag = alert.VendorSlug + ":incident"
+		}
+	}
+	if test {
+		title = "Test: " + title
+		body = "This is a test notification from DownRadar. " + body
+	}
+
+	var incident *pushIncident
+	if alert.Incident != nil && alert.Incident.Title != "" {
+		incident = &pushIncident{
+			ID:     alert.Incident.ID,
+			Title:  alert.Incident.Title,
+			Status: alert.Incident.Status,
+			Impact: alert.Incident.Impact,
+		}
+		if incidentEvent {
+			incident.URL = n.incidentURL(alert)
+		}
+	}
 
 	return pushPayload{
-		Title:   title,
-		Body:    body,
-		Tag:     tag,
-		URL:     n.pageURL(alert.VendorSlug, alert.VendorVisibility),
-		Status:  alert.ToStatus,
-		Service: alert.VendorSlug,
-		Test:    test,
+		Title:    title,
+		Body:     body,
+		Tag:      tag,
+		URL:      url,
+		Status:   alert.ToStatus,
+		Service:  alert.VendorSlug,
+		Event:    eventKind,
+		Incident: incident,
+		Test:     test,
 	}
 }
 

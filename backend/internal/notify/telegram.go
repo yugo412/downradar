@@ -44,14 +44,20 @@ type TelegramResult struct {
 // telegramData is what the message template is written with. The statuses are
 // the words the site uses, so a chat and the page it links to agree.
 type telegramData struct {
-	Test        bool
-	VendorName  string
-	What        string
-	From        string
-	To          string
-	ChangedAt   string
-	URL         string
-	Unsubscribe string
+	Test           bool
+	VendorName     string
+	What           string
+	From           string
+	To             string
+	ChangedAt      string
+	URL            string
+	Unsubscribe    string
+	IncidentTitle  string
+	IncidentStatus string
+	IncidentURL    string
+	EventKind      string
+	IncidentLine   string
+	IncidentImpact string
 }
 
 // sendTelegram hands one delivery to the chat its channel names, through the bot
@@ -121,6 +127,7 @@ func (n *Notifier) telegramText(alert store.PendingAlert, test bool) (string, er
 		what = fmt.Sprintf("%s on %s", alert.ComponentName, label)
 	}
 
+	incidentEvent := store.IsIncidentEvent(alert.EventKind)
 	data := telegramData{
 		Test:       test,
 		VendorName: vendorLabel(alert.VendorName, alert.VendorRegion),
@@ -129,13 +136,31 @@ func (n *Notifier) telegramText(alert store.PendingAlert, test bool) (string, er
 		To:         badgeFor(alert.ToStatus).Label,
 		ChangedAt:  alert.ChangedAt.UTC().Format("2006-01-02 15:04 MST"),
 		URL:        n.pageURL(alert.VendorSlug, alert.VendorVisibility),
+		EventKind:  alert.EventKind,
+	}
+	if incidentEvent {
+		data.URL = n.incidentURL(alert)
+		data.IncidentLine = incidentInlineLine(alert)
+		if alert.Incident != nil {
+			data.IncidentTitle = displayIncidentTitle(alert.Incident.Title)
+			data.IncidentStatus = incidentStatusLabel(alert.Incident.Status)
+			data.IncidentImpact = incidentImpactLabel(alert.Incident.Impact)
+		}
+	} else if alert.Incident != nil && alert.Incident.Title != "" {
+		data.IncidentTitle = displayIncidentTitle(alert.Incident.Title)
+		data.IncidentStatus = incidentSummary(alert.Incident)
+		data.IncidentURL = n.incidentURL(alert)
 	}
 	if !test && alert.Token != "" {
 		data.Unsubscribe = fmt.Sprintf("%s/alerts/unsubscribe?token=%s", n.publicURL, alert.Token)
 	}
 
 	var out bytes.Buffer
-	if err := messages.ExecuteTemplate(&out, "telegram", data); err != nil {
+	templateName := "telegram"
+	if incidentEvent {
+		templateName = "telegram_incident"
+	}
+	if err := messages.ExecuteTemplate(&out, templateName, data); err != nil {
 		return "", fmt.Errorf("write the message: %w", err)
 	}
 	// A message is trimmed rather than left with the line breaks the template is
