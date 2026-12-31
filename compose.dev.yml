@@ -206,6 +206,8 @@ services:
       # Empty on purpose: local development must not report page views to the
       # production Umami dashboard.
       NUXT_PUBLIC_UMAMI_WEBSITE_ID: ${NUXT_PUBLIC_UMAMI_WEBSITE_ID:-}
+      # Host that serves the self-hosted Umami script, without scheme.
+      NUXT_PUBLIC_UMAMI_DOMAIN: ${NUXT_PUBLIC_UMAMI_DOMAIN:-metrics.downradar.info}
       # Sent as X-Internal-Token by the proxy, so the API knows this traffic is
       # ours.
       INTERNAL_TOKEN: ${INTERNAL_TOKEN:-}

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-const updated = '30 December 2026, 08:00 UTC'
+const updated = '31 December 2026, 04:00 UTC'
 
 useSeoMeta({
   title: 'Privacy Policy',
@@ -60,7 +60,7 @@ useSeoMeta({
         <li>
           <strong class="font-semibold text-base-content">Usage data:</strong> the page you open, the page that referred
           you, and basic browser and device information, counted by a cookieless
-          Umami instance at micin.web.id. It is not used for advertising.
+          Umami instance at metrics.downradar.info. It is not used for advertising.
         </li>
       </ul>
     </section>

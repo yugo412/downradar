@@ -108,6 +108,10 @@ export default defineNuxtConfig({
       // Umami is self-hosted and cookieless. An empty id keeps the script out of
       // local development; production supplies the live id as an env variable.
       umamiWebsiteId: '',
+      // Self-hosted Umami host without scheme. The domain comes from
+      // NUXT_PUBLIC_UMAMI_DOMAIN in production; when unset it points at the
+      // dedicated metrics host.
+      umamiDomain: 'metrics.downradar.info',
     },
   },
 
