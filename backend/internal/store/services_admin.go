@@ -88,6 +88,7 @@ type AdminService struct {
 	OwnerName             string     `json:"ownerName,omitempty"`
 	OwnerEmail            string     `json:"ownerEmail,omitempty"`
 	LastPolledAt          *time.Time `json:"lastPolledAt,omitempty"`
+	LastDetectedAt        *time.Time `json:"lastDetectedAt,omitempty"`
 	NextPollAt            *time.Time `json:"nextPollAt,omitempty"`
 	CreatedAt             time.Time  `json:"createdAt"`
 	UpdatedAt             time.Time  `json:"updatedAt"`
@@ -106,6 +107,7 @@ const adminServiceColumns = `
 	s.pinned_at is not null,
 	coalesce(st.status, 'unknown'),
 	s.last_polled_at,
+	s.last_detected_at,
 	case when s.kind = 'monitor' and s.active and s.status = 'published' and not s.paused
 	     then coalesce(s.next_poll_at, s.last_polled_at + s.poll_interval_seconds * interval '1 second')
 	end,
@@ -155,7 +157,7 @@ func (s *Store) scanAdminService(row rowScanner) (*AdminService, error) {
 		&a.Profile, &a.Endpoint, &a.Aliases, &a.AllowSharedPage,
 		&a.PollIntervalSeconds, &a.ActiveIntervalSeconds, &a.Status, &a.Active, &a.Paused, &a.Visibility,
 		&a.Pinned, &a.State,
-		&a.LastPolledAt, &a.NextPollAt, &a.CreatedAt, &a.UpdatedAt,
+		&a.LastPolledAt, &a.LastDetectedAt, &a.NextPollAt, &a.CreatedAt, &a.UpdatedAt,
 		&a.OwnerID, &a.OwnerName, &a.OwnerEmail,
 		&a.Components, &a.HasHistory, &a.Kind, &monitorComponents,
 		&a.GroupID, &a.GroupSlug, &a.GroupName,

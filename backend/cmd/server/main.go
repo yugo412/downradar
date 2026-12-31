@@ -87,6 +87,15 @@ func run() error {
 	}
 	log.Info("migrations applied")
 
+	// A bulk check is a background job. One left running by the previous
+	// process cannot continue, so close it as interrupted; its unprocessed
+	// services are still proposed and can be selected again.
+	if interrupted, err := st.InterruptRunningBulkChecks(ctx); err != nil {
+		return err
+	} else if interrupted > 0 {
+		log.Info("interrupted unfinished bulk check jobs", "count", interrupted)
+	}
+
 	if cfg.AppKey != "" {
 		if err := st.SealLegacySettings(ctx); err != nil {
 			return err

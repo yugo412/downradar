@@ -1,5 +1,11 @@
 <script setup lang="ts">
-import type { AdminProfile, AdminService, ServiceStatus } from '~/types/api'
+import type {
+  AdminProfile,
+  AdminService,
+  BulkCheckItem,
+  BulkCheckJob,
+  ServiceStatus,
+} from '~/types/api'
 
 definePageMeta({ middleware: 'authenticated', ssr: false })
 
@@ -224,7 +230,7 @@ const createdParked = computed(() => createdService.value?.status === 'no_match'
 // first, and clicking the same one again turns it around. Until a header is
 // clicked the list keeps the order the API sent, which is the one the stage tabs
 // describe.
-type SortKey = 'name' | 'status' | 'profile' | 'updated'
+type SortKey = 'name' | 'status' | 'profile' | 'detected' | 'updated'
 
 // The columns a reader compares, in the order the table shows them. The url and
 // the actions are read, not sorted.
@@ -232,6 +238,7 @@ const sortColumns: { key: SortKey; label: string }[] = [
   { key: 'name', label: 'Service' },
   { key: 'status', label: 'Status' },
   { key: 'profile', label: 'Profile' },
+  { key: 'detected', label: 'Last detect' },
   { key: 'updated', label: 'Updated' },
 ]
 
@@ -262,6 +269,8 @@ function sortField(service: AdminService, key: SortKey): string | number {
       return serviceStatusRank(service.status, service.active)
     case 'profile':
       return service.profile
+    case 'detected':
+      return service.lastDetectedAt ? Date.parse(service.lastDetectedAt) : 0
     case 'updated':
       return Date.parse(service.updatedAt)
   }
@@ -351,6 +360,219 @@ const retrying = ref('')
 const rejecting = ref('')
 const pausing = ref('')
 const pinBusy = ref('')
+
+// Bulk check is for the proposed review queue only. Selection can span pages so
+// a queue of hundreds can still be checked in one go, while the backend keeps
+// the actual page fetches bounded in a background job.
+const selectedIds = ref<Set<number>>(new Set())
+const bulkJob = ref<BulkCheckJob | null>(null)
+const bulkBusy = ref(false)
+const bulkError = ref('')
+let bulkTimer: ReturnType<typeof setTimeout> | undefined
+let bulkPolling = false
+
+const bulkStage = computed(() => canManageServices.value && stage.value === 'proposed')
+const proposedRows = computed(() =>
+  allServices.value.filter(
+    (service) => service.active && service.status === 'proposed' && service.kind === 'status_page',
+  ),
+)
+const selectableIds = computed(() => new Set(proposedRows.value.map((service) => service.id)))
+const selectableOnPage = computed(() =>
+  paged.value.map((service) => service.id).filter((id) => selectableIds.value.has(id)),
+)
+const selectedCount = computed(
+  () => [...selectedIds.value].filter((id) => selectableIds.value.has(id)).length,
+)
+const allPageSelected = computed(
+  () =>
+    selectableOnPage.value.length > 0 &&
+    selectableOnPage.value.every((id) => selectedIds.value.has(id)),
+)
+const somePageSelected = computed(
+  () =>
+    selectableOnPage.value.some((id) => selectedIds.value.has(id)) && !allPageSelected.value,
+)
+const bulkRunning = computed(() => bulkJob.value?.status === 'running')
+const bulkProgress = computed(() => {
+  const job = bulkJob.value
+  if (!job || job.total <= 0) return 0
+  return Math.min(100, Math.round((job.processed / job.total) * 100))
+})
+const bulkPublished = computed(
+  () => (bulkJob.value?.items ?? []).filter((item) => item.outcome === 'published'),
+)
+const bulkItemsById = computed(() => {
+  const map = new Map<number, BulkCheckItem>()
+  for (const item of bulkJob.value?.items ?? []) map.set(item.serviceId, item)
+  return map
+})
+
+function normalizeJob(job: BulkCheckJob): BulkCheckJob {
+  return { ...job, items: job.items ?? [] }
+}
+
+function toggleSelected(id: number) {
+  const next = new Set(selectedIds.value)
+  if (next.has(id)) next.delete(id)
+  else next.add(id)
+  selectedIds.value = next
+}
+
+function togglePageSelection() {
+  if (bulkRunning.value) return
+  const next = new Set(selectedIds.value)
+  if (allPageSelected.value) {
+    for (const id of selectableOnPage.value) next.delete(id)
+  } else {
+    for (const id of selectableOnPage.value) next.add(id)
+  }
+  selectedIds.value = next
+}
+
+function selectAllProposed() {
+  if (bulkRunning.value) return
+  selectedIds.value = new Set(proposedRows.value.map((service) => service.id))
+}
+
+function clearSelection() {
+  selectedIds.value = new Set()
+}
+
+function pruneSelection() {
+  const next = new Set([...selectedIds.value].filter((id) => selectableIds.value.has(id)))
+  if (next.size !== selectedIds.value.size) selectedIds.value = next
+}
+
+function stopBulkPoll() {
+  clearTimeout(bulkTimer)
+  bulkTimer = undefined
+}
+
+function scheduleBulkPoll(delay = 700) {
+  stopBulkPoll()
+  bulkTimer = setTimeout(() => void pollBulkJob(), delay)
+}
+
+async function pollBulkJob() {
+  const job = bulkJob.value
+  if (!job || bulkPolling) return
+  bulkPolling = true
+
+  try {
+    const res = await $fetch<{ job: BulkCheckJob }>(
+      `/api/v1/staff/services/bulk-check/${job.id}`,
+    )
+    const next = normalizeJob(res.job)
+    bulkJob.value = next
+    if (next.status === 'running') {
+      scheduleBulkPoll()
+      return
+    }
+    stopBulkPoll()
+    selectedIds.value = new Set()
+    await refresh()
+    pruneSelection()
+  } catch (err) {
+    bulkError.value = apiError(err, 'Could not read the bulk check progress.')
+    scheduleBulkPoll(1500)
+  } finally {
+    bulkPolling = false
+  }
+}
+
+async function startBulkCheck() {
+  const ids = [...selectedIds.value].filter((id) => selectableIds.value.has(id))
+  if (!ids.length || bulkRunning.value || bulkBusy.value) return
+
+  bulkBusy.value = true
+  bulkError.value = ''
+  actionError.value = ''
+  actionNotice.value = ''
+
+  try {
+    const res = await $fetch<{ job: BulkCheckJob }>('/api/v1/staff/services/bulk-check', {
+      method: 'POST',
+      body: { ids },
+    })
+    bulkJob.value = normalizeJob(res.job)
+    if (bulkJob.value.status === 'running') scheduleBulkPoll(300)
+    else await pollBulkJob()
+  } catch (err) {
+    // Another staff member may have started a job first. Attaching to that job
+    // is more useful than showing the conflict as an error.
+    const existing = (err as { data?: { job?: BulkCheckJob } })?.data?.job
+    if (existing) {
+      bulkJob.value = normalizeJob(existing)
+      if (bulkJob.value.status === 'running') scheduleBulkPoll(300)
+    } else {
+      bulkError.value = apiError(err, 'Could not start the bulk check.')
+    }
+  } finally {
+    bulkBusy.value = false
+  }
+}
+
+function bulkRowItem(service: AdminService): BulkCheckItem | undefined {
+  return bulkStage.value ? bulkItemsById.value.get(service.id) : undefined
+}
+
+function bulkRowClass(outcome: BulkCheckItem['outcome'] | undefined): string {
+  switch (outcome) {
+    case 'published':
+      return 'badge-success'
+    case 'unmatched':
+      return 'badge-warning'
+    case 'failed':
+      return 'badge-error'
+    case 'skipped':
+      return 'badge-secondary'
+    default:
+      return 'badge-primary'
+  }
+}
+
+function bulkRowLabel(outcome: BulkCheckItem['outcome'] | undefined): string {
+  switch (outcome) {
+    case 'published':
+      return 'Published'
+    case 'unmatched':
+      return 'No match'
+    case 'failed':
+      return 'Failed'
+    case 'skipped':
+      return 'Skipped'
+    default:
+      return 'Checking'
+  }
+}
+
+watch(stage, (value) => {
+  if (value !== 'proposed') clearSelection()
+})
+
+// A job's results belong to the rows it was started for. Leaving the proposed
+// tab clears the banner so its published links do not follow the reader around.
+watch(stage, (value) => {
+  if (value !== 'proposed' && !bulkRunning.value) bulkJob.value = null
+})
+
+onMounted(async () => {
+  if (!canManageServices.value) return
+  try {
+    const res = await $fetch<{ job: BulkCheckJob | null }>(
+      '/api/v1/staff/services/bulk-check/active',
+    )
+    if (res.job) {
+      bulkJob.value = normalizeJob(res.job)
+      if (bulkJob.value.status === 'running') scheduleBulkPoll(500)
+    }
+  } catch {
+    // A failed lookup leaves the page usable; starting a new check still works.
+  }
+})
+
+onBeforeUnmount(stopBulkPoll)
 
 // The URL follows the page, so the view on screen is the one that can be linked
 // to. Only the search term is followed the other way, because a shared link is
@@ -717,6 +939,80 @@ async function onSaved() {
         {{ actionError }}
       </AlertBox>
 
+      <AlertBox v-if="bulkError" tone="error" title="Bulk check" class="mt-4">
+        {{ bulkError }}
+      </AlertBox>
+
+      <section
+        v-if="bulkStage && bulkJob"
+        class="mt-4 rounded-2xl border border-base-300 bg-base-100 p-4 shadow-sm sm:p-5"
+        role="status"
+        aria-live="polite"
+        aria-label="Bulk check progress"
+      >
+        <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+          <div class="min-w-0">
+            <h2 class="flex items-center gap-2 text-sm font-bold tracking-tight">
+              <span
+                v-if="bulkRunning"
+                class="loading loading-spinner loading-xs text-primary"
+                aria-hidden="true"
+              />
+              <AppIcon v-else name="check" class="size-4 text-success" />
+              <template v-if="bulkRunning">Checking proposed services</template>
+              <template v-else-if="bulkJob.status === 'completed'">Bulk check finished</template>
+              <template v-else>Bulk check interrupted</template>
+            </h2>
+            <p class="mt-1 text-xs leading-relaxed text-base-content/55">
+              {{ bulkJob.processed }} / {{ bulkJob.total }} checked ·
+              {{ bulkJob.published }} published ·
+              {{ bulkJob.unmatched }} no match ·
+              {{ bulkJob.failed }} failed
+              <template v-if="bulkJob.skipped"> · {{ bulkJob.skipped }} skipped</template>
+            </p>
+            <p v-if="bulkJob.status === 'interrupted'" class="mt-1 text-xs text-warning">
+              The job stopped before every row was checked. Unpublished rows are still proposed and
+              can be checked again.
+            </p>
+          </div>
+          <span class="shrink-0 text-xs font-semibold tabular-nums text-base-content/55">
+            {{ bulkProgress }}%
+          </span>
+        </div>
+        <div
+          class="mt-3 h-2 overflow-hidden rounded-full bg-base-300/60"
+          role="progressbar"
+          aria-label="Bulk check progress"
+          aria-valuemin="0"
+          :aria-valuemax="bulkJob.total"
+          :aria-valuenow="bulkJob.processed"
+        >
+          <div
+            class="h-full rounded-full bg-primary transition-[width] duration-300"
+            :style="{ width: `${bulkProgress}%` }"
+          />
+        </div>
+        <div v-if="bulkPublished.length" class="mt-3">
+          <p class="text-[11px] font-semibold tracking-wide text-base-content/45 uppercase">
+            Published profiles
+          </p>
+          <div class="mt-1.5 flex flex-wrap gap-1.5">
+            <NuxtLink
+              v-for="item in bulkPublished"
+              :key="item.serviceId"
+              :to="`/${item.slug}`"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="inline-flex items-center gap-1 rounded-lg bg-success/10 px-2.5 py-1 text-xs font-semibold text-success hover:bg-success/15 hover:underline"
+              :title="`Open /${item.slug} in a new tab`"
+            >
+              {{ item.name }}
+              <AppIcon name="external" class="size-3 shrink-0" />
+            </NuxtLink>
+          </div>
+        </div>
+      </section>
+
       <section
         class="relative mt-6 rounded-2xl border border-base-300 bg-base-100 shadow-sm"
         aria-label="Service filters"
@@ -862,6 +1158,62 @@ async function onSaved() {
           </p>
         </div>
 
+        <div
+          v-if="bulkStage && (proposedRows.length || bulkJob)"
+          class="flex flex-col gap-3 border-b border-base-300/70 bg-base-200/35 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-5"
+          role="region"
+          aria-label="Bulk check proposed services"
+        >
+          <div class="flex flex-wrap items-center gap-2 text-xs text-base-content/60">
+            <template v-if="selectedCount">
+              <span class="font-semibold text-base-content">{{ selectedCount }} selected</span>
+              <span class="text-base-content/35" aria-hidden="true">·</span>
+              <span>Only proposed services are checked.</span>
+            </template>
+            <span v-else-if="!bulkJob">
+              Select proposed services to check their pages and publish the matches.
+            </span>
+            <span v-else class="font-medium text-base-content/60">
+              Checked rows update below; published services move to Published.
+            </span>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button
+              v-if="selectedCount > 0 && selectedCount < proposedRows.length"
+              type="button"
+              class="btn btn-text btn-xs h-8 px-2 text-xs font-semibold text-primary"
+              :disabled="bulkRunning"
+              @click="selectAllProposed"
+            >
+              Select all {{ proposedRows.length }} proposed
+            </button>
+            <button
+              v-if="selectedCount > 0"
+              type="button"
+              class="btn btn-text btn-xs h-8 px-2 text-xs font-semibold text-base-content/60"
+              :disabled="bulkRunning"
+              @click="clearSelection"
+            >
+              Clear selection
+            </button>
+            <button
+              type="button"
+              class="btn btn-primary btn-sm h-9 gap-1.5"
+              :disabled="!selectedCount || bulkRunning || bulkBusy"
+              :title="
+                selectedCount
+                  ? `Run profile detection for ${selectedCount} selected proposed services`
+                  : 'Select at least one proposed service first'
+              "
+              @click="startBulkCheck"
+            >
+              <span v-if="bulkRunning || bulkBusy" class="loading loading-spinner loading-xs" />
+              <AppIcon v-else name="zap" class="size-3.5" />
+              Check
+            </button>
+          </div>
+        </div>
+
         <div v-if="pending && !allServices.length" class="flex justify-center py-16">
           <span class="loading loading-spinner" />
         </div>
@@ -895,7 +1247,18 @@ async function onSaved() {
           <table class="admin-table w-full text-left">
             <thead>
               <tr>
-                <th scope="col" class="min-w-[15rem]" :aria-sort="sortState('name')">
+                <th v-if="bulkStage" scope="col" class="bulk-check-col w-10 pr-0">
+                  <input
+                    type="checkbox"
+                    class="checkbox checkbox-sm"
+                    :checked="allPageSelected"
+                    :indeterminate.prop="somePageSelected"
+                    :disabled="bulkRunning || !selectableOnPage.length"
+                    aria-label="Select all proposed services on this page"
+                    @change="togglePageSelection"
+                  />
+                </th>
+                <th scope="col" class="service-col min-w-[15rem]" :aria-sort="sortState('name')">
                   <button
                     type="button"
                     class="inline-flex items-center gap-1.5 font-bold tracking-[0.04em] text-base-content/50 uppercase hover:text-primary"
@@ -922,6 +1285,20 @@ async function onSaved() {
                     Profile <span class="sort-indicator" aria-hidden="true">{{ sortArrow('profile') }}</span>
                   </button>
                 </th>
+                <th
+                  scope="col"
+                  class="hidden min-w-[7rem] whitespace-nowrap md:table-cell"
+                  :aria-sort="sortState('detected')"
+                >
+                  <button
+                    type="button"
+                    class="inline-flex items-center gap-1.5 font-bold tracking-[0.04em] text-base-content/50 uppercase hover:text-primary"
+                    @click="sortBy('detected')"
+                  >
+                    Last detect
+                    <span class="sort-indicator" aria-hidden="true">{{ sortArrow('detected') }}</span>
+                  </button>
+                </th>
                 <th scope="col" class="hidden min-w-[6rem] md:table-cell" :aria-sort="sortState('updated')">
                   <button
                     type="button"
@@ -937,7 +1314,17 @@ async function onSaved() {
             </thead>
             <tbody class="divide-y divide-base-300/55">
               <tr v-for="s in paged" :key="s.slug">
-                <td>
+                <td v-if="bulkStage" class="bulk-check-col w-10 pr-0">
+                  <input
+                    type="checkbox"
+                    class="checkbox checkbox-sm"
+                    :checked="selectedIds.has(s.id)"
+                    :disabled="bulkRunning || !selectableIds.has(s.id)"
+                    :aria-label="`Select ${serviceDisplayName(s)} for bulk check`"
+                    @change="toggleSelected(s.id)"
+                  />
+                </td>
+                <td class="service-col">
                   <div class="min-w-0">
                     <NuxtLink
                       :to="detailLink(s)"
@@ -963,6 +1350,19 @@ async function onSaved() {
                       <span v-if="s.pinned" class="badge badge-primary badge-xs gap-1">
                         <AppIcon name="pin" class="size-2.5" />
                         Pinned
+                      </span>
+                      <span
+                        v-if="bulkRowItem(s)"
+                        class="badge badge-soft badge-xs gap-1"
+                        :class="bulkRowClass(bulkRowItem(s)?.outcome)"
+                        :title="bulkRowItem(s)?.error || ''"
+                      >
+                        <span
+                          v-if="bulkRowItem(s)?.outcome === 'pending'"
+                          class="loading loading-spinner loading-[10px]"
+                          aria-hidden="true"
+                        />
+                        {{ bulkRowLabel(bulkRowItem(s)?.outcome) }}
                       </span>
                       <span
                         v-if="s.ownerId && canManageServices"
@@ -1010,6 +1410,12 @@ async function onSaved() {
                   <span v-else class="font-mono text-[11px] text-base-content/55">
                     {{ s.profile || 'none' }}
                   </span>
+                </td>
+                <td class="hidden whitespace-nowrap text-xs text-base-content/55 md:table-cell">
+                  <span v-if="s.lastDetectedAt" :title="formatLocal(s.lastDetectedAt)">
+                    <LiveAgo :at="s.lastDetectedAt" />
+                  </span>
+                  <span v-else class="text-base-content/35" aria-label="Never detected">—</span>
                 </td>
                 <td class="hidden whitespace-nowrap text-xs text-base-content/55 md:table-cell">
                   <span :title="formatLocal(s.updatedAt)"><LiveAgo :at="s.updatedAt" /></span>

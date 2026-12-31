@@ -304,12 +304,41 @@ export interface AdminService {
   ownerName?: string
   ownerEmail?: string
   lastPolledAt?: string | null
+  lastDetectedAt?: string | null
   nextPollAt?: string | null
   createdAt: string
   updatedAt: string
   components: number
   hasHistory: boolean
   monitorComponents: MonitorComponent[]
+}
+
+export type BulkCheckOutcome = 'pending' | 'published' | 'unmatched' | 'failed' | 'skipped'
+
+export interface BulkCheckItem {
+  serviceId: number
+  slug: string
+  name: string
+  outcome: BulkCheckOutcome
+  profile?: string
+  error?: string
+  lastDetectedAt?: string | null
+}
+
+export interface BulkCheckJob {
+  id: number
+  status: 'running' | 'completed' | 'interrupted'
+  createdBy?: number
+  total: number
+  processed: number
+  published: number
+  unmatched: number
+  failed: number
+  skipped: number
+  createdAt: string
+  updatedAt: string
+  finishedAt?: string | null
+  items: BulkCheckItem[]
 }
 
 export type Visibility = 'public' | 'private'

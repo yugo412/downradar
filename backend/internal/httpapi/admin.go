@@ -415,7 +415,11 @@ func (h *handlers) pollLog(w http.ResponseWriter, r *http.Request) {
 // inside the server's write timeout, and it belongs here rather than with the
 // callers because every path that reads a page is bounded the same way.
 func (h *handlers) detectPage(r *http.Request, name, pageURL string) (detect.Match, error) {
-	ctx, cancel := context.WithTimeout(r.Context(), detectionBudget)
+	budget := h.detectionTimeout
+	if budget <= 0 {
+		budget = detectionBudget
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), budget)
 	defer cancel()
 
 	return h.detector.Detect(ctx, name, pageURL)
@@ -470,6 +474,9 @@ func (h *handlers) retryDetection(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		var noMatch *detect.NoMatch
 		if !errors.As(err, &noMatch) {
+			if markErr := h.store.MarkLastDetected(r.Context(), current.ID); markErr != nil {
+				h.log.Warn("could not record the last detection time", "slug", current.Slug, "error", markErr)
+			}
 			h.log.Error("profile detection failed", "slug", current.Slug, "error", err)
 			writeJSON(w, http.StatusBadGateway, map[string]string{
 				"error": "The page could not be checked, try again in a moment",
@@ -492,6 +499,9 @@ func (h *handlers) retryDetection(w http.ResponseWriter, r *http.Request) {
 
 	profile, ok := h.catalog.Profiles[match.Profile]
 	if !ok {
+		if markErr := h.store.MarkLastDetected(r.Context(), current.ID); markErr != nil {
+			h.log.Warn("could not record the last detection time", "slug", current.Slug, "error", markErr)
+		}
 		h.log.Error("detected a profile that is not declared", "slug", current.Slug, "profile", match.Profile)
 		writeJSON(w, http.StatusBadGateway, map[string]string{
 			"error": "The profile that matched is not available",
