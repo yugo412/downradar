@@ -270,3 +270,16 @@ export function statusCounts<T>(
     .map(([status, count]) => ({ status, count }))
     .sort((a, b) => severity(b.status) - severity(a.status) || a.status.localeCompare(b.status))
 }
+
+// A span of observed seconds in the compact style the history bars use:
+// 45m, 1h 20m, 23h. A day slot is never more than 24h.
+export function formatSpanSeconds(seconds: number): string {
+  const total = Math.max(0, Math.round(seconds))
+  if (total < 60) return `${total}s`
+  const minutes = Math.floor(total / 60)
+  if (minutes < 60) return `${minutes}m`
+  const hours = Math.floor(minutes / 60)
+  const rest = minutes % 60
+  if (!rest) return `${hours}h`
+  return `${hours}h ${rest}m`
+}

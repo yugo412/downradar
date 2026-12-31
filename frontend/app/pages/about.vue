@@ -139,6 +139,13 @@ useSeoMeta({
             components and incidents underneath it.
           </p>
           <p class="mt-3 text-sm leading-relaxed text-base-content/60">
+            Daily status history is built from those recorded observations in UTC days. A day's bar
+            shows how much tracked time was in each status, and today's bar stops at the time tracked
+            so far. Gaps without a successful check are left untracked rather than credited as
+            online, and older backfilled days are an observed approximation, not vendor-reported
+            uptime or an SLA.
+          </p>
+          <p class="mt-3 text-sm leading-relaxed text-base-content/60">
             Polling can be paused for a service, such as while its source is being fixed. Its page
             then keeps the last known state and says that it may be out of date until staff resume it.
           </p>

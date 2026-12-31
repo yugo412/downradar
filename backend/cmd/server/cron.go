@@ -9,6 +9,7 @@ import (
 	"github.com/go-co-op/gocron/v2"
 
 	"downradar.info/backend/internal/config"
+	"downradar.info/backend/internal/live"
 	"downradar.info/backend/internal/store"
 )
 
@@ -28,12 +29,18 @@ type cronJob struct {
 }
 
 // cronJobs is the single list of scheduled maintenance work.
-func cronJobs(ctx context.Context, st *store.Store, cfg config.Config, log *slog.Logger) []cronJob {
+func cronJobs(ctx context.Context, st *store.Store, cfg config.Config, log *slog.Logger, hub *live.Hub) []cronJob {
 	jobs := []cronJob{
 		{
 			name:     "session-cleanup",
 			schedule: gocron.DurationJob(6 * time.Hour),
 			task:     func() { cleanExpiredSessionsAndTokens(ctx, st, log) },
+		},
+		{
+			name:     "status-rollup-closer",
+			schedule: gocron.DurationJob(time.Minute),
+			task:     func() { closeStatusRollups(ctx, st, log, hub) },
+			options:  []gocron.JobOption{gocron.WithStartAt(gocron.WithStartImmediately())},
 		},
 	}
 
@@ -62,14 +69,14 @@ func cronJobs(ctx context.Context, st *store.Store, cfg config.Config, log *slog
 
 // runCron starts one scheduler for every job in cronJobs and stops it when the
 // server shuts down. gocron owns the schedules; the jobs only do the work.
-func runCron(ctx context.Context, st *store.Store, cfg config.Config, log *slog.Logger) {
+func runCron(ctx context.Context, st *store.Store, cfg config.Config, log *slog.Logger, hub *live.Hub) {
 	scheduler, err := gocron.NewScheduler(gocron.WithLocation(time.UTC))
 	if err != nil {
 		log.Error("cron scheduler failed", "error", err)
 		return
 	}
 
-	for _, job := range cronJobs(ctx, st, cfg, log) {
+	for _, job := range cronJobs(ctx, st, cfg, log, hub) {
 		options := append([]gocron.JobOption{
 			gocron.WithName(job.name),
 			gocron.WithSingletonMode(gocron.LimitModeReschedule),
@@ -134,5 +141,25 @@ func cleanPollRuns(ctx context.Context, st *store.Store, age time.Duration, log 
 	}
 	if removed > 0 {
 		log.Info("poll run cleanup", "removed", removed, "retention", age.String())
+	}
+}
+
+func closeStatusRollups(ctx context.Context, st *store.Store, log *slog.Logger, hub *live.Hub) {
+	updated, err := st.CloseStatusRollups(ctx, time.Now().UTC())
+	if err != nil {
+		if ctx.Err() == nil {
+			log.Error("status rollup closer failed", "error", err)
+		}
+		return
+	}
+	if len(updated) == 0 {
+		return
+	}
+	log.Debug("status rollups closed", "services", len(updated))
+	// The closer extends today's partial bar without a new status event, so
+	// open pages are told the rollup moved. Only a generic public signal
+	// travels; private service slugs never reach the public feed.
+	if hub != nil {
+		hub.Publish(live.Event{Type: "status-history"})
 	}
 }

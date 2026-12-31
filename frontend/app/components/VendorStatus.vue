@@ -1,9 +1,12 @@
 <script setup lang="ts">
 import type {
-  ComponentHistory,
   ComponentStatus,
   ComponentStatusDay,
   GroupDetail,
+  StatusHistoryDay,
+  StatusHistoryPayload,
+  StatusHistorySeries,
+  StatusSeconds,
   Vendor,
   VendorDetail,
 } from '~/types/api'
@@ -235,7 +238,7 @@ const pollMinutes = computed(() =>
 )
 
 const infoNote = computed(() => {
-  const history = 'Component history covers the last 60 days; no private telemetry is collected.'
+  const history = 'Status history covers the last 60 days in UTC; no private telemetry is collected.'
   if (isMonitor.value) {
     const paused = props.vendor.paused ? ' Checks are currently paused.' : ''
     return `DownRadar runs this monitor's HTTP checks every ${pollMinutes.value} min by default; the interval can be changed per service or profile.${paused} ${history}`
@@ -304,29 +307,16 @@ async function loadPastComponents() {
   }
 }
 
-// The 60-day bar sits inline on every row, so the page asks once for all
-// visible components' histories instead of once per row.
-const historyByComponent = ref<Record<string, ComponentHistory>>({})
-const historyLoadingBars = ref(false)
-const historyError = ref('')
-let historyRequest = 0
-let historyMounted = false
-
-// Same colours as the state badges, with the unknown state kept grey as its
-// badge is, and a day with no recorded state faded out.
-const HISTORY_BAR_CLASS: Record<string, string> = {
-  ok: 'u-ok',
-  maintenance: 'u-maint',
-  degraded: 'u-warn',
-  partial: 'u-warn',
-  major: 'u-bad',
-  unknown: 'u-none',
-  '': 'u-none',
-}
-
-function historyBarClass(status: string): string {
-  return HISTORY_BAR_CLASS[status] ?? 'u-none'
-}
+// The service history card and every component strip come from one
+// status-history read: 60 UTC days ending on the selected date, with the
+// service chart showing the most recent 30.
+const STATUS_HISTORY_DAYS = 60
+const SERVICE_HISTORY_DAYS = 30
+const statusHistory = ref<StatusHistoryPayload | null>(null)
+const statusHistoryLoading = ref(false)
+const statusHistoryError = ref('')
+let statusHistoryRequest = 0
+let statusHistoryMounted = false
 
 function statusDot(status: string): string {
   switch (status) {
@@ -344,108 +334,159 @@ function statusDot(status: string): string {
   }
 }
 
-function dayLabel(day: string): string {
-  const parsed = new Date(`${day}T00:00:00Z`)
-  if (Number.isNaN(parsed.getTime())) return day
-  return parsed.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' })
+function emptyHistoryDays(count: number): StatusHistoryDay[] {
+  return Array.from({ length: count }, () => ({
+    date: '',
+    seconds: { ok: 0, degraded: 0, partial: 0, major: 0, maintenance: 0, unknown: 0 },
+    trackedSeconds: 0,
+    daySeconds: 86400,
+    complete: true,
+    worst: '',
+  }))
 }
 
-function historyAria(name: string, history: ComponentHistory | null): string {
-  if (!history) return `Status history of ${name}`
-  const days = history.days
-  if (!days.length) return `Status history of ${name}`
-  const first = days[0]!.date
-  const last = days[days.length - 1]!.date
-  return `Status history of ${name} from ${dayLabel(first)} to ${dayLabel(last)}`
+const emptyComponentDays = computed(() => emptyHistoryDays(STATUS_HISTORY_DAYS))
+
+function componentHistoryDays(sourceId: string): StatusHistoryDay[] {
+  const component = statusHistory.value?.components.find((c) => c.sourceId === sourceId)
+  return component?.days ?? emptyComponentDays.value
 }
 
-type HistoryBucket = { key: string; status: string; label: string }
+function dayIsTracked(day: StatusHistoryDay): boolean {
+  return day.trackedSeconds > 0 || (Boolean(day.approximate) && Boolean(day.worst))
+}
 
-// The preview draws one block per recorded day, so a 60-day history shows
-// sixty bars; a longer history is still folded into sixty blocks.
-const HISTORY_BUCKET_COUNT = 60
-
-function bucketsOf(history: ComponentHistory): HistoryBucket[] {
-  const days = history.days
-  if (!days.length) return []
-  const size = Math.max(1, Math.ceil(days.length / HISTORY_BUCKET_COUNT))
-  const buckets: HistoryBucket[] = []
-  for (let start = 0; start < days.length; start += size) {
-    const chunk = days.slice(start, start + size)
-    let status = ''
-    for (const day of chunk) {
-      if (day.status && (!status || severity(day.status) > severity(status))) {
-        status = day.status
-      }
-    }
-    const first = chunk[0]!.date
-    const last = chunk[chunk.length - 1]!.date
-    const range = first === last ? dayLabel(first) : `${dayLabel(first)} to ${dayLabel(last)}`
-    const label = status ? statusMeta(status).label : 'No data'
-    buckets.push({ key: first, status, label: `${range} · ${label}` })
+const serviceHistorySeries = computed<StatusHistorySeries | null>(() => {
+  const series = statusHistory.value?.service
+  if (!series) return null
+  const days = series.days.slice(-SERVICE_HISTORY_DAYS)
+  const trackedDays = days.filter(dayIsTracked).length
+  const firstTracked = days.find(dayIsTracked)?.date ?? ''
+  return {
+    days,
+    coverage: { trackedDays, totalDays: days.length, firstTracked },
   }
-  return buckets
-}
-
-const historyBuckets = computed<Record<string, HistoryBucket[]>>(() => {
-  const out: Record<string, HistoryBucket[]> = {}
-  for (const [sourceId, history] of Object.entries(historyByComponent.value)) {
-    out[sourceId] = bucketsOf(history)
-  }
-  return out
 })
 
-const emptyBar = computed<HistoryBucket[]>(() =>
-  Array.from({ length: HISTORY_BUCKET_COUNT }, (_, index) => ({
-    key: `empty-${index}`,
-    status: '',
-    label: 'No history recorded yet',
-  })),
-)
+let statusHistoryInFlight = false
+let statusHistoryQueued = false
+let statusHistoryQueuedSilent = true
+let statusHistoryLiveTimer: ReturnType<typeof setTimeout> | undefined
+let statusHistoryFallbackTimer: ReturnType<typeof setInterval> | undefined
 
-function barFor(sourceId: string): HistoryBucket[] {
-  return historyBuckets.value[sourceId] ?? emptyBar.value
-}
-
-async function loadComponentHistories() {
-  const request = ++historyRequest
-  if (!components.value.length) {
-    historyByComponent.value = {}
-    historyError.value = ''
-    historyLoadingBars.value = false
+async function loadStatusHistory(options: { silent?: boolean } = {}) {
+  const silent = options.silent ?? Boolean(statusHistory.value)
+  if (statusHistoryInFlight) {
+    statusHistoryQueued = true
+    statusHistoryQueuedSilent = statusHistoryQueuedSilent && silent
     return
   }
-  historyLoadingBars.value = true
-  historyError.value = ''
+  statusHistoryInFlight = true
+  const request = ++statusHistoryRequest
+  if (!silent || !statusHistory.value) {
+    statusHistoryLoading.value = true
+    statusHistoryError.value = ''
+  }
   try {
-    const query: Record<string, string | number> = {
-      offset: currentOffset(),
-    }
+    const query: Record<string, string | number> = { days: STATUS_HISTORY_DAYS }
     if (viewingPast.value) query.end = historyDate.value
-    const answer = await $fetch<{ histories: ComponentHistory[] }>(
-      `/api/v1/vendors/${encodeURIComponent(props.vendor.slug)}/component-histories`,
-      { query },
+    const answer = await $fetch<StatusHistoryPayload>(
+      `/api/v1/vendors/${encodeURIComponent(props.vendor.slug)}/status-history`,
+      {
+        query,
+        cache: 'no-store',
+        headers: { 'cache-control': 'no-cache' },
+      },
     )
-    if (request !== historyRequest) return
-    const map: Record<string, ComponentHistory> = {}
-    for (const history of answer.histories) map[history.sourceId] = history
-    historyByComponent.value = map
+    if (request === statusHistoryRequest) {
+      statusHistory.value = answer
+      statusHistoryError.value = ''
+    }
   } catch (err) {
-    if (request !== historyRequest) return
-    historyByComponent.value = {}
-    historyError.value = apiError(err, 'Could not read the component history.')
+    if (request === statusHistoryRequest && (!silent || !statusHistory.value)) {
+      statusHistoryError.value = apiError(err, 'Could not read the status history.')
+    }
   } finally {
-    if (request === historyRequest) historyLoadingBars.value = false
+    if (request === statusHistoryRequest) statusHistoryLoading.value = false
+    statusHistoryInFlight = false
+    if (statusHistoryQueued) {
+      const nextSilent = statusHistoryQueuedSilent
+      statusHistoryQueued = false
+      statusHistoryQueuedSilent = true
+      void loadStatusHistory({ silent: nextSilent })
+    }
   }
 }
 
-onMounted(() => {
-  historyMounted = true
-  void loadComponentHistories()
+function retryStatusHistory() {
+  void loadStatusHistory({ silent: false })
+}
+
+// Live updates over the existing public /live socket. A vendor poll carries the
+// rollup written in the same transaction, and the rollup closer publishes a
+// generic status-history tick as today's bar grows; bursts are debounced into
+// one silent read so the bars never flash a loading skeleton.
+function scheduleStatusHistoryLiveRefresh(delay = 650) {
+  if (viewingPast.value) return
+  clearTimeout(statusHistoryLiveTimer)
+  statusHistoryLiveTimer = setTimeout(() => {
+    statusHistoryLiveTimer = undefined
+    if (statusHistoryMounted) void loadStatusHistory({ silent: true })
+  }, delay)
+}
+
+const { unavailable: statusHistoryLiveUnavailable } = useLiveFeed((event) => {
+  if (event.type === 'vendor' && event.slug === props.vendor.slug) {
+    scheduleStatusHistoryLiveRefresh()
+    return
+  }
+  if (event.type === 'status-history' && (!event.slug || event.slug === props.vendor.slug)) {
+    scheduleStatusHistoryLiveRefresh()
+    return
+  }
+  if (event.type === 'resync') scheduleStatusHistoryLiveRefresh(200)
 })
 
-watch(components, () => {
-  if (historyMounted) void loadComponentHistories()
+// When the socket is down, a visible page catches up on focus/visibility and
+// on a quiet one-minute timer; the reconnect resync also refreshes it.
+function syncStatusHistoryFallback() {
+  clearInterval(statusHistoryFallbackTimer)
+  statusHistoryFallbackTimer = undefined
+  if (!statusHistoryMounted || viewingPast.value) return
+  if (statusHistoryLiveUnavailable.value) {
+    statusHistoryFallbackTimer = setInterval(() => {
+      if (document.visibilityState === 'visible') void loadStatusHistory({ silent: true })
+    }, 60000)
+  }
+}
+
+function refreshStatusHistoryOnReturn() {
+  if (!statusHistoryMounted || viewingPast.value) return
+  if (document.visibilityState !== 'visible') return
+  void loadStatusHistory({ silent: true })
+}
+
+function onStatusHistoryVisibility() {
+  if (document.visibilityState === 'visible') refreshStatusHistoryOnReturn()
+}
+
+watch(statusHistoryLiveUnavailable, syncStatusHistoryFallback)
+watch(viewingPast, syncStatusHistoryFallback)
+
+onMounted(() => {
+  statusHistoryMounted = true
+  document.addEventListener('visibilitychange', onStatusHistoryVisibility)
+  window.addEventListener('focus', refreshStatusHistoryOnReturn)
+  syncStatusHistoryFallback()
+  void loadStatusHistory({ silent: false })
+})
+
+onBeforeUnmount(() => {
+  statusHistoryMounted = false
+  document.removeEventListener('visibilitychange', onStatusHistoryVisibility)
+  window.removeEventListener('focus', refreshStatusHistoryOnReturn)
+  clearTimeout(statusHistoryLiveTimer)
+  clearInterval(statusHistoryFallbackTimer)
 })
 
 function syncDateQuery(date: string) {
@@ -462,6 +503,9 @@ async function applyDate(date: string) {
   pastComponents.value = null
   historyDateError.value = ''
   pastRequest++
+  if (statusHistoryMounted) {
+    void loadStatusHistory({ silent: Boolean(statusHistory.value) })
+  }
   if (viewingPast.value) {
     await loadPastComponents()
   } else {
@@ -505,8 +549,9 @@ watch(
 watch(
   () => props.vendor.slug,
   () => {
-    historyByComponent.value = {}
-    historyError.value = ''
+    statusHistory.value = null
+    statusHistoryError.value = ''
+    statusHistoryRequest++
     // A different service starts live unless its own URL carries a valid date.
     const nextDate = requestedHistoryDate(route.query.date)
     historyDate.value = nextDate
@@ -520,6 +565,7 @@ watch(
     }
     void loadAdminComponents()
     if (nextDate) void loadPastComponents()
+    if (statusHistoryMounted) void loadStatusHistory()
   },
 )
 
@@ -561,6 +607,7 @@ async function setComponentHidden(component: ComponentStatus, hidden: boolean) {
     } else {
       await loadAdminComponents()
     }
+    void loadStatusHistory({ silent: true })
   } catch (err) {
     hideError.value = apiError(err, 'Could not change what the page shows.')
   } finally {
@@ -839,6 +886,16 @@ function eventIcon(status: string): string {
 
         <!-- Components -->
         <div v-if="tab === 'components'" role="tabpanel">
+          <div class="border-b border-base-300/70 px-4 py-4 sm:px-5">
+            <StatusHistoryCard
+              :series="serviceHistorySeries"
+              :today="statusHistory?.today ?? ''"
+              :loading="statusHistoryLoading"
+              :error="statusHistoryError"
+              :days="SERVICE_HISTORY_DAYS"
+              @retry="retryStatusHistory"
+            />
+          </div>
           <div
             v-if="components.length"
             class="border-b border-base-300/70 px-4 py-4 sm:px-5"
@@ -988,8 +1045,8 @@ function eventIcon(status: string): string {
           <p v-if="hideError" role="alert" class="px-4 pt-3 text-sm text-error sm:px-5">
             {{ hideError }}
           </p>
-          <p v-if="historyError" class="px-4 pt-3 text-xs text-base-content/45 sm:px-5">
-            {{ historyError }}
+          <p v-if="statusHistoryError" class="px-4 pt-3 text-xs text-base-content/45 sm:px-5">
+            {{ statusHistoryError }}
           </p>
 
           <div v-if="historyLoading" class="flex justify-center py-10">
@@ -1169,19 +1226,11 @@ function eventIcon(status: string): string {
                         </td>
                         <td class="hidden md:table-cell">
                           <div class="uptime-cell">
-                            <div
-                              class="uptime-bar uptime-mini"
-                              role="img"
-                              :aria-label="historyAria(c.name, historyByComponent[c.sourceId] ?? null)"
-                              :aria-busy="historyLoadingBars ? 'true' : undefined"
-                            >
-                              <span
-                                v-for="bucket in barFor(c.sourceId)"
-                                :key="bucket.key"
-                                :class="historyBarClass(bucket.status)"
-                                :title="bucket.label"
-                              />
-                            </div>
+                            <StatusHistoryStrip
+                              :days="componentHistoryDays(c.sourceId)"
+                              :name="c.name"
+                              :loading="statusHistoryLoading"
+                            />
                           </div>
                         </td>
                       </tr>
@@ -1194,26 +1243,18 @@ function eventIcon(status: string): string {
                       >
                         <td colspan="2">
                           <p class="text-[10px] font-bold uppercase tracking-[0.08em] text-base-content/40">
-                            60-day history
+                            60-day history · UTC
                           </p>
-                          <div
-                            class="uptime-cell history-inline mt-1"
-                            role="img"
-                            :aria-label="historyAria(c.name, historyByComponent[c.sourceId] ?? null)"
-                            :aria-busy="historyLoadingBars ? 'true' : undefined"
-                          >
-                            <div
-                              class="uptime-bar uptime-mini"
-                              :aria-busy="historyLoadingBars ? 'true' : undefined"
-                            >
-                              <span
-                                v-for="bucket in barFor(c.sourceId)"
-                                :key="bucket.key"
-                                :class="historyBarClass(bucket.status)"
-                                :title="bucket.label"
-                              />
-                            </div>
+                          <div class="mt-1">
+                            <StatusHistoryStrip
+                              :days="componentHistoryDays(c.sourceId)"
+                              :name="c.name"
+                              :loading="statusHistoryLoading"
+                            />
                           </div>
+                          <p class="mt-1 text-[10px] text-base-content/40">
+                            Swipe sideways to see all 60 days.
+                          </p>
                         </td>
                       </tr>
                       <tr
@@ -1223,26 +1264,18 @@ function eventIcon(status: string): string {
                       >
                         <td colspan="3">
                           <p class="text-[10px] font-bold uppercase tracking-[0.08em] text-base-content/40">
-                            60-day history
+                            60-day history · UTC
                           </p>
-                          <div
-                            class="uptime-cell history-inline mt-1"
-                            role="img"
-                            :aria-label="historyAria(c.name, historyByComponent[c.sourceId] ?? null)"
-                            :aria-busy="historyLoadingBars ? 'true' : undefined"
-                          >
-                            <div
-                              class="uptime-bar uptime-mini"
-                              :aria-busy="historyLoadingBars ? 'true' : undefined"
-                            >
-                              <span
-                                v-for="bucket in barFor(c.sourceId)"
-                                :key="bucket.key"
-                                :class="historyBarClass(bucket.status)"
-                                :title="bucket.label"
-                              />
-                            </div>
+                          <div class="mt-1">
+                            <StatusHistoryStrip
+                              :days="componentHistoryDays(c.sourceId)"
+                              :name="c.name"
+                              :loading="statusHistoryLoading"
+                            />
                           </div>
+                          <p class="mt-1 text-[10px] text-base-content/40">
+                            Swipe sideways to see all 60 days.
+                          </p>
                         </td>
                       </tr>
                     </template>
@@ -1342,8 +1375,8 @@ function eventIcon(status: string): string {
             <p class="text-sm font-semibold">Current state and recorded changes</p>
             <p class="mt-1 text-xs leading-relaxed text-base-content/50">
               DownRadar records each component's current state and its status-change events.
-              Aggregate uptime percentages and latency are not collected; a component's 60-day
-              history is read from its own recorded states in the Components tab.
+              Status history bars are time-weighted from those recorded observations in UTC,
+              not vendor-reported uptime; latency is not collected.
             </p>
           </div>
           <div class="mt-4 rounded-xl border border-base-300/70 p-4">
