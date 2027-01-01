@@ -29,6 +29,7 @@ var statuspageComponent = map[string]adapters.Health{
 	"degraded_performance": adapters.HealthDegraded,
 	"partial_outage":       adapters.HealthPartial,
 	"major_outage":         adapters.HealthMajor,
+	"full_outage":          adapters.HealthMajor,
 	"under_maintenance":    adapters.HealthMaintenance,
 }
 
