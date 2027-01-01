@@ -93,6 +93,9 @@ func TestHomeAPIReturnsBoundedIssuesAndAggregates(t *testing.T) {
 	if len(home.RecentIncidents) != 1 || home.RecentIncidents[0].Name != "Major incident" {
 		t.Errorf("recent incidents = %+v", home.RecentIncidents)
 	}
+	if len(home.RecentIncidents) == 1 && home.RecentIncidents[0].DegradedComponents != 2 {
+		t.Errorf("recent incident affected = %d, want 2", home.RecentIncidents[0].DegradedComponents)
+	}
 	body := rec.Body.String()
 	if strings.Contains(body, "componentsList") {
 		t.Error("home payload carries component lists")

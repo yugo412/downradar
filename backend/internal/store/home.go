@@ -3,7 +3,6 @@ package store
 import (
 	"context"
 	"fmt"
-	"net/url"
 	"sort"
 	"time"
 )
@@ -22,6 +21,7 @@ type HomeStats struct {
 
 type HomeIncident struct {
 	Key                string     `json:"key"`
+	ServiceID          int64      `json:"-"`
 	VendorSlug         string     `json:"vendorSlug"`
 	VendorName         string     `json:"vendorName"`
 	VendorRegion       string     `json:"vendorRegion"`
@@ -84,30 +84,14 @@ func (s *Store) Home(ctx context.Context, limit, offset int) (*Home, error) {
 		return nil, fmt.Errorf("home: stats: %w", err)
 	}
 
-	urlRows, err := s.pool.Query(ctx, `
-		select distinct coalesce(s.url, '')
+	if err := s.pool.QueryRow(ctx, `
+		select count(distinct nullif(split_part(split_part(s.url, '://', 2), '/', 1), ''))
 		from services s
 		where s.active and s.status = 'published' and s.visibility = 'public'
-		  and s.kind <> $1 and coalesce(s.url, '') <> ''`, ServiceKindMonitor)
-	if err != nil {
-		return nil, fmt.Errorf("home: provider urls: %w", err)
+		  and s.kind <> $1 and coalesce(s.url, '') <> ''`, ServiceKindMonitor,
+	).Scan(&home.Stats.ProviderCount); err != nil {
+		return nil, fmt.Errorf("home: provider count: %w", err)
 	}
-	hosts := map[string]bool{}
-	for urlRows.Next() {
-		var raw string
-		if err := urlRows.Scan(&raw); err != nil {
-			urlRows.Close()
-			return nil, fmt.Errorf("home: scan provider url: %w", err)
-		}
-		if parsed, err := url.Parse(raw); err == nil && parsed.Host != "" {
-			hosts[parsed.Host] = true
-		}
-	}
-	urlRows.Close()
-	if err := urlRows.Err(); err != nil {
-		return nil, fmt.Errorf("home: provider urls: %w", err)
-	}
-	home.Stats.ProviderCount = len(hosts)
 
 	summaryColumns := `
 		select s.slug,
@@ -170,12 +154,55 @@ func (s *Store) Home(ctx context.Context, limit, offset int) (*Home, error) {
 		home.Pinned = []VendorSummary{}
 	}
 
-	issueRows, err := s.pool.Query(ctx, summaryColumns+`
-		  and coalesce(ss.status, 'unknown') in ('degraded', 'partial', 'major')
-		order by case coalesce(ss.status, 'unknown')
+	issueRows, err := s.pool.Query(ctx, `
+		with page as (
+			select s.id, s.slug, s.name, coalesce(s.url, '') as url, coalesce(s.category, '') as category,
+			       coalesce(s.region, '') as region, coalesce(s.logo_url, '') as logo_url,
+			       s.aliases, s.kind, s.poll_interval_seconds, s.owner_id, s.group_id,
+			       s.pinned_at, s.last_polled_at,
+			       coalesce(ss.status, 'unknown') as status, ss.changed_at,
+			       coalesce(ss.status_source, 'vendor') as status_source,
+			       coalesce(ss.reported_status, '') as reported_status,
+			       coalesce(ss.derived_status, '') as derived_status,
+			       ss.source_updated_at
+			from services s
+			left join service_state ss on ss.service_id = s.id
+			where s.active and s.status = 'published' and s.visibility = 'public'
+			  and coalesce(ss.status, 'unknown') in ('degraded', 'partial', 'major')
+			order by case coalesce(ss.status, 'unknown')
+			           when 'major' then 3 when 'partial' then 2 when 'degraded' then 1 else 0 end desc,
+			         s.name
+			limit $2 offset $3
+		)
+		select p.slug, p.name, p.url, p.category, p.region, p.logo_url,
+		       p.status, p.changed_at, p.last_polled_at,
+		       coalesce(agg.total, 0), coalesce(agg.degraded, 0),
+		       p.pinned_at is not null,
+		       p.kind,
+		       case when p.kind = $1 then coalesce(u.name, '') else '' end,
+		       case when p.kind = $1 then p.poll_interval_seconds else 0 end,
+		       p.aliases,
+		       coalesce(g.slug, ''), coalesce(g.name, ''),
+		       p.status_source, p.reported_status, p.derived_status, p.source_updated_at,
+		       coalesce(agg.affected, 0), coalesce(agg.groups, '{}'), agg.latest_change
+		from page p
+		left join users u on u.id = p.owner_id
+		left join service_groups g on g.id = p.group_id
+		left join lateral (
+			select count(*) as total,
+			       count(*) filter (where cs.status <> 'ok') as degraded,
+			       count(*) filter (where cs.status in ('degraded', 'partial', 'major')) as affected,
+			       coalesce(array_remove(array_agg(distinct c.group_name) filter (
+			           where cs.status in ('degraded', 'partial', 'major')
+			             and coalesce(c.group_name, '') <> ''), null), '{}') as groups,
+			       max(cs.changed_at) as latest_change
+			from components c
+			join component_state cs on cs.component_id = c.id
+			where c.service_id = p.id and c.active and not c.hidden
+		) agg on true
+		order by case p.status
 		           when 'major' then 3 when 'partial' then 2 when 'degraded' then 1 else 0 end desc,
-		         s.name
-		limit $2 offset $3`, ServiceKindMonitor, limit, offset)
+		         p.name`, ServiceKindMonitor, limit, offset)
 	if err != nil {
 		return nil, fmt.Errorf("home: issues: %w", err)
 	}
@@ -189,49 +216,88 @@ func (s *Store) Home(ctx context.Context, limit, offset int) (*Home, error) {
 	}
 	home.IssueTotal = home.Stats.IssueCount
 
-	incRows, err := s.pool.Query(ctx, `
-		select s.slug, s.name, coalesce(s.region, ''), coalesce(s.category, ''),
+	baseIncidentQuery := `
+		select i.id, s.id, s.slug, s.name, coalesce(s.region, ''), coalesce(s.category, ''),
 		       coalesce(ss.status, 'unknown'), i.source_id, i.name, i.status,
-		       coalesce(i.impact, ''), i.started_at, i.resolved_at, coalesce(i.url, ''),
-		       coalesce(agg.affected, 0)
+		       coalesce(i.impact, ''), i.started_at, i.resolved_at, coalesce(i.url, '')
 		from incidents i
 		join services s on s.id = i.service_id
 		left join service_state ss on ss.service_id = s.id
-		left join lateral (
-			select count(*) as affected
+		where s.active and s.status = 'published' and s.visibility = 'public'
+		  and i.started_at is not null`
+	loadIncidents := func(where, order string, limit int) ([]HomeIncident, error) {
+		rows, err := s.pool.Query(ctx, baseIncidentQuery+" and "+where+" order by "+order+" limit $1", limit)
+		if err != nil {
+			return nil, err
+		}
+		defer rows.Close()
+		var out []HomeIncident
+		for rows.Next() {
+			var row HomeIncident
+			var incidentID int64
+			var sourceID string
+			if err := rows.Scan(
+				&incidentID, &row.ServiceID, &row.VendorSlug, &row.VendorName,
+				&row.VendorRegion, &row.VendorCategory, &row.VendorStatus,
+				&sourceID, &row.Name, &row.Status, &row.Impact,
+				&row.StartedAt, &row.ResolvedAt, &row.URL,
+			); err != nil {
+				return nil, err
+			}
+			row.Key = row.VendorSlug + "-" + sourceID
+			out = append(out, row)
+		}
+		return out, rows.Err()
+	}
+	openRows, err := loadIncidents("i.resolved_at is null", "i.started_at desc", 80)
+	if err != nil {
+		return nil, fmt.Errorf("home: open incidents: %w", err)
+	}
+	resolvedRows, err := loadIncidents("i.resolved_at is not null", "i.resolved_at desc", 80)
+	if err != nil {
+		return nil, fmt.Errorf("home: resolved incidents: %w", err)
+	}
+	raw := append(openRows, resolvedRows...)
+	picked := pickRecentIncidents(raw, 6)
+	ids := make([]int64, 0, len(picked))
+	seen := map[int64]bool{}
+	for _, row := range picked {
+		if !seen[row.ServiceID] {
+			seen[row.ServiceID] = true
+			ids = append(ids, row.ServiceID)
+		}
+	}
+	affected := map[int64]int{}
+	if len(ids) > 0 {
+		affRows, err := s.pool.Query(ctx, `
+			select c.service_id, count(*)
 			from components c
 			join component_state cs on cs.component_id = c.id
-			where c.service_id = s.id and c.active and not c.hidden
+			where c.service_id = any($1::bigint[])
+			  and c.active and not c.hidden
 			  and cs.status in ('degraded', 'partial', 'major')
-		) agg on true
-		where s.active and s.status = 'published' and s.visibility = 'public'
-		  and i.started_at is not null
-		order by (i.resolved_at is null) desc, coalesce(i.resolved_at, i.started_at) desc
-		limit 80`)
-	if err != nil {
-		return nil, fmt.Errorf("home: incidents: %w", err)
-	}
-	var raw []HomeIncident
-	for incRows.Next() {
-		var row HomeIncident
-		var sourceID string
-		if err := incRows.Scan(
-			&row.VendorSlug, &row.VendorName, &row.VendorRegion, &row.VendorCategory,
-			&row.VendorStatus, &sourceID, &row.Name, &row.Status,
-			&row.Impact, &row.StartedAt, &row.ResolvedAt, &row.URL,
-			&row.DegradedComponents,
-		); err != nil {
-			incRows.Close()
-			return nil, fmt.Errorf("home: scan incident: %w", err)
+			group by c.service_id`, ids)
+		if err != nil {
+			return nil, fmt.Errorf("home: incident affected counts: %w", err)
 		}
-		row.Key = row.VendorSlug + "-" + sourceID
-		raw = append(raw, row)
+		for affRows.Next() {
+			var id int64
+			var count int
+			if err := affRows.Scan(&id, &count); err != nil {
+				affRows.Close()
+				return nil, fmt.Errorf("home: scan incident affected count: %w", err)
+			}
+			affected[id] = count
+		}
+		affRows.Close()
+		if err := affRows.Err(); err != nil {
+			return nil, fmt.Errorf("home: incident affected counts: %w", err)
+		}
 	}
-	incRows.Close()
-	if err := incRows.Err(); err != nil {
-		return nil, fmt.Errorf("home: incidents: %w", err)
+	for i := range picked {
+		picked[i].DegradedComponents = affected[picked[i].ServiceID]
 	}
-	home.RecentIncidents = pickRecentIncidents(raw, 6)
+	home.RecentIncidents = picked
 	return home, nil
 }
 
