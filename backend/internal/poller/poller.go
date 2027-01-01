@@ -204,6 +204,7 @@ func (p *Poller) detectOne(ctx context.Context, row store.DetectRow) {
 
 	p.log.Info("profile detected", "vendor", row.Slug, "profile", match.Profile, "url", row.URL)
 
+	match.Report.Kind = profile.Kind
 	if _, err := p.store.ApplyReport(ctx, row.ID, match.Report); err != nil {
 		p.log.Warn("the detected profile could not store its first report",
 			"vendor", row.Slug, "profile", match.Profile, "error", err)
@@ -321,6 +322,7 @@ func (p *Poller) pollOne(ctx context.Context, j job) {
 
 	durationMS := int(elapsed.Milliseconds())
 	rep.DurationMS = &durationMS
+	rep.Kind = j.target.Kind
 
 	changed, err := p.store.ApplyReport(ctx, j.row.ID, rep)
 	if err != nil {

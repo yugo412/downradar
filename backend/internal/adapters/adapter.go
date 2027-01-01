@@ -65,6 +65,9 @@ type Incident struct {
 }
 
 type Report struct {
+	// Kind is the adapter kind that produced this report, set by the poller
+	// so the store can apply the overall status policy for that adapter.
+	Kind       string
 	Global     Health
 	Components []ComponentStatus
 	// ReplaceComponents says the adapter always reports the whole component

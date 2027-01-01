@@ -1127,8 +1127,12 @@ func (s *Store) ApplyMonitorResults(
 		return false, err
 	}
 
-	didChange, err := s.applyServiceState(
-		ctx, tx, serviceID, adapters.Worst(states...), checkedAt, time.Time{})
+	worst := adapters.Worst(states...)
+	didChange, err := s.applyServiceState(ctx, tx, serviceID, serviceStateUpdate{
+		status:  worst,
+		source:  adapters.StatusSourceDerived,
+		derived: worst,
+	}, checkedAt, time.Time{})
 	if err != nil {
 		return false, err
 	}

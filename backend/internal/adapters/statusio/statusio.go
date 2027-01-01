@@ -47,6 +47,8 @@ func NewStatusio(client *http.Client) *Statusio {
 
 func (s *Statusio) Kind() string { return KindStatusio }
 
+func (s *Statusio) SupportsIncidents() bool { return true }
+
 type statusioPayload struct {
 	Result struct {
 		StatusOverall struct {
@@ -63,7 +65,22 @@ type statusioPayload struct {
 				StatusCode int    `json:"status_code"`
 			} `json:"containers"`
 		} `json:"status"`
+		Incidents []struct {
+			ID             string            `json:"_id"`
+			Name           string            `json:"name"`
+			DateTimeOpen   string            `json:"datetime_open"`
+			DateTimeClosed string            `json:"datetime_closed"`
+			CurrentActive  *bool             `json:"current_active"`
+			Messages       []statusioMessage `json:"messages"`
+		} `json:"incidents"`
 	} `json:"result"`
+}
+
+type statusioMessage struct {
+	Details  string `json:"details"`
+	State    int    `json:"state"`
+	Status   int    `json:"status"`
+	DateTime string `json:"datetime"`
 }
 
 func (s *Statusio) Fetch(ctx context.Context, t adapters.Target) (adapters.Report, error) {
@@ -144,7 +161,87 @@ func (s *Statusio) Fetch(ctx context.Context, t adapters.Target) (adapters.Repor
 		}
 	}
 
+	for _, item := range payload.Result.Incidents {
+		if item.ID == "" {
+			continue
+		}
+		incident := adapters.Incident{
+			SourceID: item.ID,
+			Name:     strings.TrimSpace(item.Name),
+			Impact:   statusioIncidentImpact(item.Messages),
+		}
+		if started, err := time.Parse(time.RFC3339, item.DateTimeOpen); err == nil {
+			incident.StartedAt = started.UTC()
+		}
+		resolved := false
+		var resolvedAt *time.Time
+		if closed, err := time.Parse(time.RFC3339, item.DateTimeClosed); err == nil {
+			resolved = true
+			at := closed.UTC()
+			resolvedAt = &at
+		} else if item.CurrentActive != nil && !*item.CurrentActive {
+			resolved = true
+			if at := statusioLastMessageTime(item.Messages); !at.IsZero() {
+				resolvedAt = &at
+			}
+		}
+		if resolved {
+			incident.Status = "resolved"
+			incident.ResolvedAt = resolvedAt
+		} else {
+			incident.Status = statusioIncidentState(item.Messages)
+		}
+		rep.Incidents = append(rep.Incidents, incident)
+	}
+
 	return rep, nil
+}
+
+func statusioIncidentImpact(messages []statusioMessage) string {
+	worst := adapters.HealthOK
+	for _, message := range messages {
+		health := statusioHealth(message.Status)
+		if health.Severity() > worst.Severity() {
+			worst = health
+		}
+	}
+	switch worst {
+	case adapters.HealthMajor:
+		return "major"
+	case adapters.HealthPartial:
+		return "partial"
+	case adapters.HealthDegraded:
+		return "degraded"
+	case adapters.HealthMaintenance:
+		return "maintenance"
+	default:
+		return ""
+	}
+}
+
+func statusioIncidentState(messages []statusioMessage) string {
+	if len(messages) == 0 {
+		return "investigating"
+	}
+	last := messages[len(messages)-1]
+	switch last.State {
+	case 200:
+		return "identified"
+	case 300, 400, 500:
+		return "monitoring"
+	default:
+		return "investigating"
+	}
+}
+
+func statusioLastMessageTime(messages []statusioMessage) time.Time {
+	var latest time.Time
+	for _, message := range messages {
+		if at, err := time.Parse(time.RFC3339, message.DateTime); err == nil && at.UTC().After(latest) {
+			latest = at.UTC()
+		}
+	}
+	return latest
 }
 
 func statusioHealth(code int) adapters.Health {
