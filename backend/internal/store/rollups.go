@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"sort"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -911,8 +912,24 @@ func (s *Store) StatusHistory(
 	return s.statusHistoryAt(ctx, slug, viewer, days, endDate, time.Now().UTC())
 }
 
+// StatusHistoryFiltered limits the component series to the requested source ids
+// while the service series still covers every visible component. A nil slice
+// keeps the original behaviour and includes every visible component; a non-nil
+// slice with no ids returns the service series only.
+func (s *Store) StatusHistoryFiltered(
+	ctx context.Context, slug string, viewer Viewer, days int, endDate string, sourceIDs []string,
+) (*StatusHistory, error) {
+	return s.statusHistoryFor(ctx, slug, viewer, days, endDate, sourceIDs, time.Now().UTC())
+}
+
 func (s *Store) statusHistoryAt(
 	ctx context.Context, slug string, viewer Viewer, days int, endDate string, now time.Time,
+) (*StatusHistory, error) {
+	return s.statusHistoryFor(ctx, slug, viewer, days, endDate, nil, now)
+}
+
+func (s *Store) statusHistoryFor(
+	ctx context.Context, slug string, viewer Viewer, days int, endDate string, sourceIDs []string, now time.Time,
 ) (*StatusHistory, error) {
 	if days < 1 {
 		days = 1
@@ -958,6 +975,15 @@ func (s *Store) statusHistoryAt(
 		name     string
 		group    string
 	}
+	requested := map[string]bool{}
+	if sourceIDs != nil {
+		for _, id := range sourceIDs {
+			id = strings.TrimSpace(id)
+			if id != "" {
+				requested[id] = true
+			}
+		}
+	}
 	componentRows, err := s.pool.Query(ctx, `
 		select c.id, c.source_id, c.name, coalesce(c.group_name, ''), c.hidden
 		from components c
@@ -966,7 +992,8 @@ func (s *Store) statusHistoryAt(
 	if err != nil {
 		return nil, fmt.Errorf("read: status history components %s: %w", slug, err)
 	}
-	var components []componentRow
+	allComponents := make([]componentRow, 0)
+	components := make([]componentRow, 0)
 	for componentRows.Next() {
 		var c componentRow
 		var hidden bool
@@ -977,7 +1004,10 @@ func (s *Store) statusHistoryAt(
 		if hidden && !viewer.IsStaff {
 			continue
 		}
-		components = append(components, c)
+		allComponents = append(allComponents, c)
+		if sourceIDs == nil || requested[c.sourceID] {
+			components = append(components, c)
+		}
 	}
 	componentRows.Close()
 	if err := componentRows.Err(); err != nil {
@@ -1025,7 +1055,7 @@ func (s *Store) statusHistoryAt(
 			missingAny = true
 			break
 		}
-		for _, c := range components {
+		for _, c := range allComponents {
 			if _, ok := rollups[fmt.Sprintf("%d:%s", c.id, date)]; !ok {
 				missingAny = true
 				break
@@ -1038,13 +1068,15 @@ func (s *Store) statusHistoryAt(
 			return nil, err
 		}
 		serviceLegacy = legacyService
+		ids := make([]int64, 0, len(components))
 		for _, c := range components {
-			legacy, err := s.legacyWorstComponentDays(ctx, serviceID, c.id, from, days, until)
-			if err != nil {
-				return nil, err
-			}
-			componentLegacy[c.id] = legacy
+			ids = append(ids, c.id)
 		}
+		batched, err := s.legacyWorstForComponents(ctx, serviceID, ids, from, days, until)
+		if err != nil {
+			return nil, err
+		}
+		componentLegacy = batched
 	}
 
 	buildSeries := func(componentID *int64, legacy []string) StatusHistorySeries {
@@ -1064,12 +1096,12 @@ func (s *Store) statusHistoryAt(
 				key = fmt.Sprintf("%d:%s", *componentID, date)
 			}
 			weighted := false
-			if componentID == nil && len(components) > 0 {
+			if componentID == nil && len(allComponents) > 0 {
 				var sum StatusSeconds
 				sumTracked := 0
 				rowsFound := 0
 				counts := map[string]int{}
-				for _, c := range components {
+				for _, c := range allComponents {
 					row, ok := rollups[fmt.Sprintf("%d:%s", c.id, date)]
 					if !ok {
 						continue
@@ -1084,7 +1116,7 @@ func (s *Store) statusHistoryAt(
 					}
 				}
 				if rowsFound > 0 {
-					n := len(components)
+					n := len(allComponents)
 					day.Seconds = divideStatusSeconds(sum, n)
 					day.TrackedSeconds = sumTracked / n
 					day.Worst = rollupWorst(day.Seconds)
@@ -1150,6 +1182,73 @@ func (s *Store) legacyWorstDays(ctx context.Context, serviceID int64, componentI
 
 func (s *Store) legacyWorstComponentDays(ctx context.Context, serviceID, componentID int64, from time.Time, days int, until time.Time) ([]string, error) {
 	return s.legacyWorstForTarget(ctx, serviceID, &componentID, from, days, until)
+}
+
+// legacyWorstForComponents reads the legacy fallback for many components with
+// two queries instead of one pair per component, which keeps a large status
+// page from turning a history read into hundreds of round trips.
+func (s *Store) legacyWorstForComponents(
+	ctx context.Context, serviceID int64, ids []int64, from time.Time, days int, until time.Time,
+) (map[int64][]string, error) {
+	out := make(map[int64][]string, len(ids))
+	if len(ids) == 0 {
+		return out, nil
+	}
+	prior := make(map[int64]string, len(ids))
+	priorRows, err := s.pool.Query(ctx, `
+		select distinct on (component_id) component_id, status
+		from status_events
+		where service_id = $1 and component_id = any($2::bigint[]) and changed_at < $3
+		order by component_id, changed_at desc, id desc`, serviceID, ids, from)
+	if err != nil {
+		return nil, fmt.Errorf("read: legacy history prior states: %w", err)
+	}
+	for priorRows.Next() {
+		var id int64
+		var status string
+		if err := priorRows.Scan(&id, &status); err != nil {
+			priorRows.Close()
+			return nil, fmt.Errorf("read: scan legacy history prior state: %w", err)
+		}
+		prior[id] = status
+	}
+	priorRows.Close()
+	if err := priorRows.Err(); err != nil {
+		return nil, err
+	}
+
+	eventsByComponent := make(map[int64][]historyEvent, len(ids))
+	eventRows, err := s.pool.Query(ctx, `
+		select component_id, status, changed_at
+		from status_events
+		where service_id = $1 and component_id = any($2::bigint[])
+		  and changed_at >= $3 and changed_at < $4
+		order by component_id, changed_at asc, id asc`, serviceID, ids, from, until)
+	if err != nil {
+		return nil, fmt.Errorf("read: legacy history events: %w", err)
+	}
+	for eventRows.Next() {
+		var id int64
+		var e historyEvent
+		if err := eventRows.Scan(&id, &e.Status, &e.At); err != nil {
+			eventRows.Close()
+			return nil, fmt.Errorf("read: scan legacy history event: %w", err)
+		}
+		eventsByComponent[id] = append(eventsByComponent[id], e)
+	}
+	eventRows.Close()
+	if err := eventRows.Err(); err != nil {
+		return nil, err
+	}
+	for _, id := range ids {
+		history := historyDays(from, days, prior[id], eventsByComponent[id])
+		legacy := make([]string, len(history))
+		for i, day := range history {
+			legacy[i] = day.Status
+		}
+		out[id] = legacy
+	}
+	return out, nil
 }
 
 func (s *Store) legacyWorstForTarget(ctx context.Context, serviceID int64, componentID *int64, from time.Time, days int, until time.Time) ([]string, error) {

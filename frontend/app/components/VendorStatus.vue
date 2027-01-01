@@ -3,10 +3,10 @@ import type {
   ComponentStatus,
   ComponentStatusDay,
   GroupDetail,
+  StatusHistoryComponent,
   StatusHistoryDay,
   StatusHistoryPayload,
   StatusHistorySeries,
-  StatusSeconds,
   Vendor,
   VendorDetail,
 } from '~/types/api'
@@ -89,10 +89,6 @@ const matched = computed(() => {
   )
 })
 
-function isIssue(component: ComponentStatus): boolean {
-  return component.status !== 'ok' && component.status !== 'maintenance'
-}
-
 const hiddenCount = computed(() => matched.value.filter((c) => c.hidden).length)
 
 const visibilityMatched = computed(() =>
@@ -119,6 +115,25 @@ const filteredComponents = computed(() => {
 })
 
 const shownComponents = computed(() => filteredComponents.value)
+
+const COMPONENT_CHUNK_SIZE = 40
+const renderLimit = ref(COMPONENT_CHUNK_SIZE)
+const renderedCount = computed(() =>
+  Math.min(renderLimit.value, shownComponents.value.length),
+)
+const hasMoreComponents = computed(() => renderedCount.value < shownComponents.value.length)
+
+function loadMoreComponents() {
+  if (!hasMoreComponents.value) return
+  renderLimit.value = Math.min(
+    shownComponents.value.length,
+    renderLimit.value + COMPONENT_CHUNK_SIZE,
+  )
+}
+
+watch([search, statusFilter, hiddenOnly], () => {
+  renderLimit.value = COMPONENT_CHUNK_SIZE
+})
 
 const filteringComponents = computed(
   () =>
@@ -307,16 +322,32 @@ async function loadPastComponents() {
   }
 }
 
-// The service history card and every component strip come from one
-// status-history read: 60 UTC days ending on the selected date, with the
-// service chart showing the most recent 30.
+// The service history card and the component strips come from batched status
+// history reads. The service series arrives with the first batch, then each
+// rendered chunk asks only for its own source ids. Live ticks refresh today's
+// day for the loaded rows instead of replacing the whole payload.
 const STATUS_HISTORY_DAYS = 60
 const SERVICE_HISTORY_DAYS = 30
-const statusHistory = ref<StatusHistoryPayload | null>(null)
-const statusHistoryLoading = ref(false)
+const HISTORY_BATCH_SIZE = 40
+const EMPTY_HISTORY_DAYS: StatusHistoryDay[] = []
+
+const serviceDays = shallowRef<StatusHistoryDay[] | null>(null)
+const historyToday = ref('')
+const componentHistories = shallowRef<Record<string, StatusHistoryComponent>>({})
+const statusHistoryLoading = ref(true)
 const statusHistoryError = ref('')
-let statusHistoryRequest = 0
-let statusHistoryMounted = false
+const isDesktopHistory = ref(false)
+
+let historyGeneration = 0
+let historyMounted = false
+let historyEnsureRunning = false
+let historyEnsurePending = false
+let serviceRequestInFlight = false
+const historyInFlight = new Set<string>()
+let statusHistoryLiveTimer: ReturnType<typeof setTimeout> | undefined
+let statusHistoryFallbackTimer: ReturnType<typeof setInterval> | undefined
+let historyMediaQuery: MediaQueryList | undefined
+let historyMediaListener: ((event: MediaQueryListEvent) => void) | undefined
 
 function statusDot(status: string): string {
   switch (status) {
@@ -334,32 +365,61 @@ function statusDot(status: string): string {
   }
 }
 
-function emptyHistoryDays(count: number): StatusHistoryDay[] {
-  return Array.from({ length: count }, () => ({
-    date: '',
-    seconds: { ok: 0, degraded: 0, partial: 0, major: 0, maintenance: 0, unknown: 0 },
-    trackedSeconds: 0,
-    daySeconds: 86400,
-    complete: true,
-    worst: '',
-  }))
-}
-
-const emptyComponentDays = computed(() => emptyHistoryDays(STATUS_HISTORY_DAYS))
-
-function componentHistoryDays(sourceId: string): StatusHistoryDay[] {
-  const component = statusHistory.value?.components.find((c) => c.sourceId === sourceId)
-  return component?.days ?? emptyComponentDays.value
-}
-
 function dayIsTracked(day: StatusHistoryDay): boolean {
   return day.trackedSeconds > 0 || (Boolean(day.approximate) && Boolean(day.worst))
 }
 
+function componentHistoryDays(sourceId: string): StatusHistoryDay[] {
+  return componentHistories.value[sourceId]?.days ?? EMPTY_HISTORY_DAYS
+}
+
+function hasComponentHistory(sourceId: string): boolean {
+  return Boolean(componentHistories.value[sourceId])
+}
+
+function mergeHistoryDay(
+  days: StatusHistoryDay[],
+  day: StatusHistoryDay,
+  limit = STATUS_HISTORY_DAYS,
+): StatusHistoryDay[] {
+  const next = days.slice()
+  const index = next.findIndex((item) => item.date === day.date)
+  if (index >= 0) {
+    next[index] = day
+  } else if (!next.length || day.date > next[next.length - 1]!.date) {
+    next.push(day)
+  } else {
+    return days
+  }
+  if (next.length > limit) next.splice(0, next.length - limit)
+  return next
+}
+
+function mergeSeriesDays(
+  series: StatusHistorySeries,
+  day: StatusHistoryDay,
+  limit = STATUS_HISTORY_DAYS,
+): StatusHistorySeries {
+  const days = mergeHistoryDay(series.days, day, limit)
+  if (days === series.days) return series
+  let trackedDays = 0
+  let firstTracked = ''
+  for (const item of days) {
+    if (dayIsTracked(item)) {
+      trackedDays++
+      if (!firstTracked) firstTracked = item.date
+    }
+  }
+  return {
+    days,
+    coverage: { trackedDays, totalDays: days.length, firstTracked },
+  }
+}
+
 const serviceHistorySeries = computed<StatusHistorySeries | null>(() => {
-  const series = statusHistory.value?.service
-  if (!series) return null
-  const days = series.days.slice(-SERVICE_HISTORY_DAYS)
+  const all = serviceDays.value
+  if (!all) return null
+  const days = all.slice(-SERVICE_HISTORY_DAYS)
   const trackedDays = days.filter(dayIsTracked).length
   const firstTracked = days.find(dayIsTracked)?.date ?? ''
   return {
@@ -368,70 +428,180 @@ const serviceHistorySeries = computed<StatusHistorySeries | null>(() => {
   }
 })
 
-let statusHistoryInFlight = false
-let statusHistoryQueued = false
-let statusHistoryQueuedSilent = true
-let statusHistoryLiveTimer: ReturnType<typeof setTimeout> | undefined
-let statusHistoryFallbackTimer: ReturnType<typeof setInterval> | undefined
+function historyQuery(sourceIds: string[], days: number): string {
+  const params = new URLSearchParams()
+  params.set('days', String(days))
+  if (viewingPast.value && historyDate.value) params.set('end', historyDate.value)
+  params.set('sourceIds', sourceIds.join(','))
+  return params.toString()
+}
 
-async function loadStatusHistory(options: { silent?: boolean } = {}) {
-  const silent = options.silent ?? Boolean(statusHistory.value)
-  if (statusHistoryInFlight) {
-    statusHistoryQueued = true
-    statusHistoryQueuedSilent = statusHistoryQueuedSilent && silent
+async function requestStatusHistory(
+  sourceIds: string[],
+  days: number,
+  live = false,
+): Promise<StatusHistoryPayload | null> {
+  const generation = historyGeneration
+  const answer = await $fetch<StatusHistoryPayload>(
+    `/api/v1/vendors/${encodeURIComponent(props.vendor.slug)}/status-history?${historyQuery(sourceIds, days)}`,
+    live ? { cache: 'no-store' } : {},
+  )
+  if (generation !== historyGeneration) return null
+  return answer
+}
+
+function applyServiceAnswer(answer: StatusHistoryPayload, days: number, replace: boolean) {
+  if (days === 1 && serviceDays.value && !replace) {
+    const today = answer.service.days[answer.service.days.length - 1]
+    if (today) serviceDays.value = mergeHistoryDay(serviceDays.value, today, STATUS_HISTORY_DAYS)
+  } else if (days !== 1 || replace || !serviceDays.value) {
+    serviceDays.value = answer.service.days
+  }
+  historyToday.value = answer.today
+  statusHistoryLoading.value = false
+}
+
+function applyComponentAnswer(answer: StatusHistoryPayload, live: boolean) {
+  const current = componentHistories.value
+  const next: Record<string, StatusHistoryComponent> = { ...current }
+  let changed = false
+  for (const component of answer.components) {
+    if (live) {
+      const existing = current[component.sourceId]
+      const day = component.days[component.days.length - 1]
+      if (!existing || !day) continue
+      const merged = mergeSeriesDays(existing, day, STATUS_HISTORY_DAYS)
+      if (merged === existing) continue
+      next[component.sourceId] = {
+        ...existing,
+        days: merged.days,
+        coverage: merged.coverage,
+      }
+      changed = true
+      continue
+    }
+    next[component.sourceId] = component
+    changed = true
+  }
+  if (changed) componentHistories.value = next
+}
+
+async function fetchHistoryBatch(
+  sourceIds: string[],
+  includeService: boolean,
+  options: {
+    days?: number
+    live?: boolean
+    replaceService?: boolean
+    markInFlight?: boolean
+  } = {},
+) {
+  const days = options.days ?? STATUS_HISTORY_DAYS
+  const live = options.live ?? false
+  const mark = options.markInFlight ?? !live
+  if (mark) sourceIds.forEach((id) => historyInFlight.add(id))
+  if (includeService) serviceRequestInFlight = true
+  try {
+    const answer = await requestStatusHistory(sourceIds, days, live)
+    if (!answer) return
+    if (includeService) {
+      applyServiceAnswer(
+        answer,
+        days,
+        options.replaceService ?? (days !== 1),
+      )
+    }
+    applyComponentAnswer(answer, live)
+    if (!live) statusHistoryError.value = ''
+  } catch (err) {
+    if (!live) statusHistoryError.value = apiError(err, 'Could not read the status history.')
+  } finally {
+    if (mark) sourceIds.forEach((id) => historyInFlight.delete(id))
+    if (includeService) serviceRequestInFlight = false
+  }
+}
+
+async function ensureHistoryForNeeded() {
+  if (!historyMounted) return
+  if (historyEnsureRunning) {
+    historyEnsurePending = true
     return
   }
-  statusHistoryInFlight = true
-  const request = ++statusHistoryRequest
-  if (!silent || !statusHistory.value) {
-    statusHistoryLoading.value = true
-    statusHistoryError.value = ''
-  }
+  historyEnsureRunning = true
   try {
-    const query: Record<string, string | number> = { days: STATUS_HISTORY_DAYS }
-    if (viewingPast.value) query.end = historyDate.value
-    const answer = await $fetch<StatusHistoryPayload>(
-      `/api/v1/vendors/${encodeURIComponent(props.vendor.slug)}/status-history`,
-      {
-        query,
-        cache: 'no-store',
-        headers: { 'cache-control': 'no-cache' },
-      },
-    )
-    if (request === statusHistoryRequest) {
-      statusHistory.value = answer
-      statusHistoryError.value = ''
-    }
-  } catch (err) {
-    if (request === statusHistoryRequest && (!silent || !statusHistory.value)) {
-      statusHistoryError.value = apiError(err, 'Could not read the status history.')
-    }
+    do {
+      historyEnsurePending = false
+      const needed = neededHistoryIds.value
+      const missing = needed.filter(
+        (id) => !componentHistories.value[id] && !historyInFlight.has(id),
+      )
+      const needService = serviceDays.value === null && !serviceRequestInFlight
+      if (!needService && !missing.length) break
+      const batches: string[][] = []
+      for (let i = 0; i < missing.length; i += HISTORY_BATCH_SIZE) {
+        batches.push(missing.slice(i, i + HISTORY_BATCH_SIZE))
+      }
+      if (!batches.length) batches.push([])
+      for (let i = 0; i < batches.length; i++) {
+        const ids = batches[i]!
+        const includeService = i === 0 && needService
+        await fetchHistoryBatch(ids, includeService, {
+          replaceService: includeService,
+          markInFlight: true,
+        })
+      }
+    } while (historyEnsurePending)
   } finally {
-    if (request === statusHistoryRequest) statusHistoryLoading.value = false
-    statusHistoryInFlight = false
-    if (statusHistoryQueued) {
-      const nextSilent = statusHistoryQueuedSilent
-      statusHistoryQueued = false
-      statusHistoryQueuedSilent = true
-      void loadStatusHistory({ silent: nextSilent })
-    }
+    historyEnsureRunning = false
   }
+}
+
+function resetHistoryState() {
+  historyGeneration++
+  serviceDays.value = null
+  historyToday.value = ''
+  componentHistories.value = {}
+  historyInFlight.clear()
+  serviceRequestInFlight = false
+  statusHistoryError.value = ''
+  statusHistoryLoading.value = true
+  renderLimit.value = COMPONENT_CHUNK_SIZE
 }
 
 function retryStatusHistory() {
-  void loadStatusHistory({ silent: false })
+  statusHistoryError.value = ''
+  if (!serviceDays.value) statusHistoryLoading.value = true
+  void ensureHistoryForNeeded()
 }
 
-// Live updates over the existing public /live socket. A vendor poll carries the
-// rollup written in the same transaction, and the rollup closer publishes a
-// generic status-history tick as today's bar grows; bursts are debounced into
-// one silent read so the bars never flash a loading skeleton.
-function scheduleStatusHistoryLiveRefresh(delay = 650) {
+function refreshLiveHistory() {
+  if (viewingPast.value || !historyMounted) return
+  const ids = renderedRowIds.value.filter((id) => hasComponentHistory(id))
+  void fetchHistoryBatch(ids, true, {
+    days: 1,
+    live: true,
+    markInFlight: false,
+  })
+}
+
+function refreshLoadedHistory() {
+  if (viewingPast.value || !historyMounted) return
+  const ids = renderedRowIds.value.filter((id) => hasComponentHistory(id))
+  void fetchHistoryBatch(ids, true, {
+    days: STATUS_HISTORY_DAYS,
+    replaceService: true,
+    markInFlight: false,
+  })
+}
+
+function scheduleStatusHistoryLiveRefresh(delay = 650, full = false) {
   if (viewingPast.value) return
   clearTimeout(statusHistoryLiveTimer)
   statusHistoryLiveTimer = setTimeout(() => {
     statusHistoryLiveTimer = undefined
-    if (statusHistoryMounted) void loadStatusHistory({ silent: true })
+    if (!historyMounted) return
+    if (full) refreshLoadedHistory()
+    else refreshLiveHistory()
   }, delay)
 }
 
@@ -444,7 +614,7 @@ const { unavailable: statusHistoryLiveUnavailable } = useLiveFeed((event) => {
     scheduleStatusHistoryLiveRefresh()
     return
   }
-  if (event.type === 'resync') scheduleStatusHistoryLiveRefresh(200)
+  if (event.type === 'resync') scheduleStatusHistoryLiveRefresh(200, true)
 })
 
 // When the socket is down, a visible page catches up on focus/visibility and
@@ -452,18 +622,18 @@ const { unavailable: statusHistoryLiveUnavailable } = useLiveFeed((event) => {
 function syncStatusHistoryFallback() {
   clearInterval(statusHistoryFallbackTimer)
   statusHistoryFallbackTimer = undefined
-  if (!statusHistoryMounted || viewingPast.value) return
+  if (!historyMounted || viewingPast.value) return
   if (statusHistoryLiveUnavailable.value) {
     statusHistoryFallbackTimer = setInterval(() => {
-      if (document.visibilityState === 'visible') void loadStatusHistory({ silent: true })
+      if (document.visibilityState === 'visible') refreshLiveHistory()
     }, 60000)
   }
 }
 
 function refreshStatusHistoryOnReturn() {
-  if (!statusHistoryMounted || viewingPast.value) return
+  if (!historyMounted || viewingPast.value) return
   if (document.visibilityState !== 'visible') return
-  void loadStatusHistory({ silent: true })
+  refreshLoadedHistory()
 }
 
 function onStatusHistoryVisibility() {
@@ -474,17 +644,27 @@ watch(statusHistoryLiveUnavailable, syncStatusHistoryFallback)
 watch(viewingPast, syncStatusHistoryFallback)
 
 onMounted(() => {
-  statusHistoryMounted = true
+  historyMounted = true
+  historyMediaQuery = window.matchMedia('(min-width: 768px)')
+  isDesktopHistory.value = historyMediaQuery.matches
+  historyMediaListener = (event: MediaQueryListEvent) => {
+    isDesktopHistory.value = event.matches
+  }
+  historyMediaQuery.addEventListener('change', historyMediaListener)
   document.addEventListener('visibilitychange', onStatusHistoryVisibility)
   window.addEventListener('focus', refreshStatusHistoryOnReturn)
   syncStatusHistoryFallback()
-  void loadStatusHistory({ silent: false })
+  void ensureHistoryForNeeded()
 })
 
 onBeforeUnmount(() => {
-  statusHistoryMounted = false
+  historyMounted = false
+  historyGeneration++
   document.removeEventListener('visibilitychange', onStatusHistoryVisibility)
   window.removeEventListener('focus', refreshStatusHistoryOnReturn)
+  if (historyMediaQuery && historyMediaListener) {
+    historyMediaQuery.removeEventListener('change', historyMediaListener)
+  }
   clearTimeout(statusHistoryLiveTimer)
   clearInterval(statusHistoryFallbackTimer)
 })
@@ -503,14 +683,13 @@ async function applyDate(date: string) {
   pastComponents.value = null
   historyDateError.value = ''
   pastRequest++
-  if (statusHistoryMounted) {
-    void loadStatusHistory({ silent: Boolean(statusHistory.value) })
-  }
+  resetHistoryState()
   if (viewingPast.value) {
     await loadPastComponents()
   } else {
     historyLoading.value = false
   }
+  if (historyMounted) void ensureHistoryForNeeded()
 }
 
 async function selectDate(date: string) {
@@ -549,9 +728,7 @@ watch(
 watch(
   () => props.vendor.slug,
   () => {
-    statusHistory.value = null
-    statusHistoryError.value = ''
-    statusHistoryRequest++
+    resetHistoryState()
     // A different service starts live unless its own URL carries a valid date.
     const nextDate = requestedHistoryDate(route.query.date)
     historyDate.value = nextDate
@@ -565,7 +742,7 @@ watch(
     }
     void loadAdminComponents()
     if (nextDate) void loadPastComponents()
-    if (statusHistoryMounted) void loadStatusHistory()
+    if (historyMounted) void ensureHistoryForNeeded()
   },
 )
 
@@ -607,7 +784,6 @@ async function setComponentHidden(component: ComponentStatus, hidden: boolean) {
     } else {
       await loadAdminComponents()
     }
-    void loadStatusHistory({ silent: true })
   } catch (err) {
     hideError.value = apiError(err, 'Could not change what the page shows.')
   } finally {
@@ -698,10 +874,6 @@ function toggleGroup(key: string) {
 // closed so the list stays compact; desktop keeps the column as it is.
 const openHistory = ref<Record<string, boolean>>({})
 
-function historyDomId(sourceId: string): string {
-  return `component-history-${sourceId.replace(/[^a-zA-Z0-9_-]+/g, '-')}`
-}
-
 function historyIsOpen(sourceId: string): boolean {
   return Boolean(openHistory.value[sourceId])
 }
@@ -784,6 +956,102 @@ const filterSummary = computed(() => {
     groupsShown === 1 ? 'category' : 'categories'
   }`
 })
+
+type RenderedGroup = ComponentGroup & { rows: ComponentStatus[] }
+
+// The group headers always describe the whole matching group, while rows are
+// handed out in chunks so a page with hundreds of components only mounts the
+// first screenful and the chunks the reader asks for.
+const renderedGroups = computed<RenderedGroup[]>(() => {
+  const groups: RenderedGroup[] = []
+  let remaining = renderLimit.value
+  for (const section of shownGroups.value) {
+    if (remaining <= 0) break
+    const rows = section.components.slice(0, remaining)
+    if (!rows.length) continue
+    remaining -= rows.length
+    groups.push({ ...section, rows })
+  }
+  return groups
+})
+
+const visibleRenderedRows = computed(() => {
+  let count = 0
+  for (const section of renderedGroups.value) {
+    if (!section.name || groupIsOpen(section.key)) count += section.rows.length
+  }
+  return count
+})
+
+const renderedRowIds = computed<string[]>(() => {
+  const ids: string[] = []
+  const seen = new Set<string>()
+  for (const section of renderedGroups.value) {
+    for (const component of section.rows) {
+      if (seen.has(component.sourceId)) continue
+      seen.add(component.sourceId)
+      ids.push(component.sourceId)
+    }
+  }
+  return ids
+})
+
+// Desktop loads history for the rows on screen; phones only fetch it when a
+// row's inline history is opened, so the collapsed mobile list stays cheap.
+const neededHistoryIds = computed<string[]>(() => {
+  const ids: string[] = []
+  const seen = new Set<string>()
+  for (const section of renderedGroups.value) {
+    const open = !section.name || groupIsOpen(section.key)
+    for (const component of section.rows) {
+      const needed = isDesktopHistory.value ? open : historyIsOpen(component.sourceId)
+      if (!needed || seen.has(component.sourceId)) continue
+      seen.add(component.sourceId)
+      ids.push(component.sourceId)
+    }
+  }
+  return ids
+})
+
+const neededHistorySet = computed(() => new Set(neededHistoryIds.value))
+const neededHistoryKey = computed(() => neededHistoryIds.value.join('|'))
+
+watch(neededHistoryKey, () => {
+  if (historyMounted) void ensureHistoryForNeeded()
+})
+watch(isDesktopHistory, () => {
+  if (historyMounted) void ensureHistoryForNeeded()
+})
+
+const loadMoreSentinel = ref<HTMLElement | null>(null)
+let loadMoreObserver: IntersectionObserver | undefined
+
+function setupLoadMoreObserver() {
+  if (!('IntersectionObserver' in window)) return
+  loadMoreObserver = new IntersectionObserver(
+    (entries) => {
+      for (const entry of entries) {
+        if (
+          entry.isIntersecting &&
+          hasMoreComponents.value &&
+          visibleRenderedRows.value > 0
+        ) {
+          loadMoreComponents()
+        }
+      }
+    },
+    { rootMargin: '400px 0px' },
+  )
+  if (loadMoreSentinel.value) loadMoreObserver.observe(loadMoreSentinel.value)
+}
+
+watch(loadMoreSentinel, (element, previous) => {
+  if (previous) loadMoreObserver?.unobserve(previous)
+  if (element && loadMoreObserver) loadMoreObserver.observe(element)
+})
+
+onMounted(setupLoadMoreObserver)
+onBeforeUnmount(() => loadMoreObserver?.disconnect())
 
 function eventTone(status: string): string {
   switch (status) {
@@ -889,7 +1157,7 @@ function eventIcon(status: string): string {
           <div class="border-b border-base-300/70 px-4 py-4 sm:px-5">
             <StatusHistoryCard
               :series="serviceHistorySeries"
-              :today="statusHistory?.today ?? ''"
+              :today="historyToday"
               :loading="statusHistoryLoading"
               :error="statusHistoryError"
               :days="SERVICE_HISTORY_DAYS"
@@ -1083,7 +1351,7 @@ function eventIcon(status: string): string {
 
           <template v-else>
             <section
-              v-for="(section, sectionIndex) in shownGroups"
+              v-for="(section, sectionIndex) in renderedGroups"
               :key="section.key"
               class="component-group"
               :class="{ 'border-t border-base-300/70': sectionIndex > 0 }"
@@ -1157,137 +1425,39 @@ function eventIcon(status: string): string {
                     </tr>
                   </thead>
                   <tbody>
-                    <template v-for="c in section.components" :key="c.sourceId">
-                      <tr class="component-row">
-                        <td>
-                          <div class="component-name-cell">
-                            <span class="component-dot-slot">
-                              <span
-                                class="component-status-dot rounded-full"
-                                :class="[statusDot(c.status), isIssue(c) ? 'size-2' : 'size-1.5']"
-                              />
-                            </span>
-                            <div class="min-w-0 flex-1">
-                              <p class="font-medium text-base-content">
-                                <button
-                                  type="button"
-                                  class="component-name-toggle inline-flex items-start text-left md:hidden"
-                                  :aria-expanded="historyIsOpen(c.sourceId)"
-                                  :aria-controls="`${historyDomId(c.sourceId)} ${historyDomId(c.sourceId)}-wide`"
-                                  @click="toggleHistory(c.sourceId)"
-                                >
-                                  <AppIcon
-                                    name="chevron-right"
-                                    class="component-history-chevron size-3.5 shrink-0 text-base-content/35 transition-transform"
-                                    :class="historyIsOpen(c.sourceId) ? 'rotate-90' : ''"
-                                  />
-                                  <span>{{ c.name }}</span>
-                                </button>
-                                <span class="hidden md:inline">{{ c.name }}</span>
-                                <span v-if="c.hidden" class="badge badge-soft badge-secondary badge-xs ml-1">
-                                  Hidden
-                                </span>
-                                <ClientOnly>
-                                  <button
-                                    v-if="canManageServices"
-                                    type="button"
-                                    class="ml-1.5 align-middle text-[11px] font-medium text-base-content/35 hover:text-primary"
-                                    :disabled="hideBusy === c.sourceId"
-                                    :aria-label="
-                                      c.hidden
-                                        ? `Show ${c.name} on the page`
-                                        : `Hide ${c.name} from the page`
-                                    "
-                                    @click="setComponentHidden(c, !c.hidden)"
-                                  >
-                                    <span
-                                      v-if="hideBusy === c.sourceId"
-                                      class="loading loading-spinner loading-xs"
-                                    />
-                                    {{ c.hidden ? 'Show' : 'Hide' }}
-                                  </button>
-                                </ClientOnly>
-                              </p>
-                              <ClientOnly>
-                                <div
-                                  v-if="c.url && isOwner"
-                                  class="mt-0.5 font-mono text-[11px] break-all text-base-content/45"
-                                >
-                                  {{ c.url }}
-                                  <span class="badge badge-soft badge-secondary badge-xs">
-                                    Visible only to you
-                                  </span>
-                                </div>
-                              </ClientOnly>
-                            </div>
-                          </div>
-                        </td>
-                        <td class="align-top">
-                          <StatusBadge :status="c.status" size="sm" />
-                        </td>
-                        <td class="hidden text-xs whitespace-nowrap text-base-content/45 sm:table-cell">
-                          <LiveAgo v-if="c.changedAt" :at="c.changedAt" />
-                          <span v-else class="text-base-content/35">none</span>
-                        </td>
-                        <td class="hidden md:table-cell">
-                          <div class="uptime-cell">
-                            <StatusHistoryStrip
-                              :days="componentHistoryDays(c.sourceId)"
-                              :name="c.name"
-                              :loading="statusHistoryLoading"
-                            />
-                          </div>
-                        </td>
-                      </tr>
-                      <!-- The expanded history spans every column visible at
-                           each breakpoint: two on phones, three from sm. -->
-                      <tr
-                        v-if="historyIsOpen(c.sourceId)"
-                        :id="historyDomId(c.sourceId)"
-                        class="history-row sm:hidden"
-                      >
-                        <td colspan="2">
-                          <p class="text-[10px] font-bold uppercase tracking-[0.08em] text-base-content/40">
-                            60-day history · UTC
-                          </p>
-                          <div class="mt-1">
-                            <StatusHistoryStrip
-                              :days="componentHistoryDays(c.sourceId)"
-                              :name="c.name"
-                              :loading="statusHistoryLoading"
-                            />
-                          </div>
-                          <p class="mt-1 text-[10px] text-base-content/40">
-                            Swipe sideways to see all 60 days.
-                          </p>
-                        </td>
-                      </tr>
-                      <tr
-                        v-if="historyIsOpen(c.sourceId)"
-                        :id="`${historyDomId(c.sourceId)}-wide`"
-                        class="history-row hidden sm:table-row md:hidden"
-                      >
-                        <td colspan="3">
-                          <p class="text-[10px] font-bold uppercase tracking-[0.08em] text-base-content/40">
-                            60-day history · UTC
-                          </p>
-                          <div class="mt-1">
-                            <StatusHistoryStrip
-                              :days="componentHistoryDays(c.sourceId)"
-                              :name="c.name"
-                              :loading="statusHistoryLoading"
-                            />
-                          </div>
-                          <p class="mt-1 text-[10px] text-base-content/40">
-                            Swipe sideways to see all 60 days.
-                          </p>
-                        </td>
-                      </tr>
-                    </template>
+                    <ServiceComponentRow
+                      v-for="c in section.rows"
+                      :key="c.sourceId"
+                      :component="c"
+                      :history-days="componentHistoryDays(c.sourceId)"
+                      :history-loading="neededHistorySet.has(c.sourceId) && !hasComponentHistory(c.sourceId)"
+                      :history-open="historyIsOpen(c.sourceId)"
+                      :can-manage-services="canManageServices"
+                      :is-owner="isOwner"
+                      :hide-busy="hideBusy === c.sourceId"
+                      @toggle-history="toggleHistory"
+                      @set-hidden="setComponentHidden"
+                    />
                   </tbody>
                 </table>
               </div>
             </section>
+            <div
+              ref="loadMoreSentinel"
+              class="flex flex-col items-center gap-2 border-t border-base-300/70 px-4 py-5 text-center sm:px-5"
+            >
+              <p class="text-xs text-base-content/45" aria-live="polite">
+                Showing {{ renderedCount }} of {{ shownComponents.length }} components
+              </p>
+              <button
+                v-if="hasMoreComponents"
+                type="button"
+                class="btn btn-outline btn-sm border-base-300 bg-base-100"
+                @click="loadMoreComponents"
+              >
+                Load more components
+              </button>
+            </div>
           </template>
         </div>
 

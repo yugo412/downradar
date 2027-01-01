@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"reflect"
 	"testing"
 	"time"
 
@@ -317,5 +318,126 @@ func TestStatusHistoryFallsBackToLegacyWorstState(t *testing.T) {
 	empty = findHistoryDay(t, answer.Service.Days, today.AddDate(0, 0, -13).Format("2006-01-02"))
 	if empty.Worst != "" || empty.TrackedSeconds != 0 || empty.Approximate {
 		t.Errorf("backfilled day before first event = %+v, want zero and not legacy", empty)
+	}
+}
+
+// The sourceIds filter returns only the requested component series while the
+// service series still describes every visible component. Both spellings work,
+// duplicates and unknown ids are ignored, an empty filter asks for no component
+// bars, hidden components need staff, and only anonymous public reads stay
+// cacheable.
+func TestStatusHistorySourceIDsFilter(t *testing.T) {
+	st, router := testRouter(t)
+	ctx := context.Background()
+	slug := alertVendor(t, st)
+	id, _, err := st.PublicService(ctx, slug)
+	if err != nil {
+		t.Fatalf("PublicService: %v", err)
+	}
+	now := time.Now().UTC()
+	for i := 0; i < 3; i++ {
+		at := now.Add(-time.Duration(i) * 10 * time.Minute)
+		status := adapters.HealthOK
+		apiStatus := adapters.HealthDegraded
+		if i == 0 {
+			status = adapters.HealthDegraded
+			apiStatus = adapters.HealthMajor
+		}
+		if _, err := st.ApplyReport(ctx, id, statusHistoryReport(at, status, status, apiStatus)); err != nil {
+			t.Fatalf("ApplyReport %d: %v", i, err)
+		}
+	}
+	if _, err := st.CloseStatusRollups(ctx, now.Add(10*time.Minute)); err != nil {
+		t.Fatalf("CloseStatusRollups: %v", err)
+	}
+
+	path := "/api/v1/vendors/" + slug + "/status-history"
+	rec := call(t, router, http.MethodGet, path+"?days=30", "", "")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("unfiltered = %d: %s", rec.Code, rec.Body.String())
+	}
+	var all statusHistoryAnswer
+	if err := json.Unmarshal(rec.Body.Bytes(), &all); err != nil {
+		t.Fatalf("decode unfiltered: %v", err)
+	}
+	if len(all.Components) != 2 {
+		t.Fatalf("unfiltered components = %d, want 2", len(all.Components))
+	}
+
+	rec = call(t, router, http.MethodGet, path+"?days=30&sourceIds=api", "", "")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("filtered = %d: %s", rec.Code, rec.Body.String())
+	}
+	if got := rec.Header().Get("Cache-Control"); got != "public, max-age=60, stale-while-revalidate=300" {
+		t.Errorf("filtered public Cache-Control = %q", got)
+	}
+	var filtered statusHistoryAnswer
+	if err := json.Unmarshal(rec.Body.Bytes(), &filtered); err != nil {
+		t.Fatalf("decode filtered: %v", err)
+	}
+	if len(filtered.Components) != 1 || filtered.Components[0].SourceID != "api" {
+		t.Fatalf("filtered components = %+v, want only api", filtered.Components)
+	}
+	if !reflect.DeepEqual(filtered.Service.Days, all.Service.Days) || filtered.Service.Coverage != all.Service.Coverage {
+		t.Errorf("filtered service series changed: %+v vs %+v", filtered.Service, all.Service)
+	}
+
+	rec = call(t, router, http.MethodGet, path+"?days=30&sourceIds=web&source_ids=api,web,missing", "", "")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("mixed spellings = %d: %s", rec.Code, rec.Body.String())
+	}
+	filtered = statusHistoryAnswer{}
+	if err := json.Unmarshal(rec.Body.Bytes(), &filtered); err != nil {
+		t.Fatalf("decode mixed: %v", err)
+	}
+	if len(filtered.Components) != 2 || filtered.Components[0].SourceID != "web" || filtered.Components[1].SourceID != "api" {
+		t.Errorf("mixed components = %+v, want web then api", filtered.Components)
+	}
+
+	rec = call(t, router, http.MethodGet, path+"?days=30&sourceIds=", "", "")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("empty filter = %d: %s", rec.Code, rec.Body.String())
+	}
+	filtered = statusHistoryAnswer{}
+	if err := json.Unmarshal(rec.Body.Bytes(), &filtered); err != nil {
+		t.Fatalf("decode empty filter: %v", err)
+	}
+	if len(filtered.Components) != 0 || len(filtered.Service.Days) != 30 {
+		t.Errorf("empty filter = %d components, %d service days", len(filtered.Components), len(filtered.Service.Days))
+	}
+
+	if err := st.SetComponentHidden(ctx, slug, "api", true); err != nil {
+		t.Fatalf("SetComponentHidden: %v", err)
+	}
+	rec = call(t, router, http.MethodGet, path+"?days=30&sourceIds=web,api", "", "")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("hidden public = %d: %s", rec.Code, rec.Body.String())
+	}
+	filtered = statusHistoryAnswer{}
+	if err := json.Unmarshal(rec.Body.Bytes(), &filtered); err != nil {
+		t.Fatalf("decode hidden public: %v", err)
+	}
+	if len(filtered.Components) != 1 || filtered.Components[0].SourceID != "web" {
+		t.Errorf("public hidden components = %+v, want only web", filtered.Components)
+	}
+	if got := rec.Header().Get("Cache-Control"); got != "public, max-age=60, stale-while-revalidate=300" {
+		t.Errorf("public cache with hidden filter = %q", got)
+	}
+
+	staff := testUser(t, st, auth.RoleAdmin)
+	cookie := sessionFor(t, st, staff)
+	rec = call(t, router, http.MethodGet, path+"?days=30&sourceIds=web,api", "", cookie)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("hidden staff = %d: %s", rec.Code, rec.Body.String())
+	}
+	filtered = statusHistoryAnswer{}
+	if err := json.Unmarshal(rec.Body.Bytes(), &filtered); err != nil {
+		t.Fatalf("decode hidden staff: %v", err)
+	}
+	if len(filtered.Components) != 2 {
+		t.Errorf("staff hidden filter = %+v, want web and api", filtered.Components)
+	}
+	if got := rec.Header().Get("Cache-Control"); got != "no-store" {
+		t.Errorf("staff filtered Cache-Control = %q, want no-store", got)
 	}
 }

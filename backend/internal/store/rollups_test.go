@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"fmt"
+	"reflect"
 	"testing"
 	"time"
 )
@@ -705,4 +706,130 @@ func findHistoryDayForStore(t *testing.T, days []StatusHistoryDay, date string) 
 	}
 	t.Fatalf("day %s not found", date)
 	return StatusHistoryDay{}
+}
+
+// The batched legacy fallback returns the same carried worst-state days as the
+// single-component path for every component, including one with no events.
+func TestLegacyWorstForComponentsMatchesSingleQueries(t *testing.T) {
+	st := integrationStore(t)
+	ctx := context.Background()
+	slug := uniqueName("legacy-batch")
+	serviceID := alertService(t, st, slug)
+	now := time.Now().UTC()
+	today := rollupDayStart(now)
+	from := today.AddDate(0, 0, -6)
+	until := today.AddDate(0, 0, 1)
+
+	ids := make([]int64, 0, 3)
+	for i := 0; i < 3; i++ {
+		var id int64
+		if err := st.pool.QueryRow(ctx, `
+			insert into components (service_id, source_id, name, position, active)
+			values ($1, $2, $3, $4, true) returning id`,
+			serviceID, fmt.Sprintf("c%d", i), fmt.Sprintf("Component %d", i), i).Scan(&id); err != nil {
+			t.Fatalf("create component: %v", err)
+		}
+		ids = append(ids, id)
+	}
+	insert := func(componentID int64, status string, at time.Time) {
+		t.Helper()
+		if _, err := st.pool.Exec(ctx, `
+			insert into status_events (service_id, component_id, status, changed_at)
+			values ($1, $2, $3, $4)`, serviceID, componentID, status, at); err != nil {
+			t.Fatalf("insert event: %v", err)
+		}
+	}
+	// c0 starts before the window, degrades for a day and recovers. c1 and c2
+	// only change inside or stay empty to exercise the map defaults.
+	insert(ids[0], "ok", from.AddDate(0, 0, -5))
+	insert(ids[0], "degraded", from.AddDate(0, 0, 2).Add(12*time.Hour))
+	insert(ids[0], "ok", from.AddDate(0, 0, 3).Add(6*time.Hour))
+	insert(ids[1], "major", from.AddDate(0, 0, 1).Add(3*time.Hour))
+
+	batched, err := st.legacyWorstForComponents(ctx, serviceID, ids, from, 7, until)
+	if err != nil {
+		t.Fatalf("legacyWorstForComponents: %v", err)
+	}
+	if len(batched) != len(ids) {
+		t.Fatalf("batched entries = %d, want %d", len(batched), len(ids))
+	}
+	for _, id := range ids {
+		single, err := st.legacyWorstForTarget(ctx, serviceID, &id, from, 7, until)
+		if err != nil {
+			t.Fatalf("legacyWorstForTarget %d: %v", id, err)
+		}
+		if !reflect.DeepEqual(batched[id], single) {
+			t.Errorf("component %d batched = %v, single = %v", id, batched[id], single)
+		}
+	}
+	if empty := batched[ids[2]]; len(empty) != 7 {
+		t.Errorf("empty component days = %v, want 7 empty days", empty)
+	} else {
+		for i, status := range empty {
+			if status != "" {
+				t.Errorf("empty component day %d = %q, want empty", i, status)
+			}
+		}
+	}
+}
+
+// Filtering the component series does not change the component-weighted
+// service series, which must keep using every visible component.
+func TestStatusHistoryFilterKeepsWholeServiceSeries(t *testing.T) {
+	st := integrationStore(t)
+	ctx := context.Background()
+	slug := uniqueName("status-history-filter")
+	serviceID := alertService(t, st, slug)
+	now := time.Now().UTC()
+	day := rollupDayStart(now).AddDate(0, 0, -1)
+
+	insertComponent := func(sourceID string, position int) int64 {
+		t.Helper()
+		var id int64
+		if err := st.pool.QueryRow(ctx, `
+			insert into components (service_id, source_id, name, position, active)
+			values ($1, $2, $3, $4, true) returning id`,
+			serviceID, sourceID, sourceID, position).Scan(&id); err != nil {
+			t.Fatalf("create component: %v", err)
+		}
+		return id
+	}
+	insertRollup := func(componentID int64, sec StatusSeconds, tracked int) {
+		t.Helper()
+		if _, err := st.pool.Exec(ctx, `
+			insert into daily_rollups
+				(service_id, component_id, day, ok_seconds, degraded_seconds, partial_seconds,
+				 major_seconds, maintenance_seconds, unknown_seconds, tracked_seconds, updated_at)
+			values ($1, $2, $3::date, $4, $5, $6, $7, $8, $9, $10, now())`,
+			serviceID, componentID, rollupDate(day), sec.OK, sec.Degraded, sec.Partial,
+			sec.Major, sec.Maintenance, sec.Unknown, tracked); err != nil {
+			t.Fatalf("insert rollup: %v", err)
+		}
+	}
+	okID := insertComponent("ok-one", 1)
+	degradedID := insertComponent("degraded-one", 2)
+	insertRollup(okID, StatusSeconds{OK: 86400}, 86400)
+	insertRollup(degradedID, StatusSeconds{Degraded: 86400}, 86400)
+
+	full, err := st.statusHistoryAt(ctx, slug, Public(), 7, "", now)
+	if err != nil {
+		t.Fatalf("full history: %v", err)
+	}
+	filtered, err := st.statusHistoryFor(ctx, slug, Public(), 7, "", []string{"degraded-one"}, now)
+	if err != nil {
+		t.Fatalf("filtered history: %v", err)
+	}
+	if len(filtered.Components) != 1 || filtered.Components[0].SourceID != "degraded-one" {
+		t.Fatalf("filtered components = %+v, want only degraded-one", filtered.Components)
+	}
+	if !reflect.DeepEqual(filtered.Service.Days, full.Service.Days) {
+		t.Errorf("filtered service days changed: %+v vs %+v", filtered.Service.Days, full.Service.Days)
+	}
+	only, err := st.statusHistoryFor(ctx, slug, Public(), 7, "", []string{}, now)
+	if err != nil {
+		t.Fatalf("service only history: %v", err)
+	}
+	if len(only.Components) != 0 || !reflect.DeepEqual(only.Service.Days, full.Service.Days) {
+		t.Errorf("service-only result = %d components, service match %v", len(only.Components), reflect.DeepEqual(only.Service.Days, full.Service.Days))
+	}
 }
