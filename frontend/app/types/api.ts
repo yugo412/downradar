@@ -12,8 +12,8 @@ export interface Vendor {
   region?: string
   logoUrl?: string
   status: Health
-  // Where status came from and what the component list supports. Vendor rows
-  // stay vendor-reported; derived rows are calculated proportionally.
+  // Overall status comes from the component distribution. reportedStatus is
+  // the vendor's own overall status when the adapter publishes one.
   statusSource?: 'vendor' | 'derived'
   reportedStatus?: Health
   derivedStatus?: Health

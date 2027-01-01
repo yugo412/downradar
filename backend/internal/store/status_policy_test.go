@@ -25,7 +25,7 @@ func statusComponents(major, ok int, group string) []adapters.ComponentStatus {
 	return out
 }
 
-func TestApplyReportKeepsVendorMajorAndExposesScope(t *testing.T) {
+func TestApplyReportVendorMajorBecomesMetadata(t *testing.T) {
 	st := integrationStore(t)
 	ctx := context.Background()
 	slug := uniqueName("drb-status")
@@ -59,8 +59,8 @@ func TestApplyReportKeepsVendorMajorAndExposesScope(t *testing.T) {
 		&status, &source, &reported, &derived, &sourceUpdated); err != nil {
 		t.Fatalf("read service_state: %v", err)
 	}
-	if status != "major" || source != "vendor" || reported != "major" || derived != "partial" {
-		t.Errorf("service_state = (%q, %q, %q, %q), want (major, vendor, major, partial)", status, source, reported, derived)
+	if status != "ok" || source != "derived" || reported != "major" || derived != "ok" {
+		t.Errorf("service_state = (%q, %q, %q, %q), want (ok, derived, major, ok)", status, source, reported, derived)
 	}
 	wantSourceUpdated := time.Date(2026, 12, 27, 21, 18, 0, 0, time.UTC)
 	if !sourceUpdated.Equal(wantSourceUpdated) {
@@ -71,8 +71,8 @@ func TestApplyReportKeepsVendorMajorAndExposesScope(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GetVendor: %v", err)
 	}
-	if detail.Status != "major" || detail.StatusSource != "vendor" || detail.ReportedStatus != "major" ||
-		detail.DerivedStatus != "partial" {
+	if detail.Status != "ok" || detail.StatusSource != "derived" || detail.ReportedStatus != "major" ||
+		detail.DerivedStatus != "ok" {
 		t.Errorf("detail status fields = %+v", detail.VendorSummary)
 	}
 	if !detail.StatusInconsistent || !detail.StatusStale {
@@ -98,19 +98,65 @@ func TestApplyReportKeepsVendorMajorAndExposesScope(t *testing.T) {
 	if listed == nil {
 		t.Fatalf("%s missing from list", slug)
 	}
-	if !listed.StatusInconsistent || !listed.StatusStale || listed.Scope.Affected != 2 || listed.Scope.Total != 15 {
+	if listed.Status != "ok" || listed.StatusSource != "derived" || listed.ReportedStatus != "major" ||
+		!listed.StatusInconsistent || !listed.StatusStale || listed.Scope.Affected != 2 || listed.Scope.Total != 15 {
 		t.Errorf("list status metadata = %+v", *listed)
 	}
 }
 
-func TestApplyReportDerivedMinorityIsCappedAndMaintenanceIgnored(t *testing.T) {
+func TestApplyReportEidoLikeInstatusResolvesOperational(t *testing.T) {
+	st := integrationStore(t)
+	ctx := context.Background()
+	slug := uniqueName("eido-status")
+	id := testService(t, st, slug)
+	if _, err := st.pool.Exec(ctx, `
+		update services set status = 'published', visibility = 'public' where id = $1`, id); err != nil {
+		t.Fatalf("publish service: %v", err)
+	}
+
+	components := statusComponents(1, 10, "")
+	components[0].Name = "Educate"
+	rep := adapters.Report{
+		Kind:       "instatus",
+		Global:     adapters.HealthMajor,
+		FetchedAt:  time.Now().UTC(),
+		Components: components,
+		Incidents: []adapters.Incident{{
+			SourceID: "educate-outage", Name: "Educate outage", Status: "investigating",
+			Impact: "major", StartedAt: time.Now().UTC().Add(-time.Hour),
+		}},
+	}
+	if _, err := st.ApplyReport(ctx, id, rep); err != nil {
+		t.Fatalf("ApplyReport: %v", err)
+	}
+	var status, source, reported, derived string
+	if err := st.pool.QueryRow(ctx, `
+		select status, status_source, reported_status, derived_status
+		from service_state where service_id = $1`, id).Scan(
+		&status, &source, &reported, &derived); err != nil {
+		t.Fatalf("read service_state: %v", err)
+	}
+	if status != "ok" || source != "derived" || reported != "major" || derived != "ok" {
+		t.Errorf("eido state = (%q, %q, %q, %q), want (ok, derived, major, ok)", status, source, reported, derived)
+	}
+	detail, err := st.GetVendor(ctx, slug, Viewer{})
+	if err != nil {
+		t.Fatalf("GetVendor: %v", err)
+	}
+	if detail.Status != "ok" || !detail.StatusInconsistent || detail.Scope.Affected != 1 || detail.Scope.Total != 11 {
+		t.Errorf("eido detail = %+v", detail.VendorSummary)
+	}
+	if len(detail.Incidents) != 1 || detail.Incidents[0].Impact != "major" {
+		t.Errorf("eido incidents = %+v", detail.Incidents)
+	}
+}
+
+func TestApplyReportComponentMajorityAndMaintenanceIgnored(t *testing.T) {
 	st := integrationStore(t)
 	ctx := context.Background()
 	slug := uniqueName("derived-minority")
 	id := testService(t, st, slug)
 
-	// One major component out of 67 would have been major under the old
-	// worst-of-components rule; the proportional policy caps it at partial.
 	components := statusComponents(1, 66, "API")
 	rep := adapters.Report{
 		Kind:       "statusiq",
@@ -127,12 +173,10 @@ func TestApplyReportDerivedMinorityIsCappedAndMaintenanceIgnored(t *testing.T) {
 		&status, &source, &derived); err != nil {
 		t.Fatalf("read service_state: %v", err)
 	}
-	if status != "partial" || source != "derived" || derived != "partial" {
-		t.Errorf("minority derived = (%q, %q, %q), want (partial, derived, partial)", status, source, derived)
+	if status != "ok" || source != "derived" || derived != "ok" {
+		t.Errorf("minority derived = (%q, %q, %q), want (ok, derived, ok)", status, source, derived)
 	}
 
-	// Maintenance and unknown components are not outages and do not count in
-	// the rated denominator.
 	maintenance := adapters.Report{
 		Kind:      "statusiq",
 		FetchedAt: time.Now().UTC().Add(time.Minute),
@@ -152,7 +196,6 @@ func TestApplyReportDerivedMinorityIsCappedAndMaintenanceIgnored(t *testing.T) {
 		t.Errorf("status with maintenance/unknown = %q, want degraded", status)
 	}
 
-	// A single maintained component reads maintenance, not major.
 	single := adapters.Report{
 		Kind:      "statusiq",
 		FetchedAt: time.Now().UTC().Add(2 * time.Minute),
@@ -171,17 +214,19 @@ func TestApplyReportDerivedMinorityIsCappedAndMaintenanceIgnored(t *testing.T) {
 	}
 }
 
-func TestApplyReportDerivedWideOutageAndSingleComponentStayMajor(t *testing.T) {
+func TestApplyReportMajorityOutageAndSingleComponentStayMajor(t *testing.T) {
 	st := integrationStore(t)
 	ctx := context.Background()
 
 	for _, tc := range []struct {
 		name       string
 		components []adapters.ComponentStatus
+		want       string
 	}{
-		{"wide", statusComponents(24, 24, "Cloud")},
-		{"single", statusComponents(1, 0, "API")},
-		{"threshold", statusComponents(1, 3, "API")},
+		{"wide", statusComponents(24, 24, "Cloud"), "major"},
+		{"single", statusComponents(1, 0, "API"), "major"},
+		{"half", statusComponents(1, 1, "API"), "major"},
+		{"minority", statusComponents(1, 3, "API"), "ok"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			id := testService(t, st, uniqueName("derived-major-"+tc.name))
@@ -198,8 +243,8 @@ func TestApplyReportDerivedWideOutageAndSingleComponentStayMajor(t *testing.T) {
 				&status, &source); err != nil {
 				t.Fatalf("read service_state: %v", err)
 			}
-			if status != "major" || source != "derived" {
-				t.Errorf("status = (%q, %q), want (major, derived)", status, source)
+			if status != tc.want || source != "derived" {
+				t.Errorf("status = (%q, %q), want (%q, derived)", status, source, tc.want)
 			}
 		})
 	}
@@ -225,13 +270,13 @@ func TestApplyReportIncludeFilterDerivesFromWatchedComponents(t *testing.T) {
 	if _, err := st.ApplyReport(ctx, id, rep); err != nil {
 		t.Fatalf("ApplyReport: %v", err)
 	}
-	var status, source string
+	var status, source, reported string
 	if err := st.pool.QueryRow(ctx, `
-		select status, status_source from service_state where service_id = $1`, id).Scan(&status, &source); err != nil {
+		select status, status_source, reported_status from service_state where service_id = $1`, id).Scan(&status, &source, &reported); err != nil {
 		t.Fatalf("read service_state: %v", err)
 	}
-	if status != "ok" || source != "derived" {
-		t.Errorf("include-filtered status = (%q, %q), want (ok, derived)", status, source)
+	if status != "ok" || source != "derived" || reported != "major" {
+		t.Errorf("include-filtered status = (%q, %q, %q), want (ok, derived, major)", status, source, reported)
 	}
 }
 
@@ -243,8 +288,6 @@ func TestApplyReportLegacyDerivedDowngradeDoesNotEnqueueAlert(t *testing.T) {
 		t.Fatalf("SubscribeAlert: %v", err)
 	}
 
-	// Old worst-of-components row from before the migration: status major,
-	// no recorded source.
 	if _, err := st.ApplyReport(ctx, id, adapters.Report{
 		Kind:       "statusiq",
 		Global:     adapters.HealthMajor,
@@ -279,7 +322,7 @@ func TestApplyReportLegacyDerivedDowngradeDoesNotEnqueueAlert(t *testing.T) {
 		select status, status_source from service_state where service_id = $1`, id).Scan(&status, &source); err != nil {
 		t.Fatalf("read corrected state: %v", err)
 	}
-	if status != "partial" || source != "derived" {
-		t.Errorf("corrected state = (%q, %q), want (partial, derived)", status, source)
+	if status != "ok" || source != "derived" {
+		t.Errorf("corrected state = (%q, %q), want (ok, derived)", status, source)
 	}
 }

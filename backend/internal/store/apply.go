@@ -66,8 +66,7 @@ func (s *Store) ApplyReport(ctx context.Context, serviceID int64, rep adapters.R
 	defer func() { _ = tx.Rollback(ctx) }()
 
 	var kind string
-	var includeFiltered bool
-	err = tx.QueryRow(ctx, `select kind, cardinality(include_components) > 0 from services where id = $1`, serviceID).Scan(&kind, &includeFiltered)
+	err = tx.QueryRow(ctx, `select kind from services where id = $1`, serviceID).Scan(&kind)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return false, ErrNotFound
 	}
@@ -147,19 +146,15 @@ func (s *Store) ApplyReport(ctx context.Context, serviceID int64, rep adapters.R
 		}
 	}
 
-	status, source, derived := adapters.EvaluateOverall(rep.Kind, includeFiltered, rep.Global, rep.Components, rep.Incidents)
+	evaluated := adapters.EvaluateOverall(rep.Kind, rep.Global, rep.Components)
 	state := serviceStateUpdate{
-		status:   status,
-		source:   source,
-		derived:  derived,
-		reported: rep.Global,
+		status:           evaluated.Status,
+		source:           evaluated.Source,
+		derived:          evaluated.Derived,
+		reported:         evaluated.Reported,
+		legacyCorrection: true,
 	}
-	if source == adapters.StatusSourceDerived {
-		state.reported = ""
-		state.sourceUpdatedAt = nil
-		state.legacyCorrection = true
-	} else {
-		state.reported = status
+	if evaluated.Reported != "" {
 		state.sourceUpdatedAt = nullTime(rep.SourceUpdatedAt)
 	}
 	didChange, err := s.applyServiceState(ctx, tx, serviceID, state, changedAt, rep.SourceUpdatedAt)

@@ -1,19 +1,15 @@
 package adapters
 
-import (
-	"testing"
-	"time"
-)
+import "testing"
 
 func comp(name string, status Health) ComponentStatus {
 	return ComponentStatus{SourceID: name, Name: name, Status: status}
 }
 
-func TestDeriveOverallProportionalMajor(t *testing.T) {
+func TestDeriveOverallComponentMajority(t *testing.T) {
 	cases := []struct {
 		name       string
 		components []ComponentStatus
-		incidents  []Incident
 		want       Health
 	}{
 		{
@@ -27,28 +23,54 @@ func TestDeriveOverallProportionalMajor(t *testing.T) {
 			want:       HealthOK,
 		},
 		{
-			name: "one major of four rated is major at threshold",
+			name:       "one major out of eleven is operational",
+			components: append([]ComponentStatus{comp("educate", HealthMajor)}, manyOK(10)...),
+			want:       HealthOK,
+		},
+		{
+			name:       "two major out of fifteen is operational",
+			components: append([]ComponentStatus{comp("a", HealthMajor), comp("b", HealthMajor)}, manyOK(13)...),
+			want:       HealthOK,
+		},
+		{
+			name: "one major out of four is operational",
 			components: []ComponentStatus{
 				comp("a", HealthMajor), comp("b", HealthOK), comp("c", HealthOK), comp("d", HealthOK),
 			},
-			want: HealthMajor,
+			want: HealthOK,
 		},
 		{
-			name: "one major of five rated is capped at partial",
+			name: "one major and one ok is major at half threshold",
 			components: []ComponentStatus{
-				comp("a", HealthMajor), comp("b", HealthOK), comp("c", HealthOK), comp("d", HealthOK), comp("e", HealthOK),
+				comp("a", HealthMajor), comp("b", HealthOK),
 			},
-			want: HealthPartial,
-		},
-		{
-			name:       "one minority component out of 67 is partial",
-			components: append([]ComponentStatus{comp("a", HealthMajor)}, manyOK(66)...),
-			want:       HealthPartial,
+			want: HealthMajor,
 		},
 		{
 			name:       "wide outage stays major",
 			components: append(manyMajor(24), manyOK(24)...),
 			want:       HealthMajor,
+		},
+		{
+			name:       "one partial out of ten is operational",
+			components: append([]ComponentStatus{comp("a", HealthPartial)}, manyOK(9)...),
+			want:       HealthOK,
+		},
+		{
+			name:       "six partial out of ten is partial",
+			components: append(manyPartial(6), manyOK(4)...),
+			want:       HealthPartial,
+		},
+		{
+			name:       "five degraded out of nine is degraded",
+			components: append(manyDegraded(5), manyOK(4)...),
+			want:       HealthDegraded,
+		},
+		{
+			name: "one major and five degraded out of eleven is degraded",
+			components: append([]ComponentStatus{comp("major", HealthMajor)},
+				append(manyDegraded(5), manyOK(5)...)...),
+			want: HealthDegraded,
 		},
 		{
 			name: "maintenance and unknown do not count as outages",
@@ -72,44 +94,13 @@ func TestDeriveOverallProportionalMajor(t *testing.T) {
 			want: HealthUnknown,
 		},
 		{
-			name: "resolved major incident is ignored",
-			components: []ComponentStatus{
-				comp("a", HealthOK), comp("b", HealthOK), comp("c", HealthOK), comp("d", HealthOK),
-			},
-			incidents: []Incident{{
-				SourceID: "old", Status: "resolved", Impact: "major",
-				ResolvedAt: ptrTime(),
-			}},
-			want: HealthOK,
-		},
-		{
-			name: "active major incident keeps a minority outage major",
-			components: []ComponentStatus{
-				comp("a", HealthMajor), comp("b", HealthOK), comp("c", HealthOK), comp("d", HealthOK), comp("e", HealthOK),
-			},
-			incidents: []Incident{{SourceID: "open", Status: "investigating", Impact: "major"}},
-			want:      HealthMajor,
-		},
-		{
-			name: "active minor incident sets a degraded floor",
-			components: []ComponentStatus{
-				comp("a", HealthOK), comp("b", HealthOK), comp("c", HealthOK), comp("d", HealthOK),
-			},
-			incidents: []Incident{{SourceID: "open", Status: "monitoring", Impact: "minor"}},
-			want:      HealthDegraded,
-		},
-		{
-			name: "scheduled maintenance incident does not raise status",
-			components: []ComponentStatus{
-				comp("a", HealthOK), comp("b", HealthOK),
-			},
-			incidents: []Incident{{SourceID: "maint", Status: "scheduled", Impact: "maintenance"}},
-			want:      HealthOK,
+			name: "no components is unknown",
+			want: HealthUnknown,
 		},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := DeriveOverall(tc.components, tc.incidents).Status; got != tc.want {
+			if got := DeriveOverall(tc.components).Status; got != tc.want {
 				t.Errorf("DeriveOverall = %q, want %q", got, tc.want)
 			}
 		})
@@ -122,31 +113,41 @@ func TestEvaluateOverallSources(t *testing.T) {
 		{SourceID: "owner", Name: "Owner App", Group: "Washify", Status: HealthMajor},
 	}, manyOK(13)...)
 
-	status, source, derived := EvaluateOverall("statusio", false, HealthMajor, drbComponents, nil)
-	if status != HealthMajor || source != StatusSourceVendor || derived != HealthPartial {
-		t.Errorf("statusio vendor major = (%q, %q, %q), want (major, vendor, partial)", status, source, derived)
+	got := EvaluateOverall("statusio", HealthMajor, drbComponents)
+	if got.Status != HealthOK || got.Source != StatusSourceDerived || got.Reported != HealthMajor || got.Derived != HealthOK {
+		t.Errorf("statusio vendor minority = %+v, want ok/derived with reported major", got)
 	}
 
-	status, source, derived = EvaluateOverall("statusiq", false, HealthPartial, drbComponents, nil)
-	if status != HealthPartial || source != StatusSourceDerived || derived != HealthPartial {
-		t.Errorf("statusiq derived minority = (%q, %q, %q), want (partial, derived, partial)", status, source, derived)
+	eido := append([]ComponentStatus{comp("educate", HealthMajor)}, manyOK(10)...)
+	got = EvaluateOverall("instatus", HealthMajor, eido)
+	if got.Status != HealthOK || got.Source != StatusSourceDerived || got.Reported != HealthMajor || got.Derived != HealthOK {
+		t.Errorf("instatus eido = %+v, want ok/derived with reported major", got)
 	}
 
-	status, source, derived = EvaluateOverall("statuspage", true, HealthMajor,
-		[]ComponentStatus{comp("watched", HealthOK)}, nil)
-	if status != HealthOK || source != StatusSourceDerived || derived != HealthOK {
-		t.Errorf("include-filtered vendor row = (%q, %q, %q), want (ok, derived, ok)", status, source, derived)
+	got = EvaluateOverall("statusiq", HealthMajor, drbComponents)
+	if got.Status != HealthOK || got.Source != StatusSourceDerived || got.Reported != "" || got.Derived != HealthOK {
+		t.Errorf("statusiq minority = %+v, want ok/derived without reported", got)
 	}
 
-	status, source, derived = EvaluateOverall("aws", false, HealthMajor, manyOK(3), nil)
-	if status != HealthOK || source != StatusSourceDerived || derived != HealthOK {
-		t.Errorf("derived adapter with no affected components = (%q, %q, %q), want (ok, derived, ok)", status, source, derived)
+	got = EvaluateOverall("statuspage", HealthMajor, []ComponentStatus{comp("watched", HealthOK)})
+	if got.Status != HealthOK || got.Source != StatusSourceDerived || got.Reported != HealthMajor || got.Derived != HealthOK {
+		t.Errorf("statuspage watched = %+v, want ok/derived with reported major", got)
 	}
-}
 
-func ptrTime() *time.Time {
-	at := time.Date(2026, 12, 30, 0, 0, 0, 0, time.UTC)
-	return &at
+	got = EvaluateOverall("aws", HealthMajor, manyOK(3))
+	if got.Status != HealthOK || got.Source != StatusSourceDerived || got.Reported != "" || got.Derived != HealthOK {
+		t.Errorf("aws with no affected components = %+v, want ok/derived", got)
+	}
+
+	got = EvaluateOverall("statusio", HealthMajor, nil)
+	if got.Status != HealthMajor || got.Source != StatusSourceVendor || got.Reported != HealthMajor || got.Derived != HealthMajor {
+		t.Errorf("vendor with no components = %+v, want vendor fallback major", got)
+	}
+
+	got = EvaluateOverall("", HealthMajor, []ComponentStatus{comp("web", HealthOK)})
+	if got.Status != HealthMajor || got.Source != StatusSourceVendor || got.Reported != HealthMajor || got.Derived != HealthOK {
+		t.Errorf("legacy fixture without kind = %+v, want legacy major", got)
+	}
 }
 
 func manyOK(n int) []ComponentStatus {
@@ -161,6 +162,22 @@ func manyMajor(n int) []ComponentStatus {
 	out := make([]ComponentStatus, 0, n)
 	for i := 0; i < n; i++ {
 		out = append(out, ComponentStatus{SourceID: "major", Name: "Major", Status: HealthMajor})
+	}
+	return out
+}
+
+func manyPartial(n int) []ComponentStatus {
+	out := make([]ComponentStatus, 0, n)
+	for i := 0; i < n; i++ {
+		out = append(out, ComponentStatus{SourceID: "partial", Name: "Partial", Status: HealthPartial})
+	}
+	return out
+}
+
+func manyDegraded(n int) []ComponentStatus {
+	out := make([]ComponentStatus, 0, n)
+	for i := 0; i < n; i++ {
+		out = append(out, ComponentStatus{SourceID: "degraded", Name: "Degraded", Status: HealthDegraded})
 	}
 	return out
 }

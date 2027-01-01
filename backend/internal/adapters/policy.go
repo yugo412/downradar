@@ -1,10 +1,8 @@
 package adapters
 
-import "strings"
-
-// StatusSource says where a service's overall status came from. A vendor
-// reports an overall state of its own on some platforms; on others the adapter
-// calculates one from the component rows.
+// StatusSource says where a service's overall status came from. Component
+// distribution is the normal source; vendor is kept only as a fallback when a
+// vendor platform reports no components at all.
 type StatusSource string
 
 const (
@@ -12,8 +10,7 @@ const (
 	StatusSourceDerived StatusSource = "derived"
 )
 
-// DerivedSummary is the status calculated from component rows and open
-// incidents, independent of any overall status the vendor publishes.
+// DerivedSummary is the status calculated from the component distribution.
 type DerivedSummary struct {
 	Status   Health
 	Affected int
@@ -24,8 +21,16 @@ type DerivedSummary struct {
 	Degraded int
 }
 
-// derivedOverallKinds are adapters whose overall status is calculated from
-// component rows (and not from an overall state published by the vendor).
+// OverallResult is what ApplyReport stores for one service.
+type OverallResult struct {
+	Status   Health
+	Source   StatusSource
+	Reported Health
+	Derived  Health
+}
+
+// derivedOverallKinds are adapters whose Global is calculated from component
+// rows rather than published by the vendor as an overall state.
 var derivedOverallKinds = map[string]bool{
 	"adobe":            true,
 	"alibaba":          true,
@@ -98,12 +103,17 @@ var vendorOverallKinds = map[string]bool{
 }
 
 // OverallSourceOf returns the audited source for an adapter kind. Unknown
-// kinds, including test fixtures without a kind, keep the reported value.
+// kinds, including test fixtures without a kind, use the legacy reported value.
 func OverallSourceOf(kind string) StatusSource {
 	if derivedOverallKinds[kind] {
 		return StatusSourceDerived
 	}
 	return StatusSourceVendor
+}
+
+// IsKnownOverallKind says whether kind is in either audited classification.
+func IsKnownOverallKind(kind string) bool {
+	return derivedOverallKinds[kind] || vendorOverallKinds[kind]
 }
 
 // OverallKinds returns the classified kinds, for the audit test and staff
@@ -120,130 +130,91 @@ func OverallKinds() (derived, vendor map[string]bool) {
 	return derived, vendor
 }
 
-// DeriveOverall calculates the proportional status from component rows and
-// active incidents. Maintenance and unknown components are not outages and do
-// not dilute the rated share. A service with one rated component takes its
-// status; a service needs at least 25% of each rated component to be major
-// before it reads major. A single minority major component is capped at partial.
-func DeriveOverall(components []ComponentStatus, incidents []Incident) DerivedSummary {
+// DeriveOverall calculates the overall status from the component distribution.
+// Maintenance and unknown components are not outages and do not count in the
+// rated denominator. A status level needs at least half of the rated components
+// at that severity (or worse): major needs half major, partial needs half
+// major+partial, degraded needs half affected; otherwise the service reads
+// operational. This makes one major component out of eleven operational overall
+// while a single-component service follows that component and a wide outage
+// stays major. Incident impact is metadata, not an overall-status override.
+func DeriveOverall(components []ComponentStatus) DerivedSummary {
 	sum := DerivedSummary{Total: len(components)}
 	hasMaintenance := false
-	var single Health
+	hasUnknown := false
 	for _, c := range components {
 		switch c.Status {
 		case HealthOK:
 			sum.Rated++
-			single = c.Status
 		case HealthDegraded:
 			sum.Rated++
 			sum.Affected++
 			sum.Degraded++
-			single = c.Status
 		case HealthPartial:
 			sum.Rated++
 			sum.Affected++
 			sum.Partial++
-			single = c.Status
 		case HealthMajor:
 			sum.Rated++
 			sum.Affected++
 			sum.Major++
-			single = c.Status
 		case HealthMaintenance:
 			hasMaintenance = true
+		default:
+			hasUnknown = true
 		}
 	}
 
 	switch {
 	case sum.Rated == 0:
-		if hasMaintenance {
+		switch {
+		case hasMaintenance:
 			sum.Status = HealthMaintenance
-		} else {
+		case hasUnknown:
+			sum.Status = HealthUnknown
+		default:
 			sum.Status = HealthUnknown
 		}
-	case sum.Rated == 1:
-		sum.Status = single
-	case sum.Major > 0 && sum.Major*4 >= sum.Rated:
+	case sum.Major*2 >= sum.Rated:
 		sum.Status = HealthMajor
-	case sum.Major > 0 || sum.Partial > 0:
+	case (sum.Major+sum.Partial)*2 >= sum.Rated:
 		sum.Status = HealthPartial
-	case sum.Degraded > 0:
+	case sum.Affected*2 >= sum.Rated:
 		sum.Status = HealthDegraded
 	default:
 		sum.Status = HealthOK
 	}
-
-	if incident := activeIncidentHealth(incidents); incident.Severity() > sum.Status.Severity() {
-		sum.Status = incident
-	}
 	return sum
 }
 
-// EvaluateOverall picks the status to store for an adapter report. A vendor
-// reported overall stays the displayed status unless an include filter scopes
-// the service to a subset of the page. Derived adapters use the proportional
-// status; if a derived adapter sent no component or incident evidence at all,
-// its reported value is kept rather than turning the service unknown.
-func EvaluateOverall(kind string, includeFiltered bool, reported Health, components []ComponentStatus, incidents []Incident) (status Health, source StatusSource, derived Health) {
-	summary := DeriveOverall(components, incidents)
-	derived = summary.Status
-	source = OverallSourceOf(kind)
-	if includeFiltered {
-		source = StatusSourceDerived
-	}
-	if source == StatusSourceDerived {
-		if derived == HealthUnknown && len(components) == 0 && len(incidents) == 0 && reported != "" && reported != HealthUnknown {
-			return reported, source, reported
+// EvaluateOverall returns the stored overall status for a report. Known
+// adapter kinds use the component majority rule; the vendor overall is kept as
+// Reported metadata instead of overriding the component result. When a known
+// vendor adapter reports no components at all its reported status is the only
+// evidence and is used as a fallback. Unknown kinds keep the legacy reported
+// value so fixtures without a kind stay stable.
+func EvaluateOverall(kind string, reported Health, components []ComponentStatus) OverallResult {
+	derived := DeriveOverall(components).Status
+	if kind == "" || !IsKnownOverallKind(kind) {
+		if reported != "" {
+			return OverallResult{Status: reported, Source: StatusSourceVendor, Reported: reported, Derived: derived}
 		}
-		return derived, source, derived
+		return OverallResult{Status: derived, Source: StatusSourceDerived, Derived: derived}
 	}
-	if reported == "" {
-		return derived, StatusSourceDerived, derived
-	}
-	return reported, StatusSourceVendor, derived
-}
 
-func activeIncidentHealth(incidents []Incident) Health {
-	worst := HealthOK
-	for _, inc := range incidents {
-		if !incidentOpen(inc) {
-			continue
-		}
-		health := incidentHealth(inc.Impact)
-		if health.Severity() > worst.Severity() {
-			worst = health
+	vendorReported := OverallSourceOf(kind) == StatusSourceVendor
+	reportedStatus := Health("")
+	if vendorReported && reported != "" && reported != HealthUnknown {
+		reportedStatus = reported
+	}
+	if len(components) == 0 && vendorReported && reported != "" && reported != HealthUnknown {
+		return OverallResult{
+			Status: reported, Source: StatusSourceVendor,
+			Reported: reported, Derived: reported,
 		}
 	}
-	return worst
-}
-
-func incidentOpen(inc Incident) bool {
-	if inc.ResolvedAt != nil {
-		return false
+	return OverallResult{
+		Status: derived, Source: StatusSourceDerived,
+		Reported: reportedStatus, Derived: derived,
 	}
-	switch normalizeStatusWord(inc.Status) {
-	case "resolved", "completed", "finished", "canceled", "cancelled", "postmortem", "closed", "done", "fixed":
-		return false
-	}
-	return true
-}
-
-func incidentHealth(impact string) Health {
-	switch normalizeStatusWord(impact) {
-	case "critical", "major", "major_outage", "outage", "service_disruption", "security_issue", "down":
-		return HealthMajor
-	case "partial", "partial_outage", "partial_service_disruption":
-		return HealthPartial
-	case "minor", "degraded", "degraded_performance", "degradedperformance":
-		return HealthDegraded
-	default:
-		return HealthOK
-	}
-}
-
-func normalizeStatusWord(value string) string {
-	value = strings.ToLower(strings.TrimSpace(value))
-	value = strings.ReplaceAll(value, " ", "_")
-	value = strings.ReplaceAll(value, "-", "_")
-	return value
 }

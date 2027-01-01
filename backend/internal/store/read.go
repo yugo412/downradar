@@ -218,8 +218,7 @@ func applyStatusMetadata(v *VendorSummary, source, reported, derived string, sou
 	if source == "" {
 		source = string(adapters.StatusSourceVendor)
 	}
-	if source == string(adapters.StatusSourceDerived) {
-		reported = ""
+	if source == string(adapters.StatusSourceDerived) && reported == "" {
 		sourceUpdatedAt = nil
 	}
 	if reported == "" && source == string(adapters.StatusSourceVendor) {
@@ -232,10 +231,8 @@ func applyStatusMetadata(v *VendorSummary, source, reported, derived string, sou
 	v.ReportedStatus = reported
 	v.DerivedStatus = derived
 	v.StatusSourceUpdatedAt = sourceUpdatedAt
-	v.StatusInconsistent = source == string(adapters.StatusSourceVendor) &&
-		derived != "" && v.Status != derived
-	v.StatusStale = source == string(adapters.StatusSourceVendor) &&
-		sourceUpdatedAt != nil && latestChange != nil &&
+	v.StatusInconsistent = reported != "" && derived != "" && reported != derived
+	v.StatusStale = reported != "" && sourceUpdatedAt != nil && latestChange != nil &&
 		latestChange.Sub(*sourceUpdatedAt) > staleVendorStatusAge
 }
 

@@ -141,14 +141,12 @@ useSeoMeta({
             components and incidents underneath it.
           </p>
           <p class="mt-3 text-sm leading-relaxed text-base-content/60">
-            Where a status page publishes its own overall status, DownRadar keeps that vendor-reported
-            state and shows the component scope beside it, along with whether the vendor overall is
-            stale or differs from the component states. Where a platform has no overall status, the
-            overall status is calculated from the components: maintenance and unknown components do
-            not count as outages, a single minority major component is capped at partial, and a major
-            outage needs at least a quarter of rated components to be major or an open incident with
-            major impact. A service with an include filter is calculated from the components it
-            watches.
+            The overall status is calculated from the component distribution: maintenance and unknown
+            components do not count as outages, and a status level needs at least half of the rated
+            components at that severity or worse, so one major component out of eleven still reads as
+            operational overall. Where a status page also publishes its own overall status, that
+            vendor status is kept as comparison metadata and does not override the components. A
+            service with an include filter is calculated from the components it watches.
           </p>
           <p class="mt-3 text-sm leading-relaxed text-base-content/60">
             Daily status history is built from those recorded observations in UTC days. A component
