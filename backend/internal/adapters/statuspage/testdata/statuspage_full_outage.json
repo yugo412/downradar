@@ -1,0 +1,40 @@
+{
+  "page": {
+    "id": "spfulloutage",
+    "name": "Example",
+    "url": "https://status.example.com",
+    "time_zone": "America/Los_Angeles",
+    "updated_at": "2026-12-31T07:14:00.000-07:00"
+  },
+  "status": {
+    "indicator": "critical",
+    "description": "Major System Outage"
+  },
+  "components": [
+    {
+      "id": "comp-ok",
+      "name": "Dashboard",
+      "status": "operational",
+      "position": 1,
+      "group_id": null,
+      "group": false
+    },
+    {
+      "id": "comp-full",
+      "name": "Drift",
+      "status": "full_outage",
+      "position": 2,
+      "group_id": null,
+      "group": false
+    },
+    {
+      "id": "grp-1",
+      "name": "Group row",
+      "status": "operational",
+      "position": 3,
+      "group_id": null,
+      "group": true
+    }
+  ],
+  "incidents": []
+}
