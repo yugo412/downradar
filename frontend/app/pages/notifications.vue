@@ -12,7 +12,6 @@ const {
   feedLoaded: loaded,
   feedLoading: loading,
   feedError: loadError,
-  connected: liveConnected,
   unavailable: liveUnavailable,
   loadFeed,
   refresh,
@@ -330,14 +329,6 @@ function incidentMeta(item: FeedNotification) {
           Refresh
         </button>
       </div>
-      <p
-        v-else-if="liveConnected"
-        class="mt-3 flex items-center gap-1.5 px-1 text-[11px] font-medium text-base-content/40"
-        aria-live="polite"
-      >
-        <span class="live-dot live-dot-sm" aria-hidden="true" />
-        Live · new notifications appear here as they arrive
-      </p>
 
       <div v-if="loading && !loaded" class="mt-4 flex justify-center py-16">
         <span class="loading loading-spinner" />

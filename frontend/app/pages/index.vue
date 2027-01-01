@@ -161,16 +161,20 @@ function applyLiveVendor(summary: Vendor, statusChanged: boolean) {
   const current = data.value
   if (!current) return
 
-  const index = current.vendors.findIndex((vendor) => vendor.slug === summary.slug)
+  // Replace the array instead of editing it in place so the computed values
+  // built on it (the pulse, the last poll and the incident lists) see the new
+  // row. Vue skips notifying a computed whose result is the same reference.
+  const next = current.vendors.slice()
+  const index = next.findIndex((vendor) => vendor.slug === summary.slug)
   if (index >= 0) {
     // The event carries the whole public row, so it replaces the one on the
     // page: a pin the poll cleared is false here and has to disappear too.
-    current.vendors[index] = summary
+    next[index] = summary
   } else {
     // A service published while the page is open joins the board here.
-    current.vendors.push(summary)
+    next.push(summary)
   }
-  data.value = { vendors: current.vendors, count: current.vendors.length }
+  data.value = { vendors: next, count: next.length }
 
   // Incidents live on the detail, so a status change is the only event that can
   // add or resolve one. A burst of polls is folded into one read.
@@ -865,47 +869,14 @@ useSeoMeta({
               </NuxtLink>
             </div>
 
-            <div
-              class="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-base-content/45"
-            >
-              <span class="inline-flex items-center gap-1.5">
-                <AppIcon name="circle-check" class="size-3.5 text-success" />
-                Official status pages
-              </span>
-              <NuxtLink
-                to="/api#mcp"
-                class="inline-flex items-center gap-1.5 transition-colors hover:text-primary"
-              >
-                <AppIcon name="terminal" class="size-3.5" />
-                MCP feature
-              </NuxtLink>
-              <NuxtLink
-                to="/api#api"
-                class="inline-flex items-center gap-1.5 transition-colors hover:text-primary"
-              >
-                <AppIcon name="code" class="size-3.5" />
-                Public JSON API
-              </NuxtLink>
-            </div>
-            <p class="mt-2 max-w-xl text-[11px] leading-relaxed text-base-content/40">
-              Status pages are checked every 15 minutes by default, every 5 minutes while an
-              incident is open, and the interval can be changed per service or profile.
-            </p>
           </div>
 
           <div class="relative">
             <div class="pulse-card rounded-[1.35rem] p-4 sm:p-5">
-              <div class="flex items-start justify-between gap-3">
-                <div>
-                  <h2 class="flex items-center gap-2 text-sm font-bold tracking-tight">
-                    <AppIcon name="radio" class="size-4 text-primary" />
-                    Network pulse
-                  </h2>
-                  <p class="mt-1 text-xs text-base-content/45">
-                    Across {{ stats.total }} monitored {{ stats.total === 1 ? 'service' : 'services' }}
-                  </p>
-                </div>
-              </div>
+              <h2 class="flex items-center gap-2 text-sm font-bold tracking-tight">
+                <AppIcon name="radio" class="size-4 text-primary" />
+                Network pulse
+              </h2>
 
               <div class="pulse-bar mt-3.5" role="img" :aria-label="pulseLabel">
                 <span
@@ -981,10 +952,6 @@ useSeoMeta({
                   </p>
                 </div>
               </div>
-              <p v-if="stats.unknown" class="mt-2 text-[11px] text-base-content/40">
-                {{ stats.unknown }} {{ stats.unknown === 1 ? 'service has' : 'services have' }} no
-                reading yet.
-              </p>
 
               <div
                 class="mt-3.5 flex items-center justify-between gap-2 border-t border-base-300/70 pt-3 text-[11px] text-base-content/40"
@@ -1041,23 +1008,15 @@ useSeoMeta({
         aria-labelledby="pinned-title"
       >
         <div class="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between">
-          <div class="flex min-w-0 items-start gap-2.5">
+          <div class="flex min-w-0 items-center gap-2.5">
             <span
               class="grid size-8 shrink-0 place-items-center rounded-lg bg-warn-soft text-warn-strong"
             >
               <AppIcon name="pin" class="size-4" />
             </span>
-            <div class="min-w-0">
-              <div class="flex flex-wrap items-center gap-2">
-                <h2 id="pinned-title" class="text-sm font-bold tracking-tight text-base-content">
-                  Pinned services
-                </h2>
-              </div>
-              <p class="mt-0.5 text-[11px] leading-snug text-base-content/55 sm:text-xs">
-                Pinned by the DownRadar team while a service needs attention. Every pin clears
-                automatically once the service is operational again.
-              </p>
-            </div>
+            <h2 id="pinned-title" class="text-sm font-bold tracking-tight text-base-content">
+              Pinned services
+            </h2>
           </div>
           <div class="flex shrink-0 items-center gap-1.5 pl-10 lg:pl-0">
             <NuxtLink
@@ -1104,30 +1063,20 @@ useSeoMeta({
       id="active-incidents"
       class="mx-auto max-w-7xl px-4 pb-10 pt-6 sm:px-6 sm:pb-12 sm:pt-7 lg:px-8"
     >
-      <div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <div
-            class="flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.16em] text-primary"
+      <div>
+        <h2 class="text-2xl font-bold tracking-[-0.03em] sm:text-3xl">Active incidents</h2>
+        <p class="mt-2 text-sm leading-relaxed text-base-content/55">
+          Services currently reporting an active incident or degraded status. This list changes
+          automatically as incidents open and resolve. Nothing here is hand-picked or pinned.
+        </p>
+        <div class="mt-3 flex justify-end">
+          <NuxtLink
+            to="/services"
+            class="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline"
           >
-            <span class="h-px w-5 bg-primary/40"></span>Happening now
-          </div>
-          <div class="mt-2 flex flex-wrap items-center gap-2">
-            <h2 class="text-2xl font-bold tracking-[-0.03em] sm:text-3xl">Active incidents</h2>
-            <span class="badge badge-soft badge-warning badge-sm gap-1">
-              <span class="size-1.5 rounded-full bg-warning"></span>Auto-updated
-            </span>
-          </div>
-          <p class="mt-2 max-w-2xl text-sm leading-relaxed text-base-content/55">
-            Services currently reporting an active incident or degraded status. This list changes
-            automatically as incidents open and resolve. Nothing here is hand-picked or pinned.
-          </p>
+            Browse all services
+          </NuxtLink>
         </div>
-        <NuxtLink
-          to="/services"
-          class="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline"
-        >
-          Browse all services
-        </NuxtLink>
       </div>
 
       <div
@@ -1162,16 +1111,11 @@ useSeoMeta({
               </template>
             </p>
             <div
-              class="mt-4 flex items-center justify-between gap-2 border-t border-base-300/60 pt-3 text-[11px] text-base-content/45"
+              class="mt-4 border-t border-base-300/60 pt-3 text-[11px] text-base-content/45"
             >
               <span>
                 <strong class="font-semibold text-base-content/70">{{ vendor.components }}</strong>
                 components
-              </span>
-              <span
-                class="inline-flex items-center gap-1 font-medium text-base-content/55 group-hover:text-primary"
-              >
-                View status
               </span>
             </div>
           </div>
@@ -1195,47 +1139,18 @@ useSeoMeta({
 
     <!-- Latest incidents -->
     <section id="incidents" class="mx-auto max-w-7xl px-4 pb-16 sm:px-6 lg:px-8">
-      <div class="card border border-base-300 bg-base-100 shadow-sm">
+      <h2 class="text-2xl font-bold tracking-[-0.03em] sm:text-3xl">Latest incidents</h2>
+      <div class="card mt-4 border border-base-300 bg-base-100 shadow-sm">
         <div class="card-body p-5 sm:p-6">
-          <div class="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h2 class="flex items-center gap-2 text-lg font-bold tracking-tight">
-                <span class="relative flex size-2.5">
-                  <span
-                    class="absolute inline-flex h-full w-full animate-ping rounded-full bg-error opacity-40"
-                  ></span>
-                  <span class="relative inline-flex size-2.5 rounded-full bg-error"></span>
-                </span>
-                Latest incidents
-              </h2>
-              <p class="mt-1 text-xs text-base-content/45">
-                Across the services DownRadar monitors
-              </p>
-            </div>
-            <div class="flex items-center gap-3">
-              <span
-                class="hidden items-center gap-1.5 text-[11px] font-medium text-base-content/40 sm:inline-flex"
-              >
-                <span class="live-dot" aria-hidden="true"></span>Latest poll
-              </span>
-              <NuxtLink
-                to="/api#api"
-                class="hidden items-center gap-1 text-xs font-semibold text-primary hover:underline sm:inline-flex"
-              >
-                Status API
-                    </NuxtLink>
-            </div>
-          </div>
-
           <div
             v-if="incidentsPending && !incidents.length"
-            class="mt-4 flex items-center gap-2 text-sm text-base-content/50"
+            class="flex items-center gap-2 text-sm text-base-content/50"
           >
             <span class="loading loading-spinner loading-xs" />
             Loading incidents…
           </div>
 
-          <div v-else-if="incidents.length" class="mt-4 grid gap-x-8 md:grid-cols-2">
+          <div v-else-if="incidents.length" class="grid gap-x-8 md:grid-cols-2">
             <NuxtLink
               v-for="incident in incidents"
               :key="incident.key"
@@ -1270,7 +1185,6 @@ useSeoMeta({
             title="No recent incidents"
             description="When a monitored service reports an incident, its newest ones appear here."
             icon="activity"
-            class="mt-4"
           />
         </div>
       </div>
@@ -1279,14 +1193,9 @@ useSeoMeta({
     <!-- Developer API & MCP -->
     <section id="developers" class="mx-auto max-w-7xl px-4 pb-16 sm:px-6 lg:px-8">
       <div>
-        <div
-          class="flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.16em] text-primary"
-        >
-          <span class="h-px w-5 bg-primary/40"></span>API documentation
-        </div>
-        <h3 class="mt-2 text-xl font-bold tracking-tight sm:text-2xl">Status API</h3>
-        <p class="mt-1 max-w-2xl text-sm leading-relaxed text-base-content/55">
-          Read-only JSON endpoints for the whole catalogue, one service and the change feed.
+        <h3 class="text-xl font-bold tracking-tight sm:text-2xl">API Documentation</h3>
+        <p class="mt-1 text-sm leading-relaxed text-base-content/55">
+          Read-only JSON endpoints for the whole catalogue, one service, and the change feed.
         </p>
 
         <div class="card mt-4 border border-base-300 bg-base-100 shadow-sm">
@@ -1307,10 +1216,7 @@ useSeoMeta({
                   </p>
                 </div>
               </div>
-              <div class="flex flex-wrap items-center gap-2">
-                <span class="badge badge-soft badge-success badge-sm">No key required</span>
-                <NuxtLink to="/api#api" class="btn btn-outline btn-xs h-7">Full docs</NuxtLink>
-              </div>
+              <NuxtLink to="/api#api" class="btn btn-outline btn-xs h-7">Full docs</NuxtLink>
             </div>
 
             <div class="grid grid-cols-1 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)]">
@@ -1402,13 +1308,8 @@ useSeoMeta({
       </div>
 
       <div class="mt-10">
-        <div
-          class="flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.16em] text-primary"
-        >
-          <span class="h-px w-5 bg-primary/40"></span>MCP documentation
-        </div>
-        <h3 class="mt-2 text-xl font-bold tracking-tight sm:text-2xl">MCP server</h3>
-        <p class="mt-1 max-w-2xl text-sm leading-relaxed text-base-content/55">
+        <h3 class="text-xl font-bold tracking-tight sm:text-2xl">MCP server</h3>
+        <p class="mt-1 text-sm leading-relaxed text-base-content/55">
           A read-only Model Context Protocol connector so an AI assistant can read the same public
           status catalogue. Stateless, no signup.
         </p>
@@ -1431,10 +1332,7 @@ useSeoMeta({
                   </p>
                 </div>
               </div>
-              <div class="flex flex-wrap items-center gap-2">
-                <span class="badge badge-soft badge-info badge-sm">Read-only</span>
-                <NuxtLink to="/api#mcp" class="btn btn-outline btn-xs h-7">MCP docs</NuxtLink>
-              </div>
+              <NuxtLink to="/api#mcp" class="btn btn-outline btn-xs h-7">MCP docs</NuxtLink>
             </div>
 
             <div class="grid grid-cols-1 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)]">
