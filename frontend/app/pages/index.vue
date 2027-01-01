@@ -322,7 +322,8 @@ function vendorRegion(vendor: Vendor) {
 
 // The suggestions show the services a reader is most likely looking for: the
 // pinned and incident rows, which are the ones the page is already drawing
-// attention to. They are names from the API, not a hand-kept shortlist.
+// attention to. They are names from the API, not a hand-kept shortlist, and
+// only the first three are offered so the row stays a set of quick picks.
 const searchHints = computed(() => {
   const seen = new Set<string>()
   const hints: Vendor[] = []
@@ -330,7 +331,7 @@ const searchHints = computed(() => {
     if (seen.has(vendor.slug)) continue
     seen.add(vendor.slug)
     hints.push(vendor)
-    if (hints.length === 5) break
+    if (hints.length === 3) break
   }
   return hints
 })
@@ -875,11 +876,10 @@ useSeoMeta({
             <div v-if="searchHints.length" class="mt-3 flex flex-wrap items-center gap-2 text-xs">
               <span class="mr-0.5 text-base-content/40">Try:</span>
               <NuxtLink
-                v-for="(hint, index) in searchHints"
+                v-for="hint in searchHints"
                 :key="hint.slug"
                 :to="`/${hint.slug}`"
                 class="suggestion-chip"
-                :class="index >= 3 ? 'hidden sm:inline-flex' : ''"
               >
                 {{ serviceDisplayName(hint) }}
               </NuxtLink>
