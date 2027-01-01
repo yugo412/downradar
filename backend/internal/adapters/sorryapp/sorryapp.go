@@ -21,8 +21,11 @@ const defaultSorryappEndpoint = "/api/v1/"
 // Investigating and Identified show as degraded, and everything else, including
 // planned maintenance, shows as operational.
 var sorryState = map[string]adapters.Health{
-	"operational": adapters.HealthOK,
-	"degraded":    adapters.HealthDegraded,
+	"operational":       adapters.HealthOK,
+	"degraded":          adapters.HealthDegraded,
+	"maintenance":       adapters.HealthMaintenance,
+	"under-maintenance": adapters.HealthMaintenance,
+	"under_maintenance": adapters.HealthMaintenance,
 }
 
 type Sorryapp struct {
