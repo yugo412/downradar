@@ -1089,9 +1089,10 @@ function eventIcon(status: string): string {
               :class="{ 'border-t border-base-300/70': sectionIndex > 0 }"
               :aria-labelledby="section.name ? `${groupDomId(section.key)}-title` : undefined"
             >
-              <div
+              <button
                 v-if="section.name"
-                class="flex flex-wrap items-start justify-between gap-x-3 gap-y-2 border-l-[3px] px-4 py-3.5 sm:px-5"
+                type="button"
+                class="component-group-toggle component-group-header group w-full cursor-pointer border-l-[3px] py-3.5 text-left"
                 :class="
                   severity(section.worst) > 2
                     ? 'border-warning bg-warn-soft'
@@ -1099,18 +1100,20 @@ function eventIcon(status: string): string {
                       ? 'border-info bg-info/5'
                       : 'border-base-300 bg-base-200/40'
                 "
+                :aria-label="section.name"
+                :aria-expanded="groupIsOpen(section.key)"
+                :aria-controls="`${groupDomId(section.key)}-rows`"
+                @click="toggleGroup(section.key)"
               >
-                <div class="min-w-0 flex-1">
-                  <h3
+                <span class="min-w-0">
+                  <span
                     :id="`${groupDomId(section.key)}-title`"
-                    class="text-sm font-bold tracking-tight"
+                    role="heading"
+                    aria-level="3"
+                    class="block text-sm font-bold tracking-tight"
                   >
-                    <button
-                      type="button"
-                      class="group flex w-full items-center gap-1.5 text-left transition-colors hover:text-primary"
-                      :aria-expanded="groupIsOpen(section.key)"
-                      :aria-controls="`${groupDomId(section.key)}-rows`"
-                      @click="toggleGroup(section.key)"
+                    <span
+                      class="component-group-title flex w-full items-center transition-colors group-hover:text-primary"
                     >
                       <AppIcon
                         name="chevron-down"
@@ -1118,13 +1121,13 @@ function eventIcon(status: string): string {
                         :class="groupIsOpen(section.key) ? '' : '-rotate-90'"
                       />
                       <span>{{ section.name }}</span>
-                    </button>
-                  </h3>
-                  <p class="mt-0.5 pl-5 text-[11px] text-base-content/40">
+                    </span>
+                  </span>
+                  <span class="component-group-subtitle mt-0.5 block text-[11px] text-base-content/40">
                     {{ groupBreakdown(section) }}
-                  </p>
-                </div>
-                <div class="shrink-0">
+                  </span>
+                </span>
+                <span class="component-group-status">
                   <StatusBadge
                     v-if="severity(section.worst) > 0"
                     :status="section.worst"
@@ -1132,12 +1135,12 @@ function eventIcon(status: string): string {
                   />
                   <span
                     v-else
-                    class="hidden items-center gap-1.5 text-xs font-semibold text-success sm:inline-flex"
+                    class="inline-flex items-center gap-1.5 whitespace-nowrap text-xs font-semibold text-success"
                   >
                     <AppIcon name="circle-check" class="size-4" />All operational
                   </span>
-                </div>
-              </div>
+                </span>
+              </button>
 
               <div
                 v-show="!section.name || groupIsOpen(section.key)"
@@ -1157,23 +1160,25 @@ function eventIcon(status: string): string {
                     <template v-for="c in section.components" :key="c.sourceId">
                       <tr class="component-row">
                         <td>
-                          <div class="flex items-start gap-2.5">
-                            <span
-                              class="mt-1.5 shrink-0 rounded-full"
-                              :class="[statusDot(c.status), isIssue(c) ? 'size-2' : 'size-1.5']"
-                            />
+                          <div class="component-name-cell">
+                            <span class="component-dot-slot">
+                              <span
+                                class="component-status-dot rounded-full"
+                                :class="[statusDot(c.status), isIssue(c) ? 'size-2' : 'size-1.5']"
+                              />
+                            </span>
                             <div class="min-w-0 flex-1">
                               <p class="font-medium text-base-content">
                                 <button
                                   type="button"
-                                  class="inline-flex items-start gap-1 text-left md:hidden"
+                                  class="component-name-toggle inline-flex items-start text-left md:hidden"
                                   :aria-expanded="historyIsOpen(c.sourceId)"
                                   :aria-controls="`${historyDomId(c.sourceId)} ${historyDomId(c.sourceId)}-wide`"
                                   @click="toggleHistory(c.sourceId)"
                                 >
                                   <AppIcon
                                     name="chevron-right"
-                                    class="mt-0.5 size-3.5 shrink-0 text-base-content/35 transition-transform"
+                                    class="component-history-chevron size-3.5 shrink-0 text-base-content/35 transition-transform"
                                     :class="historyIsOpen(c.sourceId) ? 'rotate-90' : ''"
                                   />
                                   <span>{{ c.name }}</span>
