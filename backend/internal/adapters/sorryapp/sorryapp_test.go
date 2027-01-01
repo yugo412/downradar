@@ -101,12 +101,43 @@ func TestSorryappFetchRealFixture(t *testing.T) {
 	}
 }
 
+func TestSorryappFetchUnderMaintenanceFixture(t *testing.T) {
+	srv, adapter := serveSorryapp(t,
+		sorryappFixture(t, "status_under_maintenance"),
+		`{"components":[
+			{"id":1,"name":"Compute","state":"operational","position":1},
+			{"id":2,"name":"Storage","state":"under-maintenance","position":2}
+		]}`,
+		`{"notices":[]}`)
+
+	rep, err := adapter.Fetch(context.Background(), adapters.Target{URL: srv.URL})
+	if err != nil {
+		t.Fatalf("Fetch: %v", err)
+	}
+	if rep.Global != adapters.HealthMaintenance {
+		t.Errorf("Global = %q, want maintenance", rep.Global)
+	}
+	if len(rep.Components) != 2 {
+		t.Fatalf("components = %d, want 2", len(rep.Components))
+	}
+	if rep.Components[0].Status != adapters.HealthOK {
+		t.Errorf("Compute status = %q, want ok", rep.Components[0].Status)
+	}
+	if rep.Components[1].Status != adapters.HealthMaintenance {
+		t.Errorf("Storage status = %q, want maintenance", rep.Components[1].Status)
+	}
+}
+
 func TestSorryappStateVocabulary(t *testing.T) {
 	cases := map[string]adapters.Health{
-		"operational": adapters.HealthOK,
-		"degraded":    adapters.HealthDegraded,
-		"Operational": adapters.HealthOK,
-		"something":   adapters.HealthUnknown,
+		"operational":       adapters.HealthOK,
+		"degraded":          adapters.HealthDegraded,
+		"Operational":       adapters.HealthOK,
+		"maintenance":       adapters.HealthMaintenance,
+		"under-maintenance": adapters.HealthMaintenance,
+		"under_maintenance": adapters.HealthMaintenance,
+		"Under-Maintenance": adapters.HealthMaintenance,
+		"something":         adapters.HealthUnknown,
 	}
 
 	for raw, want := range cases {
