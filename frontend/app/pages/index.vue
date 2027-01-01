@@ -1,15 +1,5 @@
 <script setup lang="ts">
-import type { Vendor, VendorDetail } from '~/types/api'
-
-interface Change {
-  id: number
-  vendorSlug: string
-  vendorName: string
-  component?: string
-  from?: string
-  to: string
-  changedAt: string
-}
+import type { Vendor } from '~/types/api'
 
 interface RecentIncident {
   key: string
@@ -27,6 +17,28 @@ interface RecentIncident {
   degradedComponents: number
 }
 
+interface HomeStats {
+  total: number
+  operational: number
+  degraded: number
+  major: number
+  maintenance: number
+  unknown: number
+  providerCount: number
+  issueCount: number
+  latestPollAt?: string | null
+}
+
+interface HomePayload {
+  stats: HomeStats
+  pinned: Vendor[]
+  issues: Vendor[]
+  issueTotal: number
+  limit: number
+  offset: number
+  recentIncidents: RecentIncident[]
+}
+
 type SuggestionKind = 'service' | 'region' | 'monitor' | 'group' | 'all'
 
 interface Suggestion {
@@ -39,162 +51,75 @@ interface Suggestion {
   to?: string | { path: string; query?: Record<string, string> }
 }
 
-const INCIDENT_STATES = ['degraded', 'partial', 'major']
 const HOME_INCIDENT_PAGE = 12
 
-const { data, error, refresh } = await useFetch<{ vendors: Vendor[]; count: number }>(
-  '/api/v1/vendors',
-)
+const { data, error, refresh } = await useFetch<HomePayload>('/api/v1/home', {
+  query: { limit: HOME_INCIDENT_PAGE },
+})
 
-// The change feed is not drawn on the page any more. It is read to find the
-// services that changed recently, which is how the newest incidents are found
-// without asking every service in the catalogue for its detail.
-const { data: changes, refresh: refreshChanges } = await useFetch<{ changes: Change[] }>(
-  '/api/v1/changes',
-  { query: { limit: 20 } },
-)
+// The hero search still needs the whole catalogue for suggestions, but it is
+// fetched only when a visitor actually searches instead of being serialized
+// into the first page for everyone.
+const catalogue = ref<Vendor[]>([])
+const catalogueLoading = ref(false)
 
-const requestFetch = useRequestFetch()
+async function loadCatalogue() {
+  if (catalogue.value.length || catalogueLoading.value) return
+  catalogueLoading.value = true
+  try {
+    const result = await $fetch<{ vendors: Vendor[] }>('/api/v1/vendors')
+    catalogue.value = result.vendors ?? []
+  } catch {
+    // A failed search fetch leaves the search usable as a plain directory link.
+  } finally {
+    catalogueLoading.value = false
+  }
+}
 
-// Incidents are only exposed on a service detail. Recent changes and current
-// trouble narrow that down to a handful of services, so the page asks those for
-// their incidents instead of fetching the whole catalogue one row at a time.
-const {
-  data: incidents,
-  refresh: refreshIncidents,
-  pending: incidentsPending,
-} = await useAsyncData<RecentIncident[]>(
-  'index-recent-incidents',
-  async () => {
-    const publicVendors = data.value?.vendors ?? []
-    const bySlug = new Map(publicVendors.map((vendor) => [vendor.slug, vendor]))
-    const candidates = new Map<string, Vendor>()
-
-    for (const vendor of publicVendors) {
-      if (INCIDENT_STATES.includes(vendor.status) || vendor.pinned) {
-        candidates.set(vendor.slug, vendor)
-      }
-    }
-    for (const change of (changes.value?.changes ?? []).slice(0, 20)) {
-      const vendor = bySlug.get(change.vendorSlug)
-      if (vendor) candidates.set(vendor.slug, vendor)
-    }
-
-    const list = [...candidates.values()].slice(0, 12)
-    const details = await Promise.allSettled(
-      list.map((vendor) => requestFetch<VendorDetail>(`/api/v1/vendors/${vendor.slug}`)),
-    )
-
-    const rows: RecentIncident[] = []
-    details.forEach((result, index) => {
-      if (result.status !== 'fulfilled') return
-      const vendor = list[index]
-      if (!vendor) return
-
-      for (const incident of result.value.incidents ?? []) {
-        if (!incident.startedAt) continue
-        rows.push({
-          key: `${vendor.slug}-${incident.sourceId}`,
-          vendorSlug: vendor.slug,
-          vendorName: serviceDisplayName(vendor),
-          vendorRegion: serviceRegionCode(vendor),
-          vendorCategory: vendor.category || 'service',
-          vendorStatus: vendor.status,
-          name: incident.name,
-          status: incident.status,
-          impact: incident.impact,
-          startedAt: incident.startedAt,
-          resolvedAt: incident.resolvedAt,
-          url: incident.url,
-          degradedComponents: vendor.scope?.affected ?? vendor.degradedComponents,
-        })
-      }
-    })
-
-    // A service with a burst of incidents should not fill the whole card. Keep
-    // up to two open incidents and the newest resolved one per service, then
-    // put the open ones first and let the newest win inside each group.
-    const byVendor = new Map<string, RecentIncident[]>()
-    for (const row of rows) {
-      const list = byVendor.get(row.vendorSlug) ?? []
-      list.push(row)
-      byVendor.set(row.vendorSlug, list)
-    }
-
-    const timeOf = (incident: RecentIncident) =>
-      Date.parse(incident.resolvedAt ?? incident.startedAt)
-
-    const picked: RecentIncident[] = []
-    for (const list of byVendor.values()) {
-      const open = list
-        .filter((incident) => !incident.resolvedAt)
-        .sort((a, b) => timeOf(b) - timeOf(a))
-        .slice(0, 2)
-      const resolved = list
-        .filter((incident) => incident.resolvedAt)
-        .sort((a, b) => timeOf(b) - timeOf(a))
-        .slice(0, 1)
-      picked.push(...open, ...resolved)
-    }
-
-    return picked
-      .sort((a, b) => {
-        const aResolved = a.resolvedAt ? 1 : 0
-        const bResolved = b.resolvedAt ? 1 : 0
-        if (aResolved !== bResolved) return aResolved - bResolved
-        return timeOf(b) - timeOf(a)
-      })
-      .slice(0, 6)
-  },
-  { default: () => [] },
-)
-
-const vendors = computed(() => data.value?.vendors ?? [])
+const issues = computed(() => data.value?.issues ?? [])
+const incidents = computed(() => data.value?.recentIncidents ?? [])
+const incidentsPending = ref(false)
 
 /* ---------- Live updates ---------- */
 
-// The socket carries each vendor the pollers write. The pulse, pinned rows, the
-// active incident list and the search hints all read the same array, so one
-// replacement updates them together without a reload.
-const incidentRefresh = ref<ReturnType<typeof setTimeout> | undefined>(undefined)
+const homeRefresh = ref<ReturnType<typeof setTimeout> | undefined>(undefined)
 
 function applyLiveVendor(summary: Vendor, statusChanged: boolean) {
   const current = data.value
   if (!current) return
-
-  // Replace the array instead of editing it in place so the computed values
-  // built on it (the pulse, the last poll and the incident lists) see the new
-  // row. Vue skips notifying a computed whose result is the same reference.
-  const next = current.vendors.slice()
-  const index = next.findIndex((vendor) => vendor.slug === summary.slug)
-  if (index >= 0) {
-    // The event carries the whole public row, so it replaces the one on the
-    // page: a pin the poll cleared is false here and has to disappear too.
-    next[index] = summary
-  } else {
-    // A service published while the page is open joins the board here.
-    next.push(summary)
+  const pinned = current.pinned.some((vendor) => vendor.slug === summary.slug)
+  if (statusChanged || (summary.pinned && !pinned) || (!summary.pinned && pinned)) {
+    scheduleHomeRefresh()
+    return
   }
-  data.value = { vendors: next, count: next.length }
-
-  // Incidents live on the detail, so a status change is the only event that can
-  // add or resolve one. A burst of polls is folded into one read.
-  if (statusChanged) scheduleIncidentRefresh()
+  const latest =
+    !current.stats.latestPollAt ||
+    (summary.lastPolledAt && Date.parse(summary.lastPolledAt) > Date.parse(current.stats.latestPollAt))
+      ? summary.lastPolledAt ?? current.stats.latestPollAt
+      : current.stats.latestPollAt
+  data.value = {
+    ...current,
+    pinned: current.pinned.map((vendor) => (vendor.slug === summary.slug ? summary : vendor)),
+    issues: current.issues.map((vendor) => (vendor.slug === summary.slug ? summary : vendor)),
+    stats: { ...current.stats, latestPollAt: latest },
+  }
 }
 
-function scheduleIncidentRefresh() {
-  clearTimeout(incidentRefresh.value)
-  incidentRefresh.value = setTimeout(() => {
-    incidentRefresh.value = undefined
-    // The incident rows are picked from the change feed, so the feed is read
-    // first and the details after it, in that order.
-    void refreshChanges().then(() => refreshIncidents())
+function scheduleHomeRefresh() {
+  clearTimeout(homeRefresh.value)
+  homeRefresh.value = setTimeout(async () => {
+    homeRefresh.value = undefined
+    try {
+      const limit = Math.min(60, Math.max(HOME_INCIDENT_PAGE, data.value?.issues.length ?? HOME_INCIDENT_PAGE))
+      data.value = await $fetch<HomePayload>('/api/v1/home', { query: { limit } })
+    } catch {
+      // A missed live refresh leaves the last rendered snapshot in place.
+    }
   }, 1500)
 }
 
 async function resync() {
-  await Promise.all([refresh(), refreshChanges()])
-  await refreshIncidents()
+  await refresh()
 }
 
 const {
@@ -208,38 +133,22 @@ const {
   if (event.type === 'resync') void resync()
 })
 
-onBeforeUnmount(() => clearTimeout(incidentRefresh.value))
+onBeforeUnmount(() => clearTimeout(homeRefresh.value))
 
-// The pulse counts the same list the cards do. Maintenance is kept apart from
-// operational because a planned window is not a healthy reading, and unknown is
-// kept apart from an outage because no reading is not the same as a bad one.
-const stats = computed(() => {
-  let operational = 0
-  let degraded = 0
-  let major = 0
-  let maintenance = 0
-  let unknown = 0
-  for (const vendor of vendors.value) {
-    switch (vendor.status) {
-      case 'ok':
-        operational++
-        break
-      case 'degraded':
-      case 'partial':
-        degraded++
-        break
-      case 'major':
-        major++
-        break
-      case 'maintenance':
-        maintenance++
-        break
-      default:
-        unknown++
-    }
-  }
-  return { total: vendors.value.length, operational, degraded, major, maintenance, unknown }
-})
+const stats = computed<HomeStats>(
+  () =>
+    data.value?.stats ?? {
+      total: 0,
+      operational: 0,
+      degraded: 0,
+      major: 0,
+      maintenance: 0,
+      unknown: 0,
+      providerCount: 0,
+      issueCount: 0,
+      latestPollAt: null,
+    },
+)
 
 function share(count: number) {
   return stats.value.total ? Math.round((count / stats.value.total) * 1000) / 10 : 0
@@ -253,58 +162,35 @@ const pulseLabel = computed(
     (stats.value.unknown ? `, ${share(stats.value.unknown)} percent unknown` : ''),
 )
 
-// The newest check in the catalogue, which is the only honest "latest poll" the
-// page can show: each service keeps its own lastPolledAt.
-const latestPollAt = computed(() => {
-  let latest = ''
-  for (const vendor of vendors.value) {
-    if (!vendor.lastPolledAt) continue
-    if (!latest || Date.parse(vendor.lastPolledAt) > Date.parse(latest)) {
-      latest = vendor.lastPolledAt
+const latestPollAt = computed(() => stats.value.latestPollAt ?? '')
+const providerCount = computed(() => stats.value.providerCount)
+
+const incidentVendors = computed(() => issues.value)
+const issueTotal = computed(() => data.value?.issueTotal ?? incidentVendors.value.length)
+const hasMoreIncidents = computed(() => issueTotal.value > incidentVendors.value.length)
+const loadingMore = ref(false)
+
+async function showMoreIncidents() {
+  if (loadingMore.value || !data.value) return
+  loadingMore.value = true
+  try {
+    const next = await $fetch<HomePayload>('/api/v1/home', {
+      query: { limit: HOME_INCIDENT_PAGE, offset: data.value.issues.length },
+    })
+    data.value = {
+      ...data.value,
+      issues: [...data.value.issues, ...(next.issues ?? [])],
+      issueTotal: next.issueTotal,
     }
+  } catch {
+    // The current page stays usable when the next page cannot be fetched.
+  } finally {
+    loadingMore.value = false
   }
-  return latest
-})
-
-// A provider is a status page host: every region of one cloud shares the same
-// address, while two different providers do not. It is a real count from the
-// catalogue rather than a hand-kept number in the page.
-const providerCount = computed(() => {
-  const hosts = new Set<string>()
-  for (const vendor of vendors.value) {
-    if (vendor.kind === 'monitor' || !vendor.url) continue
-    try {
-      hosts.add(new URL(vendor.url).host)
-    } catch {
-      // A malformed address has no host to count.
-    }
-  }
-  return hosts.size
-})
-
-const incidentVendors = computed(() =>
-  vendors.value
-    .filter((v) => INCIDENT_STATES.includes(v.status))
-    .sort(
-      (a, b) =>
-        statusAttentionRank(b) - statusAttentionRank(a) || a.name.localeCompare(b.name),
-    ),
-)
-
-const visibleIncidentLimit = ref(HOME_INCIDENT_PAGE)
-const visibleIncidentVendors = computed(() =>
-  incidentVendors.value.slice(0, visibleIncidentLimit.value),
-)
-const hasMoreIncidents = computed(
-  () => incidentVendors.value.length > visibleIncidentLimit.value,
-)
-
-function showMoreIncidents() {
-  visibleIncidentLimit.value += HOME_INCIDENT_PAGE
 }
 
 const pinnedVendors = computed(() =>
-  vendors.value
+  (data.value?.pinned ?? [])
     .filter((v) => v.pinned)
     .sort((a, b) => severity(b.status) - severity(a.status) || a.name.localeCompare(b.name)),
 )
@@ -351,7 +237,7 @@ const suggestions = computed<Suggestion[]>(() => {
   const tokens = raw.toLowerCase().split(/\s+/).filter(Boolean)
   const matchText = (value: string) => tokens.every((token) => value.includes(token))
 
-  const vendorMatches = vendors.value
+  const vendorMatches = catalogue.value
     .filter((vendor) =>
       matchText(
         [
@@ -384,7 +270,7 @@ const suggestions = computed<Suggestion[]>(() => {
     })
 
   const categories = new Map<string, number>()
-  for (const vendor of vendors.value) {
+  for (const vendor of catalogue.value) {
     const category = (vendor.category ?? '').trim()
     if (!category) continue
     categories.set(category, (categories.get(category) ?? 0) + 1)
@@ -442,6 +328,7 @@ function openSuggestions() {
     suggestionsOpen.value = false
     return
   }
+  void loadCatalogue()
   suggestionsOpen.value = true
   activeSuggestion.value = suggestions.value.length ? 0 : -1
 }
@@ -452,6 +339,7 @@ function closeSuggestions() {
 }
 
 function onSearchInput() {
+  if (queryInput.value.trim()) void loadCatalogue()
   suggestionsOpen.value = Boolean(queryInput.value.trim())
   activeSuggestion.value = suggestions.value.length ? 0 : -1
 }
@@ -532,8 +420,7 @@ async function onRefresh() {
   if (refreshing.value) return
   refreshing.value = true
   try {
-    await Promise.all([refresh(), refreshChanges()])
-    await refreshIncidents()
+    await refresh()
   } finally {
     refreshing.value = false
   }
@@ -1082,13 +969,12 @@ useSeoMeta({
       <div>
         <h2 class="text-2xl font-bold tracking-[-0.03em] sm:text-3xl">Active incidents</h2>
         <p class="mt-2 text-sm leading-relaxed text-base-content/55">
-          Services currently reporting an active incident or degraded status. Confirmed component
-          problems are listed first; vendor-reported rows that disagree with their components carry
-          the scope beside the badge.
+          Services currently reporting an active incident or degraded status. This list changes
+          automatically as incidents open and resolve. Nothing here is hand-picked or pinned.
         </p>
         <div class="mt-3 flex justify-end">
           <NuxtLink
-            to="/services?sort=problems"
+            to="/services"
             class="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline"
           >
             Browse all services
@@ -1101,7 +987,7 @@ useSeoMeta({
         class="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
       >
         <NuxtLink
-          v-for="vendor in visibleIncidentVendors"
+          v-for="vendor in incidentVendors"
           :key="vendor.slug"
           :to="`/${vendor.slug}`"
           class="service-card card border border-base-300 bg-base-100 shadow-sm"
@@ -1127,40 +1013,10 @@ useSeoMeta({
                 <span>global</span>
               </template>
             </p>
-            <p
-              v-if="statusScopeLabel(vendor)"
-              class="mt-1.5 text-[11px] leading-snug text-base-content/50"
-            >
-              {{ statusScopeLabel(vendor) }}
-              <template v-if="vendor.statusSource === 'vendor'"> · vendor-reported</template>
-            </p>
-            <div
-              v-if="vendor.statusInconsistent || vendor.statusStale"
-              class="mt-2 flex flex-wrap items-center gap-1"
-            >
-              <span
-                v-if="vendor.statusInconsistent"
-                class="badge badge-soft badge-warning badge-xs font-medium"
-                title="The vendor overall status differs from the component states"
-              >
-                Components: {{ statusMeta(vendor.derivedStatus ?? 'unknown').label }}
-              </span>
-              <span
-                v-if="vendor.statusStale"
-                class="badge badge-soft badge-ghost badge-xs font-medium"
-                title="The vendor overall status has not been updated with its components"
-              >
-                Vendor update stale
-              </span>
-            </div>
-            <div
-              class="mt-4 border-t border-base-300/60 pt-3 text-[11px] text-base-content/45"
-            >
+            <div class="mt-4 border-t border-base-300/60 pt-3 text-[11px] text-base-content/45">
               <span>
-                <strong class="font-semibold text-base-content/70">
-                  {{ vendor.scope?.affected ?? vendor.degradedComponents }}
-                </strong>
-                of {{ vendor.components }} affected
+                <strong class="font-semibold text-base-content/70">{{ vendor.components }}</strong>
+                components
               </span>
             </div>
           </div>
@@ -1170,20 +1026,20 @@ useSeoMeta({
         class="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-base-300/60 pt-4"
       >
         <span class="text-xs text-base-content/45">
-          Showing {{ visibleIncidentVendors.length }} of {{ incidentVendors.length }} services
-          reporting an issue.
+          Showing {{ incidentVendors.length }} of {{ issueTotal }} services reporting an issue.
         </span>
         <div class="flex flex-wrap items-center gap-2">
           <button
             v-if="hasMoreIncidents"
             type="button"
             class="btn btn-outline btn-xs h-8 border-base-300 bg-base-100 px-3 text-xs font-semibold"
+            :disabled="loadingMore"
             @click="showMoreIncidents"
           >
-            Show more
+            {{ loadingMore ? 'Loading…' : 'Show more' }}
           </button>
           <NuxtLink
-            to="/services?sort=problems"
+            to="/services"
             class="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline"
           >
             View all in directory
@@ -1192,7 +1048,7 @@ useSeoMeta({
       </div>
       </template>
       <div
-        v-else-if="!vendors.length && !error"
+        v-else-if="!stats.total && !error"
         class="mt-6 flex items-center justify-center gap-3 py-16 opacity-70"
       >
         <span class="loading loading-spinner" />

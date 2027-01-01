@@ -249,6 +249,7 @@ func NewRouter(st *store.Store, log *slog.Logger, opts Options) http.Handler {
 	mux.HandleFunc("/api/v1/mcp", h.mcpEndpoint(statusmcp.NewHTTPHandler(st, log)))
 	mux.HandleFunc("GET /api/v1/vendors", h.publicRead(h.listVendors))
 	mux.HandleFunc("OPTIONS /api/v1/vendors", h.publicRead(h.listVendors))
+	mux.HandleFunc("GET /api/v1/home", h.publicRead(h.home))
 	mux.HandleFunc("GET /api/v1/vendors/{slug}", h.publicRead(h.getVendor))
 	mux.HandleFunc("OPTIONS /api/v1/vendors/{slug}", h.publicRead(h.getVendor))
 	mux.HandleFunc("GET /api/v1/vendors/{slug}/component-history", h.publicRead(h.componentHistory))
@@ -624,6 +625,33 @@ func (h *handlers) stats(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, st)
+}
+
+func (h *handlers) home(w http.ResponseWriter, r *http.Request) {
+	limit := 12
+	offset := 0
+	if raw := strings.TrimSpace(r.URL.Query().Get("limit")); raw != "" {
+		value, err := strconv.Atoi(raw)
+		if err != nil || value < 1 {
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "The limit must be a whole number above zero"})
+			return
+		}
+		limit = min(value, 60)
+	}
+	if raw := strings.TrimSpace(r.URL.Query().Get("offset")); raw != "" {
+		value, err := strconv.Atoi(raw)
+		if err != nil || value < 0 {
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "The offset must be a whole number of zero or more"})
+			return
+		}
+		offset = value
+	}
+	home, err := h.store.Home(r.Context(), limit, offset)
+	if err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, home)
 }
 
 func (h *handlers) listVendors(w http.ResponseWriter, r *http.Request) {

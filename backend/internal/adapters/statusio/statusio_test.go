@@ -233,9 +233,9 @@ func TestStatusioDRBLikeStaleMajorWithTwoOfFifteenComponents(t *testing.T) {
 	if len(rep.Incidents) != 0 {
 		t.Errorf("incidents = %d, want none", len(rep.Incidents))
 	}
-	derived := adapters.DeriveOverall(rep.Components, rep.Incidents)
-	if derived.Status != adapters.HealthPartial || derived.Major != 2 || derived.Affected != 2 || derived.Total != 15 {
-		t.Errorf("derived = %+v, want partial with 2 of 15 affected", derived)
+	derived := adapters.DeriveOverall(rep.Components)
+	if derived.Status != adapters.HealthOK || derived.Major != 2 || derived.Affected != 2 || derived.Total != 15 {
+		t.Errorf("derived = %+v, want ok with 2 of 15 affected", derived)
 	}
 }
 

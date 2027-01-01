@@ -17,10 +17,10 @@ const fields = [
   },
   { name: 'logoUrl', type: 'string', desc: 'Optional logo. May be absent.' },
   { name: 'status', type: 'string', desc: 'One of the status values listed below.' },
-  { name: 'statusSource', type: 'string', desc: 'vendor when the vendor publishes an overall state, derived when calculated proportionally from components and incidents.' },
-  { name: 'reportedStatus', type: 'string', desc: 'The vendor overall status when statusSource is vendor.' },
-  { name: 'derivedStatus', type: 'string', desc: 'The status calculated from component states and active incidents.' },
-  { name: 'statusInconsistent', type: 'boolean', desc: 'True when a vendor-reported status differs from the derived component status.' },
+  { name: 'statusSource', type: 'string', desc: 'derived when the overall status is calculated from the component distribution; vendor only as a fallback when a vendor page reports no components.' },
+  { name: 'reportedStatus', type: 'string', desc: 'The overall status published by the vendor when the adapter has one, kept as comparison metadata.' },
+  { name: 'derivedStatus', type: 'string', desc: 'The status calculated from the component distribution.' },
+  { name: 'statusInconsistent', type: 'boolean', desc: 'True when the vendor reported status differs from the component-derived status.' },
   { name: 'statusStale', type: 'boolean', desc: 'True when the vendor overall was last updated more than 24 hours before the newest component change.' },
   { name: 'statusSourceUpdatedAt', type: 'string | null', desc: 'When the vendor last updated its overall status, when the source reports it.' },
   { name: 'scope', type: 'object', desc: 'Component scope: affected (degraded, partial or major components), total visible components, and the groups containing affected components.' },
@@ -32,9 +32,9 @@ const fields = [
 
 const statuses = [
   { value: 'ok', meaning: 'Fully operational' },
-  { value: 'degraded', meaning: 'Slower or partially affected, still usable' },
-  { value: 'partial', meaning: 'Some components are having an outage' },
-  { value: 'major', meaning: 'Critical or a quarter or more of rated components are down, or the vendor reports a major outage' },
+  { value: 'degraded', meaning: 'At least half of rated components are degraded, partial or major' },
+  { value: 'partial', meaning: 'At least half of rated components are in partial or major outage' },
+  { value: 'major', meaning: 'At least half of rated components are in major outage' },
   { value: 'maintenance', meaning: 'Planned maintenance' },
   { value: 'unknown', meaning: 'No data, or vocabulary we do not recognise' },
 ]
@@ -237,6 +237,10 @@ useSeoMeta({
               </div>
               <div class="endpoint-row">
                 <span class="badge badge-soft badge-primary badge-sm font-mono">GET</span>
+                <code class="break-all text-xs font-semibold">{{ base }}/api/v1/home</code>
+              </div>
+              <div class="endpoint-row">
+                <span class="badge badge-soft badge-primary badge-sm font-mono">GET</span>
                 <code class="break-all text-xs font-semibold">{{ base }}/api/v1/vendors/{slug}</code>
               </div>
               <div class="endpoint-row">
@@ -249,8 +253,11 @@ useSeoMeta({
               </div>
             </div>
             <p class="mt-4 text-sm leading-relaxed text-base-content/60">
-              The first returns every monitored service, around 25 KB for 71 services. The second
-              returns one service with its generated summary, components, recent status changes and
+              The home route returns the bounded first-page payload: aggregate counts, pinned
+              services, one page of services with an issue and recent incident cards, with
+              <code class="doc-code">?limit=</code> (default 12, up to 60) and
+              <code class="doc-code">?offset=</code>. The vendors list returns every monitored
+              service. The vendor detail route returns one service with its generated summary, components, recent status changes and
               incidents. The summary is present only while there is something to explain, and
               carries the time it was written. A service whose polling is paused carries
               <code class="doc-code">paused: true</code>; its other fields are the last known state.
@@ -268,14 +275,13 @@ useSeoMeta({
               hundred.
             </p>
             <p class="mt-3 text-sm leading-relaxed text-base-content/60">
-              <code class="doc-code">statusSource</code> tells you whether
-              <code class="doc-code">status</code> is a vendor-reported overall state or a status
-              derived from components and open incidents. Derived status is proportional: a single
-              minority major component is capped at partial, and major needs at least a quarter of
-              rated components or a major incident. Maintenance and unknown components do not count
-              as outages. Every service also carries <code class="doc-code">scope</code> with the
-              affected and total visible components and affected groups, so a vendor-reported major
-              can be read with its evidence.
+              <code class="doc-code">status</code> and <code class="doc-code">derivedStatus</code>
+              come from the component distribution: maintenance and unknown components do not count
+              as outages, and a level needs at least half of rated components at that severity or
+              worse. A vendor overall is kept in <code class="doc-code">reportedStatus</code> as
+              comparison metadata and never overrides the component result. Every service also
+              carries <code class="doc-code">scope</code> with the affected and total visible
+              components and affected groups.
             </p>
             <p class="mt-3 text-sm leading-relaxed text-base-content/60">
               A public user monitor appears in the same answers with

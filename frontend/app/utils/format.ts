@@ -208,67 +208,6 @@ export function statusMeta(status: string): { label: string; cls: string; ink: s
   return STATUS_META[status] ?? STATUS_META.unknown!
 }
 
-interface StatusEvidence {
-  status: string
-  statusSource?: string
-  derivedStatus?: string
-  statusInconsistent?: boolean
-  statusStale?: boolean
-  statusSourceUpdatedAt?: string | null
-  scope?: { affected: number; total: number; groups?: string[] }
-}
-
-// The readable scope of an outage, such as "2 of 15 components (Washify)" or
-// "all 15 components operational". Empty when the source reports no components.
-export function statusScopeLabel(vendor: StatusEvidence, includeGroups = true): string {
-  const scope = vendor.scope
-  if (!scope || !scope.total) return ''
-  if (!scope.affected) {
-    return scope.total === 1 ? '1 component operational' : `all ${scope.total} components operational`
-  }
-  const groups = includeGroups && scope.groups?.length ? ` (${scope.groups.join(', ')})` : ''
-  return `${scope.affected} of ${scope.total} component${scope.total === 1 ? '' : 's'}${groups}`
-}
-
-export function statusBadgeDetail(vendor: StatusEvidence): string {
-  const parts: string[] = []
-  const scope = statusScopeLabel(vendor, false)
-  if (scope) parts.push(scope)
-  if (vendor.statusSource === 'vendor') parts.push('vendor-reported')
-  return parts.join(' · ')
-}
-
-// A plain sentence for the detail page when a vendor overall disagrees with
-// the components or has not been updated with them.
-export function statusEvidenceNote(vendor: StatusEvidence): string {
-  const parts: string[] = []
-  if (vendor.statusInconsistent) {
-    const derived = vendor.derivedStatus
-      ? statusMeta(vendor.derivedStatus).label.toLowerCase()
-      : 'a different state'
-    parts.push(
-      `Vendor reports ${statusMeta(vendor.status).label.toLowerCase()}, while its components suggest ${derived}.`,
-    )
-  }
-  if (vendor.statusStale && vendor.statusSourceUpdatedAt) {
-    parts.push(`The vendor overall was last updated ${formatDate(vendor.statusSourceUpdatedAt)}.`)
-  }
-  return parts.join(' ')
-}
-
-// How strongly a non-ok row deserves attention: problems the components
-// corroborate come before a stale or inconsistent vendor overall.
-export function statusAttentionRank(vendor: StatusEvidence): number {
-  let rank = severity(vendor.status) * 1000
-  if (vendor.statusInconsistent) rank -= 200
-  if (vendor.statusStale) rank -= 100
-  const scope = vendor.scope
-  if (scope && scope.total > 0) {
-    rank += Math.round((scope.affected / scope.total) * 100)
-  }
-  return rank
-}
-
 // Incident statuses arrive as a provider's own word or as an adapter's stored
 // token such as in_progress. They are shown beside the active-incident count
 // and in the timeline, where a visitor needs a readable phrase rather than the
