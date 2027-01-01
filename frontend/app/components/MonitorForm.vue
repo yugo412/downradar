@@ -12,8 +12,19 @@ const props = withDefaults(
     submitLabel?: string
     busy?: boolean
     error?: string
+    alertEmail?: string
+    alertLimit?: number | null
+    alertUsed?: number
   }>(),
-  { initial: null, submitLabel: 'Save', busy: false, error: '' },
+  {
+    initial: null,
+    submitLabel: 'Save',
+    busy: false,
+    error: '',
+    alertEmail: '',
+    alertLimit: null,
+    alertUsed: 0,
+  },
 )
 
 const emit = defineEmits<{
@@ -52,6 +63,12 @@ function newRow(): Row {
 
 const name = ref(props.initial?.name ?? '')
 const visibility = ref<Visibility>(props.initial?.visibility ?? 'private')
+// New monitors get an active email alert by default. Editing an existing
+// monitor never creates another alert, so the option is only shown on create.
+const createAlert = ref(true)
+const alertLimitReached = computed(
+  () => props.alertLimit !== null && props.alertLimit !== undefined && (props.alertUsed ?? 0) >= props.alertLimit,
+)
 const rows = ref<Row[]>(
   (props.initial?.monitorComponents ?? []).map((component) => ({
     key: component.sourceId,
@@ -248,6 +265,7 @@ function submit() {
     pollIntervalSeconds: Math.min(...rows.value.map((row) => row.config.intervalSeconds || 300)),
     components,
     removedSourceIds: [...removedSourceIds.value],
+    createAlert: createAlert.value,
   })
 }
 
@@ -329,6 +347,33 @@ function confirmPrivate() {
         class="mt-2 rounded-xl border border-warning/40 bg-warning/10 p-3 text-xs leading-relaxed text-base-content/70"
       >
         Changing this monitor to private unsubscribes everyone else. Only you keep your alerts.
+      </p>
+    </fieldset>
+
+    <fieldset v-if="!initial" class="rounded-xl border border-base-300 bg-base-100 p-3">
+      <label class="flex cursor-pointer items-start gap-2.5">
+        <input
+          v-model="createAlert"
+          type="checkbox"
+          class="checkbox checkbox-sm checkbox-primary mt-0.5 shrink-0"
+          name="monitor-create-alert"
+        />
+        <span class="min-w-0">
+          <span class="block text-sm font-medium">Alert me when this monitor goes down</span>
+          <span class="mt-0.5 block text-xs leading-relaxed text-base-content/50">
+            We'll email {{ alertEmail || 'your account email' }} when this monitor changes status. You
+            can add channels, pause or remove the alert later in
+            <NuxtLink to="/alerts" class="font-semibold text-primary hover:underline">Alerts</NuxtLink>.
+          </span>
+        </span>
+      </label>
+      <p
+        v-if="createAlert && alertLimitReached"
+        role="status"
+        class="mt-2 rounded-xl border border-warning/40 bg-warning/10 p-3 text-xs leading-relaxed text-base-content/70"
+      >
+        Your alert limit of {{ alertLimit }} is reached. The monitor will be created without an alert.
+        <NuxtLink to="/alerts" class="font-semibold text-primary hover:underline">Manage alerts</NuxtLink>
       </p>
     </fieldset>
 

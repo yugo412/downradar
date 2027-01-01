@@ -37,6 +37,14 @@ const ownsService = computed(() =>
 const canEdit = computed(() => canManageServices.value || ownsService.value)
 const isMonitor = computed(() => meta.value?.service.kind === 'monitor')
 const pendingFirstCheck = computed(() => route.query.created === 'monitor' && isMonitor.value)
+const createdAlertOutcome = computed(() =>
+  route.query.created === 'monitor' ? String(route.query.alert ?? '') : '',
+)
+const createdAlertLimit = computed(() => {
+  const raw = Number(route.query.limit)
+  return Number.isFinite(raw) && raw > 0 ? raw : null
+})
+const monitorAlertState = computed(() => meta.value?.service.alert?.state ?? 'none')
 const nextCheck = computed(() => {
   const current = meta.value?.service
   if (!current?.nextPollAt || current.paused || !current.active) return ''
@@ -355,8 +363,76 @@ async function confirmRemove() {
             title="First check is pending"
             class="mt-5"
           >
-            Results will appear here after the next check.
+            The next check will set this monitor's status. If the first check fails, we'll tell you
+            once.
           </AlertBox>
+
+          <AlertBox
+            v-if="createdAlertOutcome === 'created'"
+            tone="success"
+            role="status"
+            title="Alert created"
+            class="mt-5"
+          >
+            We'll email {{ user?.email || 'your account email' }} when
+            {{ serviceDisplayName(meta.service) }} goes down.
+            <NuxtLink
+              :to="`/alerts/${slug}`"
+              class="font-semibold text-primary hover:underline"
+            >
+              Manage alert
+            </NuxtLink>
+          </AlertBox>
+          <AlertBox
+            v-else-if="createdAlertOutcome === 'limit'"
+            tone="warning"
+            role="status"
+            title="Monitor created without an alert"
+            class="mt-5"
+          >
+            Monitor created, but no alert was created because your alert limit of
+            {{ createdAlertLimit ?? 'the account limit' }} is reached.
+            <NuxtLink to="/alerts" class="font-semibold text-primary hover:underline">
+              Manage alerts
+            </NuxtLink>
+          </AlertBox>
+          <AlertBox
+            v-else-if="createdAlertOutcome === 'none'"
+            tone="info"
+            role="status"
+            title="No alert was created"
+            class="mt-5"
+          >
+            No alert was created. Add one any time.
+            <NuxtLink
+              :to="`/alerts/${slug}`"
+              class="font-semibold text-primary hover:underline"
+            >
+              Get alerts
+            </NuxtLink>
+          </AlertBox>
+
+          <div
+            v-if="isMonitor && meta.service.active"
+            class="mt-5 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-base-300 bg-base-100 px-4 py-3 text-sm"
+          >
+            <div class="min-w-0">
+              <span class="font-semibold text-base-content/70">Alert:</span>{{ ' ' }}
+              <span class="text-base-content/60">{{ monitorAlertLine(meta.service.alert) }}</span>
+              <span
+                v-if="meta.service.paused && monitorAlertState !== 'none'"
+                class="mt-1 block text-xs leading-relaxed text-base-content/50"
+              >
+                Alert saved; checks are paused, so no alerts are sent until you resume.
+              </span>
+            </div>
+            <NuxtLink
+              :to="`/alerts/${slug}`"
+              class="btn btn-outline btn-sm h-9 shrink-0 border-base-300 bg-base-100"
+            >
+              {{ monitorAlertState === 'none' ? 'Create alert' : 'Manage alert' }}
+            </NuxtLink>
+          </div>
 
           <AlertBox
             v-if="pauseError || pinError"

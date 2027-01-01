@@ -276,6 +276,23 @@ export interface ComponentConfigDraft {
   timeoutMs: number
 }
 
+export interface MonitorAlertSummary {
+  state: 'active' | 'paused' | 'none'
+  channels: string[]
+  wholeService: boolean
+  managePath?: string
+}
+
+export interface MonitorAlertResult {
+  created: boolean
+  reason: string
+  channel?: string
+  email?: string
+  paused: boolean
+  managePath?: string
+  limit?: number
+}
+
 export interface AdminService {
   id: number
   slug: string
@@ -311,6 +328,8 @@ export interface AdminService {
   components: number
   hasHistory: boolean
   monitorComponents: MonitorComponent[]
+  // The owner's alert state on a monitor; status-page rows omit it.
+  alert?: MonitorAlertSummary | null
 }
 
 export type BulkCheckOutcome = 'pending' | 'published' | 'unmatched' | 'failed' | 'skipped'
@@ -642,6 +661,7 @@ export interface MonitorPayload {
   pollIntervalSeconds?: number
   paused?: boolean
   components?: MonitorComponentPayload[]
+  createAlert?: boolean
 }
 
 // One editable component row in the monitor form. sourceId is present for a
@@ -668,4 +688,5 @@ export interface MonitorFormPayload {
   pollIntervalSeconds: number
   components: MonitorComponentDraft[]
   removedSourceIds: string[]
+  createAlert?: boolean
 }

@@ -63,12 +63,18 @@ func newRunnerEnv(t *testing.T) *runnerEnv {
 
 func (e *runnerEnv) createMonitor(t *testing.T, components ...store.MonitorComponentInput) (string, int64) {
 	t.Helper()
+	return e.createMonitorWithAlert(t, nil, components...)
+}
+
+func (e *runnerEnv) createMonitorWithAlert(t *testing.T, createAlert *bool, components ...store.MonitorComponentInput) (string, int64) {
+	t.Helper()
 	ctx := context.Background()
 	slug, err := e.st.CreateMonitor(ctx, store.Viewer{UserID: e.user.ID}, store.NewMonitor{
 		Name:                fmt.Sprintf("runner %d", time.Now().UnixNano()),
 		Visibility:          store.VisibilityPrivate,
 		PollIntervalSeconds: 300,
 		Components:          components,
+		CreateAlert:         createAlert,
 	})
 	if err != nil {
 		t.Fatalf("CreateMonitor: %v", err)
@@ -310,7 +316,9 @@ func TestRunnerQueuesAlertOnlyWhenStateChanges(t *testing.T) {
 	env := newRunnerEnv(t)
 	ctx := context.Background()
 	target := newTestTarget(t)
-	slug, serviceID := env.createMonitor(t, store.MonitorComponentInput{Name: "Home", URL: monitorURL("/a")})
+	noAlert := false
+	slug, serviceID := env.createMonitorWithAlert(t, &noAlert,
+		store.MonitorComponentInput{Name: "Home", URL: monitorURL("/a")})
 
 	token := fmt.Sprintf("tok-%d", time.Now().UnixNano())
 	if err := env.st.SubscribeAlert(ctx, serviceID, nil,

@@ -148,3 +148,92 @@ func TestDrainSendsPrivateMonitorNotification(t *testing.T) {
 			item.ServiceSlug, item.ServiceVisibility, item.ServiceKind)
 	}
 }
+
+// A monitor added for a site that is already down tells the owner once on its
+// first check, with copy that says it is the first check rather than a move
+// from a previous status.
+func TestFirstCheckDownEmailSaysFirstCheck(t *testing.T) {
+	st := testStore(t)
+	ctx := context.Background()
+	owner := noticeSubscriber(t, st)
+
+	name := fmt.Sprintf("First Check Monitor %d", time.Now().UnixNano())
+	created, err := st.CreateMonitorWithResult(ctx, store.Viewer{UserID: owner.ID}, store.NewMonitor{
+		Name:                name,
+		Visibility:          store.VisibilityPrivate,
+		PollIntervalSeconds: 300,
+		Components:          []store.MonitorComponentInput{{Name: "Home", URL: "https://first-check-email.example.com/"}},
+	})
+	if err != nil {
+		t.Fatalf("CreateMonitorWithResult: %v", err)
+	}
+	if !created.Alert.Created || created.Alert.Email != owner.Email {
+		t.Fatalf("alert = %+v, want created email to %s", created.Alert, owner.Email)
+	}
+	slug := created.Slug
+	t.Cleanup(func() { _ = st.PurgeService(context.Background(), slug) })
+
+	due, err := st.DueMonitors(ctx, time.Now().UTC().Add(time.Minute))
+	if err != nil {
+		t.Fatalf("DueMonitors: %v", err)
+	}
+	var monitor *store.DueMonitor
+	for i := range due {
+		if due[i].Slug == slug {
+			monitor = &due[i]
+			break
+		}
+	}
+	if monitor == nil || len(monitor.Components) != 1 {
+		t.Fatalf("monitor %s not due with one component: %+v", slug, monitor)
+	}
+
+	base := time.Now().UTC().Add(-20 * time.Minute).Truncate(time.Second)
+	if _, err := st.ApplyMonitorResults(ctx, monitor.ID, base, []store.MonitorCheckResult{
+		{ComponentID: monitor.Components[0].ComponentID, Status: adapters.HealthMajor, OK: false, Error: "request failed"},
+	}); err != nil {
+		t.Fatalf("ApplyMonitorResults: %v", err)
+	}
+
+	title := fmt.Sprintf("First check: %s is %s", name, badgeFor("major").Label)
+	t.Cleanup(func() { removeNotification(t, title) })
+
+	sender := &fakeSender{}
+	n := New(st, sender, "https://downradar.info/", time.Second, quietLogger())
+	if err := n.drain(ctx); err != nil {
+		t.Fatalf("drain: %v", err)
+	}
+	sent := sender.sent()
+	if len(sent) != 1 {
+		t.Fatalf("sent = %d messages, want 1", len(sent))
+	}
+	if sent[0].to != owner.Email {
+		t.Errorf("sent to %q, want %q", sent[0].to, owner.Email)
+	}
+	if !strings.Contains(sent[0].subject, "First check") {
+		t.Errorf("subject = %q, want first check wording", sent[0].subject)
+	}
+	if !strings.Contains(strings.ToLower(sent[0].body), "first check") {
+		t.Errorf("email body does not mention the first check:\n%s", sent[0].body)
+	}
+	if !strings.Contains(sent[0].body, "View the monitor") {
+		t.Errorf("email body does not use monitor wording:\n%s", sent[0].body)
+	}
+
+	feed, err := st.Notifications(ctx, owner.ID, 10)
+	if err != nil {
+		t.Fatalf("Notifications: %v", err)
+	}
+	found := false
+	for _, item := range feed {
+		if item.Title == title {
+			found = true
+			if item.Body != "The monitor's first check found it Major outage." {
+				t.Errorf("feed body = %q", item.Body)
+			}
+		}
+	}
+	if !found {
+		t.Errorf("feed is missing first-check notification %q: %+v", title, feed)
+	}
+}

@@ -128,6 +128,11 @@ func incidentNotificationCopy(alert store.PendingAlert) (title, body string) {
 		if alert.ComponentName != "" {
 			what = fmt.Sprintf("%s on %s", alert.ComponentName, label)
 		}
+		if alert.FromStatus == store.FromFirstCheck {
+			title = fmt.Sprintf("First check: %s is %s", what, badgeFor(alert.ToStatus).Label)
+			body = fmt.Sprintf("The monitor's first check found it %s.", badgeFor(alert.ToStatus).Label)
+			break
+		}
 		title = fmt.Sprintf("%s is now %s", what, badgeFor(alert.ToStatus).Label)
 		body = fmt.Sprintf("The status changed from %s to %s.",
 			badgeFor(alert.FromStatus).Label, badgeFor(alert.ToStatus).Label)

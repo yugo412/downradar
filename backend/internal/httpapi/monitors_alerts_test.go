@@ -48,6 +48,7 @@ func TestPublicMonitorAlertQueuesDeliveryOnce(t *testing.T) {
 	created := createMonitorRequest(t, st, router, ownerCookie, `{
 		"name":"zz-alert-public-monitor",
 		"visibility":"public",
+		"createAlert":false,
 		"components":[
 			{"name":"Home","url":"https://alert-public-home.example.com/"},
 			{"name":"API","url":"https://alert-public-api.example.com/health"}
@@ -110,6 +111,7 @@ func TestPrivateMonitorAlertsAreOwnerScoped(t *testing.T) {
 	created := createMonitorRequest(t, st, router, ownerCookie, `{
 		"name":"zz-alert-private-monitor",
 		"visibility":"private",
+		"createAlert":false,
 		"components":[
 			{"name":"Home","url":"https://alert-private-home.example.com/"},
 			{"name":"API","url":"https://alert-private-api.example.com/health"}

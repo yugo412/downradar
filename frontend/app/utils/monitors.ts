@@ -35,3 +35,34 @@ export function monitorHostFromUrl(value: string): string {
     return ''
   }
 }
+
+
+const ALERT_CHANNEL_LABELS: Record<string, string> = {
+  email: 'Email',
+  push: 'Web Push',
+  webhook: 'Webhook',
+  telegram: 'Telegram',
+  slack: 'Slack',
+  discord: 'Discord',
+  teams: 'Microsoft Teams',
+  lark: 'Lark',
+  ntfy: 'ntfy',
+}
+
+export function monitorAlertChannelLabel(channels?: string[] | null): string {
+  const names = (channels ?? []).map((kind) => ALERT_CHANNEL_LABELS[kind] ?? kind)
+  return names.length ? names.join(' + ') : 'Email'
+}
+
+export function monitorAlertStateText(state?: string | null): string {
+  if (state === 'active') return 'On'
+  if (state === 'paused') return 'Paused'
+  return 'No alert'
+}
+
+// One line for the monitors list and the management page: Email alert · On,
+// Email alert · Paused, or No alert.
+export function monitorAlertLine(alert?: { state?: string | null; channels?: string[] | null } | null): string {
+  if (!alert || !alert.state || alert.state === 'none') return 'No alert'
+  return `${monitorAlertChannelLabel(alert.channels)} alert · ${monitorAlertStateText(alert.state)}`
+}

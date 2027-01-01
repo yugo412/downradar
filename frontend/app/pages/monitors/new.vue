@@ -1,28 +1,56 @@
 <script setup lang="ts">
-import type { AdminService, MonitorFormPayload } from '~/types/api'
+import type { AdminService, MonitorAlertResult, MonitorFormPayload } from '~/types/api'
 
 definePageMeta({ middleware: 'authenticated', ssr: false })
 
 useSeoMeta({ title: 'Monitor a website', robots: 'noindex, nofollow' })
 
+const { user } = useAuth()
+
 const busy = ref(false)
 const error = ref('')
+
+// The creation form can warn before submit when the account is already at its
+// alert limit. The post-create banner remains the source of truth if this fails.
+const alertLimit = ref<number | null>(null)
+const alertUsed = ref(0)
+onMounted(async () => {
+  try {
+    const res = await $fetch<{ limit: number | null; used: number }>('/api/v1/auth/alerts')
+    alertLimit.value = res.limit
+    alertUsed.value = res.used
+  } catch {
+    // A quiet failure only skips the pre-submit warning.
+  }
+})
 
 async function save(payload: MonitorFormPayload) {
   busy.value = true
   error.value = ''
 
   try {
-    const res = await $fetch<{ service: AdminService }>('/api/v1/monitors', {
+    const res = await $fetch<{ service: AdminService; alert: MonitorAlertResult }>('/api/v1/monitors', {
       method: 'POST',
       body: {
         name: payload.name,
         visibility: payload.visibility,
         pollIntervalSeconds: payload.pollIntervalSeconds,
         components: payload.components,
+        createAlert: payload.createAlert ?? true,
       },
     })
-    await navigateTo(`/manage/services/${res.service.slug}?created=monitor`)
+    const query = new URLSearchParams({ created: 'monitor' })
+    if (res.alert?.created) {
+      query.set('alert', 'created')
+    } else if (res.alert?.reason === 'alert_limit') {
+      query.set('alert', 'limit')
+      if (res.alert.limit !== undefined && res.alert.limit !== null) {
+        query.set('limit', String(res.alert.limit))
+      }
+    } else {
+      query.set('alert', 'none')
+    }
+    await navigateTo(`/manage/services/${res.service.slug}?${query.toString()}`)
   } catch (err) {
     error.value = apiError(err)
   } finally {
@@ -94,6 +122,9 @@ async function save(payload: MonitorFormPayload) {
             submit-label="Create monitor"
             :busy="busy"
             :error="error"
+            :alert-email="user?.email ?? ''"
+            :alert-limit="alertLimit"
+            :alert-used="alertUsed"
             @submit="save"
             @cancel="navigateTo('/monitors')"
           />
@@ -121,8 +152,8 @@ async function save(payload: MonitorFormPayload) {
           <div class="rounded-2xl border border-base-300 bg-base-100 p-4 shadow-sm">
             <h2 class="text-sm font-bold tracking-tight">Before you save</h2>
             <p class="mt-1 text-xs leading-relaxed text-base-content/50">
-              A monitor needs at least one URL. The first check runs after the next poll tick, so its
-              state appears a moment later.
+              A monitor needs at least one URL. The first check runs after the next poll tick and
+              sets its status. If it fails, we'll tell you once.
             </p>
           </div>
         </aside>

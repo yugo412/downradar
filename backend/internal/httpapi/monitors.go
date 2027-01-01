@@ -86,6 +86,9 @@ type monitorPayload struct {
 	PollIntervalSeconds *int                   `json:"pollIntervalSeconds"`
 	Paused              *bool                  `json:"paused"`
 	Components          []monitorComponentBody `json:"components"`
+	// CreateAlert asks for the default owner alert on creation. Omitted means
+	// yes, matching the checked creation form; false opts out.
+	CreateAlert *bool `json:"createAlert"`
 }
 
 func decodeJSONBody[T any](w http.ResponseWriter, r *http.Request, dst *T) bool {
@@ -204,23 +207,26 @@ func (h *handlers) createMonitor(w http.ResponseWriter, r *http.Request) {
 		components = append(components, raw.input())
 	}
 
-	slug, err := h.store.CreateMonitor(r.Context(), h.viewer(r), store.NewMonitor{
+	result, err := h.store.CreateMonitorWithResult(r.Context(), h.viewer(r), store.NewMonitor{
 		Name:                name,
 		Visibility:          visibility,
 		PollIntervalSeconds: interval,
 		Components:          components,
+		CreateAlert:         body.CreateAlert,
+		AlertLimit:          h.alertLimit,
 	})
 	if err != nil {
 		h.writeMonitorError(w, r, err)
 		return
 	}
-	created, err := h.monitorService(r.Context(), slug)
+	created, err := h.monitorService(r.Context(), result.Slug)
 	if err != nil {
 		h.fail(w, r, err)
 		return
 	}
-	h.log.Info("monitor created", "slug", slug, "visibility", created.Visibility, "by", h.user(r).Email)
-	writeJSON(w, http.StatusCreated, map[string]any{"service": created})
+	h.log.Info("monitor created", "slug", result.Slug, "visibility", created.Visibility,
+		"alert_created", result.Alert.Created, "alert_reason", result.Alert.Reason, "by", h.user(r).Email)
+	writeJSON(w, http.StatusCreated, map[string]any{"service": created, "alert": result.Alert})
 }
 
 func monitorPatchFromPayload(body *monitorPayload) (store.MonitorPatch, string) {
