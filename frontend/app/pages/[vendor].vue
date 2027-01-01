@@ -464,19 +464,22 @@ if (vendor.value) {
                         {{ vendor.group.name }}
                       </NuxtLink>
                     </span>
-                    <span class="hidden size-1 rounded-full bg-base-content/20 sm:inline-block" />
+                    <span
+                      v-if="!isMonitor && (sourceLabel || serviceProfile)"
+                      class="hidden size-1 rounded-full bg-base-content/20 sm:inline-block"
+                    />
                   </template>
                   <template v-else-if="isMonitor">
                     <span>User monitor</span>
-                    <span class="hidden size-1 rounded-full bg-base-content/20 sm:inline-block" />
                   </template>
                   <template v-else-if="vendor.category">
                     <span class="capitalize">{{ vendor.category }}</span>
-                    <span class="hidden size-1 rounded-full bg-base-content/20 sm:inline-block" />
+                    <span
+                      v-if="sourceLabel || serviceProfile"
+                      class="hidden size-1 rounded-full bg-base-content/20 sm:inline-block"
+                    />
                   </template>
-                  <span>{{ componentTotal }} components</span>
                   <template v-if="sourceLabel && !isMonitor">
-                    <span class="hidden size-1 rounded-full bg-base-content/20 sm:inline-block" />
                     <span>
                       Source:
                       <a
@@ -488,9 +491,12 @@ if (vendor.value) {
                         {{ sourceLabel }}
                       </a>
                     </span>
+                    <span
+                      v-if="serviceProfile"
+                      class="hidden size-1 rounded-full bg-base-content/20 sm:inline-block"
+                    />
                   </template>
                   <template v-if="serviceProfile && !isMonitor">
-                    <span class="hidden size-1 rounded-full bg-base-content/20 sm:inline-block" />
                     <span>
                       Profile:
                       <span class="font-medium text-base-content/70">{{ serviceProfile }}</span>
