@@ -257,8 +257,12 @@ useSeoMeta({
               The status-history route returns observed, time-weighted daily segments for the
               service summary (component-weighted across its active visible components) and each
               visible component, in UTC days, with
-              <code class="doc-code">?days=</code> (default 30, up to 60) and an optional
-              <code class="doc-code">?end=YYYY-MM-DD</code>. The changes route returns the newest
+              <code class="doc-code">?days=</code> (default 30, up to 60), an optional
+              <code class="doc-code">?end=YYYY-MM-DD</code>, and an optional comma-separated
+              <code class="doc-code">?sourceIds=</code> (or <code class="doc-code">?source_ids=</code>)
+              that limits the component series to those source ids while the service series still
+              covers every visible component; an empty value returns the service series alone. The
+              changes route returns the newest
               status changes across every service, newest first, with
               <code class="doc-code">?limit=</code> to ask for fewer than the fifty it gives, up to a
               hundred.

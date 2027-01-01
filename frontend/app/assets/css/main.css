@@ -1133,6 +1133,10 @@ html[data-theme="dark"] .tab-count-badge.is-alert {
 .components-table tbody tr:first-child td {
   border-top: 0;
 }
+.component-row {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 3rem;
+}
 .components-table tbody tr:hover td {
   background: color-mix(in oklab, var(--color-base-200) 45%, transparent);
 }
@@ -1363,10 +1367,16 @@ html[data-theme="dark"] .status-history-swatch.u-ok {
   flex: 1 1 0;
   min-width: 0;
 }
-.status-strip-skeleton {
+.status-strip-skeleton,
+.status-strip-placeholder {
+  flex: 1 1 0;
+  min-width: 0;
   height: 100%;
   border-radius: 0.15rem;
   background: color-mix(in oklab, var(--color-base-content) 10%, transparent);
+}
+.status-strip-placeholder.is-loading {
+  background: color-mix(in oklab, var(--color-base-content) 14%, transparent);
 }
 @media (max-width: 767px) {
   /* Slightly taller than desktop so short multi-colour slices stay legible

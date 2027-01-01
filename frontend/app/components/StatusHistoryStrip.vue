@@ -10,7 +10,12 @@ const props = withDefaults(
   { loading: false },
 )
 
-const ariaLabel = computed(() => stripAriaLabel(props.name, props.days))
+const hasDays = computed(() => props.days.length > 0)
+const ariaLabel = computed(() =>
+  props.loading && !hasDays.value
+    ? `Status history of ${props.name}: loading`
+    : stripAriaLabel(props.name, props.days),
+)
 </script>
 
 <template>
@@ -19,16 +24,9 @@ const ariaLabel = computed(() => stripAriaLabel(props.name, props.days))
       class="status-strip"
       role="img"
       :aria-label="ariaLabel"
-      :aria-busy="loading ? 'true' : undefined"
+      :aria-busy="loading && !hasDays ? 'true' : undefined"
     >
-      <template v-if="loading">
-        <span
-          v-for="index in 60"
-          :key="`skeleton-${index}`"
-          class="status-strip-day status-strip-skeleton animate-pulse motion-reduce:animate-none"
-        />
-      </template>
-      <template v-else>
+      <template v-if="hasDays">
         <span
           v-for="(day, index) in days"
           :key="day.date || `empty-${index}`"
@@ -49,6 +47,12 @@ const ariaLabel = computed(() => stripAriaLabel(props.name, props.days))
           </span>
         </span>
       </template>
+      <span
+        v-else
+        class="status-strip-placeholder"
+        :class="{ 'is-loading': loading }"
+        aria-hidden="true"
+      />
     </div>
   </div>
 </template>
