@@ -17,11 +17,12 @@ import (
 const KindFlashDuty = "flashduty"
 
 var flashdutyStatus = map[string]adapters.Health{
-	"operational":    adapters.HealthOK,
-	"degraded":       adapters.HealthDegraded,
-	"partial_outage": adapters.HealthPartial,
-	"full_outage":    adapters.HealthMajor,
-	"maintenance":    adapters.HealthMaintenance,
+	"operational":       adapters.HealthOK,
+	"degraded":          adapters.HealthDegraded,
+	"partial_outage":    adapters.HealthPartial,
+	"full_outage":       adapters.HealthMajor,
+	"maintenance":       adapters.HealthMaintenance,
+	"under_maintenance": adapters.HealthMaintenance,
 }
 
 var rscChunkPattern = regexp.MustCompile(`self\.__next_f\.push\(\[1,"((?:[^"\\]|\\.)*)"\]\)`)

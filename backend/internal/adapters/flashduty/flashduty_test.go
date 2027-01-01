@@ -103,6 +103,42 @@ func TestFlashDutyFetchRealFixture(t *testing.T) {
 	}
 }
 
+func TestFlashDutyFetchUnderMaintenanceFixture(t *testing.T) {
+	body, err := os.ReadFile(filepath.Join("testdata", "flashduty_under_maintenance.html"))
+	if err != nil {
+		t.Fatalf("read fixture: %v", err)
+	}
+
+	srv, adapter := serveFlashDuty(t, body)
+	rep, err := adapter.Fetch(context.Background(), adapters.Target{Slug: "flashduty", URL: srv.URL})
+	if err != nil {
+		t.Fatalf("Fetch: %v", err)
+	}
+
+	if len(rep.Components) != 2 {
+		t.Fatalf("components = %d, want 2", len(rep.Components))
+	}
+	byName := map[string]adapters.ComponentStatus{}
+	for _, c := range rep.Components {
+		byName[c.Name] = c
+	}
+	if byName["通知推送"].Status != adapters.HealthMaintenance {
+		t.Errorf("通知推送 status = %q, want maintenance", byName["通知推送"].Status)
+	}
+	if byName["API"].Status != adapters.HealthOK {
+		t.Errorf("API status = %q, want ok", byName["API"].Status)
+	}
+	if rep.Global != adapters.HealthMaintenance {
+		t.Errorf("Global = %q, want maintenance", rep.Global)
+	}
+	if len(rep.Incidents) != 1 {
+		t.Fatalf("incidents = %d, want 1", len(rep.Incidents))
+	}
+	if rep.Incidents[0].Impact != string(adapters.HealthMaintenance) {
+		t.Errorf("incident impact = %q, want %q", rep.Incidents[0].Impact, adapters.HealthMaintenance)
+	}
+}
+
 func TestFlashDutyMapsActiveChange(t *testing.T) {
 	body := rscPage(`a:{"initialPageConfig":{"page_id":1,"name":"X","sections":[],"components":[` +
 		`{"component_id":"c1","name":"Web","order_id":1},` +
