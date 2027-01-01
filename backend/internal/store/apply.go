@@ -66,7 +66,8 @@ func (s *Store) ApplyReport(ctx context.Context, serviceID int64, rep adapters.R
 	defer func() { _ = tx.Rollback(ctx) }()
 
 	var kind string
-	err = tx.QueryRow(ctx, `select kind from services where id = $1`, serviceID).Scan(&kind)
+	var includeFiltered bool
+	err = tx.QueryRow(ctx, `select kind, cardinality(include_components) > 0 from services where id = $1`, serviceID).Scan(&kind, &includeFiltered)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return false, ErrNotFound
 	}
@@ -146,7 +147,22 @@ func (s *Store) ApplyReport(ctx context.Context, serviceID int64, rep adapters.R
 		}
 	}
 
-	didChange, err := s.applyServiceState(ctx, tx, serviceID, rep.Global, changedAt, rep.SourceUpdatedAt)
+	status, source, derived := adapters.EvaluateOverall(rep.Kind, includeFiltered, rep.Global, rep.Components, rep.Incidents)
+	state := serviceStateUpdate{
+		status:   status,
+		source:   source,
+		derived:  derived,
+		reported: rep.Global,
+	}
+	if source == adapters.StatusSourceDerived {
+		state.reported = ""
+		state.sourceUpdatedAt = nil
+		state.legacyCorrection = true
+	} else {
+		state.reported = status
+		state.sourceUpdatedAt = nullTime(rep.SourceUpdatedAt)
+	}
+	didChange, err := s.applyServiceState(ctx, tx, serviceID, state, changedAt, rep.SourceUpdatedAt)
 	if err != nil {
 		return false, err
 	}
@@ -217,7 +233,9 @@ func (s *Store) ApplyReport(ctx context.Context, serviceID int64, rep adapters.R
 		eventKind := ""
 		switch {
 		case !hadPrior:
-			eventKind = EventIncidentOpened
+			if !newResolved {
+				eventKind = EventIncidentOpened
+			}
 		case !priorResolved && newResolved:
 			eventKind = EventIncidentResolved
 		case priorResolved && !newResolved:
@@ -307,9 +325,21 @@ func (s *Store) applyComponentState(
 	}
 }
 
+type serviceStateUpdate struct {
+	status          adapters.Health
+	source          adapters.StatusSource
+	reported        adapters.Health
+	derived         adapters.Health
+	sourceUpdatedAt *time.Time
+	// legacyCorrection is set for a derived status-page verdict so the first
+	// poll after the source column arrives can lower an old worst-of-components
+	// state without waking subscribers. Monitors keep alerting normally.
+	legacyCorrection bool
+}
+
 func (s *Store) applyServiceState(
 	ctx context.Context, tx pgx.Tx, serviceID int64,
-	status adapters.Health, changedAt, sourceChangedAt time.Time,
+	state serviceStateUpdate, changedAt, sourceChangedAt time.Time,
 ) (bool, error) {
 	// A pin is a highlight for a problem. The poll that finds the service
 	// operational again takes it down, in the same transaction as the state.
@@ -324,46 +354,72 @@ func (s *Store) applyServiceState(
 		return nil
 	}
 
-	var prev string
+	reported := nullify(string(state.reported))
+	sourceUpdatedAt := state.sourceUpdatedAt
+
+	var prev, prevSource string
 	err := tx.QueryRow(ctx,
-		`select status from service_state where service_id = $1`, serviceID,
-	).Scan(&prev)
+		`select status, coalesce(status_source, '') from service_state where service_id = $1`, serviceID,
+	).Scan(&prev, &prevSource)
 
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):
 		if _, err := tx.Exec(ctx, `
-			insert into service_state (service_id, status, changed_at)
-			values ($1, $2, $3)`, serviceID, string(status), changedAt); err != nil {
+			insert into service_state (service_id, status, changed_at, status_source, reported_status, derived_status, source_updated_at)
+			values ($1, $2, $3, $4, $5, $6, $7)`,
+			serviceID, string(state.status), changedAt, string(state.source), reported, string(state.derived), sourceUpdatedAt); err != nil {
 			return false, fmt.Errorf("apply: insert service_state: %w", err)
 		}
-		if status == adapters.HealthOK {
+		if state.status == adapters.HealthOK {
 			if err := clearPin(); err != nil {
 				return false, err
 			}
 		}
-		return true, s.insertEvent(ctx, tx, serviceID, nil, "", status, changedAt, sourceChangedAt)
+		return true, s.insertEvent(ctx, tx, serviceID, nil, "", state.status, changedAt, sourceChangedAt)
 
 	case err != nil:
 		return false, fmt.Errorf("apply: read service_state: %w", err)
 
-	case prev == string(status):
+	case prev == string(state.status):
+		if _, err := tx.Exec(ctx, `
+			update service_state
+			set status_source = $2, reported_status = $3, derived_status = $4,
+			    source_updated_at = $5, updated_at = now()
+			where service_id = $1
+			  and (status_source, reported_status, derived_status, source_updated_at)
+			      is distinct from ($2, $3, $4, $5)`,
+			serviceID, string(state.source), reported, string(state.derived), sourceUpdatedAt); err != nil {
+			return false, fmt.Errorf("apply: update service state metadata: %w", err)
+		}
 		return false, nil
 
 	default:
 		if _, err := tx.Exec(ctx, `
-			update service_state set status = $2, changed_at = $3, updated_at = now()
-			where service_id = $1`, serviceID, string(status), changedAt); err != nil {
+			update service_state
+			set status = $2, changed_at = $3, status_source = $4,
+			    reported_status = $5, derived_status = $6, source_updated_at = $7,
+			    updated_at = now()
+			where service_id = $1`,
+			serviceID, string(state.status), changedAt, string(state.source), reported, string(state.derived), sourceUpdatedAt); err != nil {
 			return false, fmt.Errorf("apply: update service_state: %w", err)
 		}
-		if status == adapters.HealthOK {
+		if state.status == adapters.HealthOK {
 			if err := clearPin(); err != nil {
 				return false, err
 			}
 		}
-		if err := s.enqueueAlerts(ctx, tx, serviceID, prev, string(status), changedAt); err != nil {
-			return false, err
+		// A legacy row had no source recorded. The first poll that moves it to
+		// a derived verdict can only lower it (the old worst-of-components was
+		// at least as severe), which is a correction rather than an event
+		// subscribers should be woken for.
+		legacyCorrection := prevSource == "" && state.legacyCorrection &&
+			adapters.Health(prev).Severity() > state.status.Severity()
+		if !legacyCorrection {
+			if err := s.enqueueAlerts(ctx, tx, serviceID, prev, string(state.status), changedAt); err != nil {
+				return false, err
+			}
 		}
-		return true, s.insertEvent(ctx, tx, serviceID, nil, prev, status, changedAt, sourceChangedAt)
+		return true, s.insertEvent(ctx, tx, serviceID, nil, prev, state.status, changedAt, sourceChangedAt)
 	}
 }
 

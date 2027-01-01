@@ -12,6 +12,15 @@ export interface Vendor {
   region?: string
   logoUrl?: string
   status: Health
+  // Where status came from and what the component list supports. Vendor rows
+  // stay vendor-reported; derived rows are calculated proportionally.
+  statusSource?: 'vendor' | 'derived'
+  reportedStatus?: Health
+  derivedStatus?: Health
+  statusInconsistent?: boolean
+  statusStale?: boolean
+  statusSourceUpdatedAt?: string | null
+  scope?: StatusScope
   changedAt?: string | null
   components: number
   degradedComponents: number
@@ -23,6 +32,12 @@ export interface Vendor {
   // carries it so a card can name the provider without a detail request.
   groupSlug?: string
   groupName?: string
+}
+
+export interface StatusScope {
+  affected: number
+  total: number
+  groups: string[]
 }
 
 export interface ComponentStatus {

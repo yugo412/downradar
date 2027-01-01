@@ -17,9 +17,16 @@ const fields = [
   },
   { name: 'logoUrl', type: 'string', desc: 'Optional logo. May be absent.' },
   { name: 'status', type: 'string', desc: 'One of the status values listed below.' },
+  { name: 'statusSource', type: 'string', desc: 'vendor when the vendor publishes an overall state, derived when calculated proportionally from components and incidents.' },
+  { name: 'reportedStatus', type: 'string', desc: 'The vendor overall status when statusSource is vendor.' },
+  { name: 'derivedStatus', type: 'string', desc: 'The status calculated from component states and active incidents.' },
+  { name: 'statusInconsistent', type: 'boolean', desc: 'True when a vendor-reported status differs from the derived component status.' },
+  { name: 'statusStale', type: 'boolean', desc: 'True when the vendor overall was last updated more than 24 hours before the newest component change.' },
+  { name: 'statusSourceUpdatedAt', type: 'string | null', desc: 'When the vendor last updated its overall status, when the source reports it.' },
+  { name: 'scope', type: 'object', desc: 'Component scope: affected (degraded, partial or major components), total visible components, and the groups containing affected components.' },
   { name: 'changedAt', type: 'string | null', desc: 'When the status last changed. Not the last check time.' },
   { name: 'components', type: 'number', desc: 'How many components the status page reports, or checks a monitor runs.' },
-  { name: 'degradedComponents', type: 'number', desc: 'How many of those are not operational.' },
+  { name: 'degradedComponents', type: 'number', desc: 'How many of those are not operational, including maintenance and unknown.' },
   { name: 'lastPolledAt', type: 'string | null', desc: 'When this service was last checked.' },
 ]
 
@@ -27,7 +34,7 @@ const statuses = [
   { value: 'ok', meaning: 'Fully operational' },
   { value: 'degraded', meaning: 'Slower or partially affected, still usable' },
   { value: 'partial', meaning: 'Some components are having an outage' },
-  { value: 'major', meaning: 'Critical components are down' },
+  { value: 'major', meaning: 'Critical or a quarter or more of rated components are down, or the vendor reports a major outage' },
   { value: 'maintenance', meaning: 'Planned maintenance' },
   { value: 'unknown', meaning: 'No data, or vocabulary we do not recognise' },
 ]
@@ -255,6 +262,16 @@ useSeoMeta({
               status changes across every service, newest first, with
               <code class="doc-code">?limit=</code> to ask for fewer than the fifty it gives, up to a
               hundred.
+            </p>
+            <p class="mt-3 text-sm leading-relaxed text-base-content/60">
+              <code class="doc-code">statusSource</code> tells you whether
+              <code class="doc-code">status</code> is a vendor-reported overall state or a status
+              derived from components and open incidents. Derived status is proportional: a single
+              minority major component is capped at partial, and major needs at least a quarter of
+              rated components or a major incident. Maintenance and unknown components do not count
+              as outages. Every service also carries <code class="doc-code">scope</code> with the
+              affected and total visible components and affected groups, so a vendor-reported major
+              can be read with its evidence.
             </p>
             <p class="mt-3 text-sm leading-relaxed text-base-content/60">
               A public user monitor appears in the same answers with

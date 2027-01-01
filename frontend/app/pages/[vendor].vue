@@ -504,7 +504,11 @@ if (vendor.value) {
           <div
             class="flex w-full flex-wrap items-center justify-between gap-2.5 sm:w-auto sm:justify-start lg:justify-end lg:pt-1"
           >
-            <StatusBadge :status="vendor.status" class="badge-lg detail-header-badge" />
+            <StatusBadge
+              :status="vendor.status"
+              :detail="statusBadgeDetail(vendor)"
+              class="badge-lg detail-header-badge"
+            />
             <div class="flex items-center gap-2.5">
               <NuxtLink
                 :to="`/alerts/${vendor.slug}#email`"
@@ -552,6 +556,19 @@ if (vendor.value) {
           </template>
           <template v-else>
             The status below is the last known state and may be out of date.
+          </template>
+        </AlertBox>
+
+        <AlertBox
+          v-if="statusEvidenceNote(vendor)"
+          tone="warning"
+          role="status"
+          title="Status scope"
+          class="mt-5"
+        >
+          {{ statusEvidenceNote(vendor) }}
+          <template v-if="vendor.scope?.groups?.length">
+            Affected components are in {{ vendor.scope.groups.join(', ') }}.
           </template>
         </AlertBox>
 

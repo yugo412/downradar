@@ -494,6 +494,13 @@ useSeoMeta({
 
           <div class="sr-status">
             <StatusBadge :status="vendor.status" size="xs" />
+            <p
+              v-if="statusScopeLabel(vendor)"
+              class="mt-1 text-[10px] leading-snug text-base-content/45"
+            >
+              {{ statusScopeLabel(vendor) }}
+              <template v-if="vendor.statusSource === 'vendor'"> · vendor-reported</template>
+            </p>
           </div>
 
           <div class="sr-comp text-xs text-base-content/45">

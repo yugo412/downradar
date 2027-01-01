@@ -4,10 +4,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"sort"
 	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
+
+	"downradar.info/backend/internal/adapters"
 )
 
 var ErrNotFound = errors.New("store: not found")
@@ -21,6 +24,12 @@ var ErrSlugTaken = errors.New("store: slug taken")
 // be sent to is refused rather than saved and left looking set up.
 var ErrNoBotToken = errors.New("store: no bot for the chat")
 
+type StatusScope struct {
+	Affected int      `json:"affected"`
+	Total    int      `json:"total"`
+	Groups   []string `json:"groups"`
+}
+
 type VendorSummary struct {
 	Slug     string   `json:"slug"`
 	Name     string   `json:"name"`
@@ -33,6 +42,16 @@ type VendorSummary struct {
 	LogoURL string `json:"logoUrl,omitempty"`
 	Status  string `json:"status"`
 	Kind    string `json:"kind,omitempty"`
+	// StatusSource says whether Status came from the vendor overall state or
+	// from the proportional component calculation. Scope and the derived status
+	// stay alongside it so a status is never shown without its evidence.
+	StatusSource          string      `json:"statusSource,omitempty"`
+	ReportedStatus        string      `json:"reportedStatus,omitempty"`
+	DerivedStatus         string      `json:"derivedStatus,omitempty"`
+	StatusInconsistent    bool        `json:"statusInconsistent,omitempty"`
+	StatusStale           bool        `json:"statusStale,omitempty"`
+	StatusSourceUpdatedAt *time.Time  `json:"statusSourceUpdatedAt,omitempty"`
+	Scope                 StatusScope `json:"scope"`
 	// OwnerName is the display name of a user monitor's owner; status pages do
 	// not expose an owner. PollIntervalSeconds is the monitor cadence.
 	OwnerName           string     `json:"ownerName,omitempty"`
@@ -132,14 +151,26 @@ func (s *Store) ListVendors(ctx context.Context) ([]VendorSummary, error) {
 		       case when s.kind = $1 then s.poll_interval_seconds else 0 end,
 		       s.aliases,
 		       coalesce(g.slug, ''),
-		       coalesce(g.name, '')
+		       coalesce(g.name, ''),
+		       coalesce(ss.status_source, 'vendor'),
+		       coalesce(ss.reported_status, ''),
+		       coalesce(ss.derived_status, ''),
+		       ss.source_updated_at,
+		       coalesce(agg.affected, 0),
+		       coalesce(agg.groups, '{}'),
+		       agg.latest_change
 		from services s
 		left join users u on u.id = s.owner_id
 		left join service_groups g on g.id = s.group_id
 		left join service_state ss on ss.service_id = s.id
 		left join lateral (
 			select count(*) as total,
-			       count(*) filter (where cs.status <> 'ok') as degraded
+			       count(*) filter (where cs.status <> 'ok') as degraded,
+			       count(*) filter (where cs.status in ('degraded', 'partial', 'major')) as affected,
+			       coalesce(array_remove(array_agg(distinct c.group_name) filter (
+			           where cs.status in ('degraded', 'partial', 'major')
+			             and coalesce(c.group_name, '') <> ''), null), '{}') as groups,
+			       max(cs.changed_at) as latest_change
 			from components c
 			join component_state cs on cs.component_id = c.id
 			where c.service_id = s.id and c.active and not c.hidden
@@ -158,14 +189,54 @@ func scanVendorSummaries(rows pgx.Rows) ([]VendorSummary, error) {
 	var out []VendorSummary
 	for rows.Next() {
 		var v VendorSummary
+		var source, reported, derived string
+		var sourceUpdatedAt, latestChange *time.Time
+		var groups []string
 		if err := rows.Scan(&v.Slug, &v.Name, &v.URL, &v.Category, &v.Region, &v.LogoURL, &v.Status,
 			&v.ChangedAt, &v.LastPolledAt, &v.Components, &v.Degraded, &v.Pinned, &v.Kind,
-			&v.OwnerName, &v.PollIntervalSeconds, &v.Aliases, &v.GroupSlug, &v.GroupName); err != nil {
+			&v.OwnerName, &v.PollIntervalSeconds, &v.Aliases, &v.GroupSlug, &v.GroupName,
+			&source, &reported, &derived, &sourceUpdatedAt, &v.Scope.Affected, &groups, &latestChange); err != nil {
 			return nil, fmt.Errorf("read: scan vendor: %w", err)
 		}
+		if groups == nil {
+			groups = []string{}
+		}
+		v.Scope.Groups = groups
+		v.Scope.Total = v.Components
+		applyStatusMetadata(&v, source, reported, derived, sourceUpdatedAt, latestChange)
 		out = append(out, v)
 	}
 	return out, rows.Err()
+}
+
+const staleVendorStatusAge = 24 * time.Hour
+
+// applyStatusMetadata fills the derived/source fields shared by list, detail
+// and group rows. Legacy rows without a recorded source keep the existing
+// status as vendor-reported until their next poll.
+func applyStatusMetadata(v *VendorSummary, source, reported, derived string, sourceUpdatedAt, latestChange *time.Time) {
+	if source == "" {
+		source = string(adapters.StatusSourceVendor)
+	}
+	if source == string(adapters.StatusSourceDerived) {
+		reported = ""
+		sourceUpdatedAt = nil
+	}
+	if reported == "" && source == string(adapters.StatusSourceVendor) {
+		reported = v.Status
+	}
+	if derived == "" {
+		derived = v.Status
+	}
+	v.StatusSource = source
+	v.ReportedStatus = reported
+	v.DerivedStatus = derived
+	v.StatusSourceUpdatedAt = sourceUpdatedAt
+	v.StatusInconsistent = source == string(adapters.StatusSourceVendor) &&
+		derived != "" && v.Status != derived
+	v.StatusStale = source == string(adapters.StatusSourceVendor) &&
+		sourceUpdatedAt != nil && latestChange != nil &&
+		latestChange.Sub(*sourceUpdatedAt) > staleVendorStatusAge
 }
 
 // VendorSummaryByID is the public list row of one service. The live feed sends
@@ -191,14 +262,26 @@ func (s *Store) VendorSummaryByID(ctx context.Context, serviceID int64) (*Vendor
 		       case when s.kind = $2 then s.poll_interval_seconds else 0 end,
 		       s.aliases,
 		       coalesce(g.slug, ''),
-		       coalesce(g.name, '')
+		       coalesce(g.name, ''),
+		       coalesce(ss.status_source, 'vendor'),
+		       coalesce(ss.reported_status, ''),
+		       coalesce(ss.derived_status, ''),
+		       ss.source_updated_at,
+		       coalesce(agg.affected, 0),
+		       coalesce(agg.groups, '{}'),
+		       agg.latest_change
 		from services s
 		left join users u on u.id = s.owner_id
 		left join service_groups g on g.id = s.group_id
 		left join service_state ss on ss.service_id = s.id
 		left join lateral (
 			select count(*) as total,
-			       count(*) filter (where cs.status <> 'ok') as degraded
+			       count(*) filter (where cs.status <> 'ok') as degraded,
+			       count(*) filter (where cs.status in ('degraded', 'partial', 'major')) as affected,
+			       coalesce(array_remove(array_agg(distinct c.group_name) filter (
+			           where cs.status in ('degraded', 'partial', 'major')
+			             and coalesce(c.group_name, '') <> ''), null), '{}') as groups,
+			       max(cs.changed_at) as latest_change
 			from components c
 			join component_state cs on cs.component_id = c.id
 			where c.service_id = s.id and c.active and not c.hidden
@@ -242,14 +325,26 @@ func (s *Store) OwnedVendors(ctx context.Context, userID int64) ([]VendorSummary
 		       case when s.kind = $2 then s.poll_interval_seconds else 0 end,
 		       s.aliases,
 		       coalesce(g.slug, ''),
-		       coalesce(g.name, '')
+		       coalesce(g.name, ''),
+		       coalesce(ss.status_source, 'vendor'),
+		       coalesce(ss.reported_status, ''),
+		       coalesce(ss.derived_status, ''),
+		       ss.source_updated_at,
+		       coalesce(agg.affected, 0),
+		       coalesce(agg.groups, '{}'),
+		       agg.latest_change
 		from services s
 		left join users u on u.id = s.owner_id
 		left join service_groups g on g.id = s.group_id
 		left join service_state ss on ss.service_id = s.id
 		left join lateral (
 			select count(*) as total,
-			       count(*) filter (where cs.status <> 'ok') as degraded
+			       count(*) filter (where cs.status <> 'ok') as degraded,
+			       count(*) filter (where cs.status in ('degraded', 'partial', 'major')) as affected,
+			       coalesce(array_remove(array_agg(distinct c.group_name) filter (
+			           where cs.status in ('degraded', 'partial', 'major')
+			             and coalesce(c.group_name, '') <> ''), null), '{}') as groups,
+			       max(cs.changed_at) as latest_change
 			from components c
 			join component_state cs on cs.component_id = c.id
 			where c.service_id = s.id and c.active and not c.hidden
@@ -273,6 +368,8 @@ func (s *Store) GetVendor(ctx context.Context, slug string, viewer Viewer) (*Ven
 	var summaryText, summaryModel, summaryHash string
 	var summaryAt *time.Time
 	var groupSlug, groupName, groupLogoURL string
+	var statusSource, reportedStatus, derivedStatus string
+	var sourceUpdatedAt *time.Time
 
 	err := s.pool.QueryRow(ctx, `
 		select s.id, s.slug, s.name, coalesce(s.url, ''), coalesce(s.category, ''), coalesce(s.region, ''),
@@ -284,7 +381,9 @@ func (s *Store) GetVendor(ctx context.Context, slug string, viewer Viewer) (*Ven
 		       coalesce(sm.summary, ''), sm.generated_at,
 		       coalesce(sm.model, ''), coalesce(sm.input_hash, ''), s.aliases,
 		       coalesce(g.slug, ''), coalesce(g.name, ''), coalesce(g.logo_url, ''),
-		       coalesce(s.profile, '')
+		       coalesce(s.profile, ''),
+		       coalesce(ss.status_source, 'vendor'), coalesce(ss.reported_status, ''),
+		       coalesce(ss.derived_status, ''), ss.source_updated_at
 		from services s
 		left join users u on u.id = s.owner_id
 		left join service_state ss on ss.service_id = s.id
@@ -296,7 +395,8 @@ func (s *Store) GetVendor(ctx context.Context, slug string, viewer Viewer) (*Ven
 		       or $3::boolean)`, slug, viewer.UserID, viewer.IsStaff, ServiceKindMonitor,
 	).Scan(&serviceID, &v.Slug, &v.Name, &v.URL, &v.Category, &v.Region, &v.LogoURL, &v.Status, &v.ChangedAt, &v.LastPolledAt, &v.Paused,
 		&v.Pinned, &v.Kind, &v.OwnerName, &v.PollIntervalSeconds, &summaryText, &summaryAt, &summaryModel, &summaryHash,
-		&v.Aliases, &groupSlug, &groupName, &groupLogoURL, &v.Profile)
+		&v.Aliases, &groupSlug, &groupName, &groupLogoURL, &v.Profile,
+		&statusSource, &reportedStatus, &derivedStatus, &sourceUpdatedAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -343,11 +443,32 @@ func (s *Store) GetVendor(ctx context.Context, slug string, viewer Viewer) (*Ven
 		return nil, err
 	}
 	v.Components = len(v.ComponentsList)
+	v.Scope.Total = v.Components
+	groupSet := map[string]bool{}
+	var latestChange *time.Time
 	for _, c := range v.ComponentsList {
 		if c.Status != "ok" {
 			v.Degraded++
 		}
+		switch c.Status {
+		case "degraded", "partial", "major":
+			v.Scope.Affected++
+			if c.Group != "" {
+				groupSet[c.Group] = true
+			}
+		}
+		if c.ChangedAt != nil && (latestChange == nil || c.ChangedAt.After(*latestChange)) {
+			at := *c.ChangedAt
+			latestChange = &at
+		}
 	}
+	groups := make([]string, 0, len(groupSet))
+	for group := range groupSet {
+		groups = append(groups, group)
+	}
+	sort.Strings(groups)
+	v.Scope.Groups = groups
+	applyStatusMetadata(&v.VendorSummary, statusSource, reportedStatus, derivedStatus, sourceUpdatedAt, latestChange)
 
 	eventRows, err := s.pool.Query(ctx, `
 		select e.id, e.status, coalesce(e.previous_status, ''), coalesce(c.name, ''), e.changed_at
