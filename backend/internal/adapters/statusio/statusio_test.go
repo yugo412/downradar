@@ -170,6 +170,75 @@ func TestStatusioIncludeFilter(t *testing.T) {
 	}
 }
 
+func TestStatusioParsesIncidentsAndSupportsIncidentAlerts(t *testing.T) {
+	api := `{"result":{"status_overall":{"status_code":100},` +
+		`"status":[{"name":"Group","containers":[{"id":"a","name":"US-East","status_code":100}]}],` +
+		`"incidents":[{"_id":"inc-open","name":"API latency","datetime_open":"2026-12-30T10:00:00Z",` +
+		`"current_active":true,"messages":[{"state":100,"status":300,"datetime":"2026-12-30T10:05:00Z"}]},` +
+		`{"_id":"inc-done","name":"Old outage","datetime_open":"2026-12-20T10:00:00Z",` +
+		`"datetime_closed":"2026-12-20T12:00:00Z","current_active":false,"messages":[{"state":400,"status":500,"datetime":"2026-12-20T11:00:00Z"}]}]}}`
+
+	srv, adapter := serveStatusio(t, statusioPage(statusioTestPageID), api)
+	rep, err := adapter.Fetch(context.Background(), adapters.Target{URL: srv.URL, Kind: KindStatusio})
+	if err != nil {
+		t.Fatalf("Fetch: %v", err)
+	}
+	if !adapter.SupportsIncidents() {
+		t.Error("statusio does not declare incident support")
+	}
+	if len(rep.Incidents) != 2 {
+		t.Fatalf("incidents = %d, want 2", len(rep.Incidents))
+	}
+	open := rep.Incidents[0]
+	if open.SourceID != "inc-open" || open.Status != "investigating" || open.Impact != "degraded" || open.ResolvedAt != nil {
+		t.Errorf("open incident = %+v", open)
+	}
+	done := rep.Incidents[1]
+	if done.Status != "resolved" || done.ResolvedAt == nil || done.Impact != "major" {
+		t.Errorf("resolved incident = %+v", done)
+	}
+}
+
+func TestStatusioDRBLikeStaleMajorWithTwoOfFifteenComponents(t *testing.T) {
+	okContainers := ""
+	okNames := []string{"Beacon Portal", "Director", "Sierra", "Catalyst", "EWA", "Insights", "Patheon Portal",
+		"Statwatch", "TunnelWatch", "CWA", "DRB.com", "KC Email", "KC Phones"}
+	for i, name := range okNames {
+		if i > 0 {
+			okContainers += ","
+		}
+		okContainers += `{"id":"ok` + strconv.Itoa(i) + `","name":"` + name + `","status_code":100}`
+	}
+	api := `{"result":{"status_overall":{"status_code":500,"updated":"2026-12-27T21:18:49Z"},` +
+		`"incidents":[],"maintenance":{"active":[],"upcoming":[]},"status":[` +
+		`{"name":"Core","containers":[` + okContainers + `]},` +
+		`{"name":"Washify","containers":[` +
+		`{"id":"w1","name":"Customer App","status_code":500},` +
+		`{"id":"w2","name":"Owner App","status_code":500}]}]}}`
+
+	srv, adapter := serveStatusio(t, statusioPage(statusioTestPageID), api)
+	rep, err := adapter.Fetch(context.Background(), adapters.Target{URL: srv.URL, Kind: KindStatusio})
+	if err != nil {
+		t.Fatalf("Fetch: %v", err)
+	}
+	if rep.Global != adapters.HealthMajor {
+		t.Errorf("Global = %q, want the vendor major", rep.Global)
+	}
+	if len(rep.Components) != 15 {
+		t.Fatalf("components = %d, want 15", len(rep.Components))
+	}
+	if rep.SourceUpdatedAt.Year() != 2026 || rep.SourceUpdatedAt.Month() != 12 || rep.SourceUpdatedAt.Day() != 27 {
+		t.Errorf("SourceUpdatedAt = %s, want 2026-12-27", rep.SourceUpdatedAt)
+	}
+	if len(rep.Incidents) != 0 {
+		t.Errorf("incidents = %d, want none", len(rep.Incidents))
+	}
+	derived := adapters.DeriveOverall(rep.Components, rep.Incidents)
+	if derived.Status != adapters.HealthPartial || derived.Major != 2 || derived.Affected != 2 || derived.Total != 15 {
+		t.Errorf("derived = %+v, want partial with 2 of 15 affected", derived)
+	}
+}
+
 func TestStatusioRejects(t *testing.T) {
 	cases := []struct {
 		name string

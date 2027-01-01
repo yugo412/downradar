@@ -47,6 +47,7 @@ var incidentKinds = map[string]bool{
 	"solarwinds":      true,
 	"sorryapp":        true,
 	"statusiq":        true,
+	"statusio":        true,
 	"statuspage":      true,
 	"tencent":         true,
 	"uptimekuma":      true,

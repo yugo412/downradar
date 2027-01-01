@@ -40,6 +40,7 @@ interface Suggestion {
 }
 
 const INCIDENT_STATES = ['degraded', 'partial', 'major']
+const HOME_INCIDENT_PAGE = 12
 
 const { data, error, refresh } = await useFetch<{ vendors: Vendor[]; count: number }>(
   '/api/v1/vendors',
@@ -105,7 +106,7 @@ const {
           startedAt: incident.startedAt,
           resolvedAt: incident.resolvedAt,
           url: incident.url,
-          degradedComponents: vendor.degradedComponents,
+          degradedComponents: vendor.scope?.affected ?? vendor.degradedComponents,
         })
       }
     })
@@ -284,8 +285,23 @@ const providerCount = computed(() => {
 const incidentVendors = computed(() =>
   vendors.value
     .filter((v) => INCIDENT_STATES.includes(v.status))
-    .sort((a, b) => severity(b.status) - severity(a.status) || a.name.localeCompare(b.name)),
+    .sort(
+      (a, b) =>
+        statusAttentionRank(b) - statusAttentionRank(a) || a.name.localeCompare(b.name),
+    ),
 )
+
+const visibleIncidentLimit = ref(HOME_INCIDENT_PAGE)
+const visibleIncidentVendors = computed(() =>
+  incidentVendors.value.slice(0, visibleIncidentLimit.value),
+)
+const hasMoreIncidents = computed(
+  () => incidentVendors.value.length > visibleIncidentLimit.value,
+)
+
+function showMoreIncidents() {
+  visibleIncidentLimit.value += HOME_INCIDENT_PAGE
+}
 
 const pinnedVendors = computed(() =>
   vendors.value
@@ -1066,12 +1082,13 @@ useSeoMeta({
       <div>
         <h2 class="text-2xl font-bold tracking-[-0.03em] sm:text-3xl">Active incidents</h2>
         <p class="mt-2 text-sm leading-relaxed text-base-content/55">
-          Services currently reporting an active incident or degraded status. This list changes
-          automatically as incidents open and resolve. Nothing here is hand-picked or pinned.
+          Services currently reporting an active incident or degraded status. Confirmed component
+          problems are listed first; vendor-reported rows that disagree with their components carry
+          the scope beside the badge.
         </p>
         <div class="mt-3 flex justify-end">
           <NuxtLink
-            to="/services"
+            to="/services?sort=problems"
             class="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline"
           >
             Browse all services
@@ -1079,12 +1096,12 @@ useSeoMeta({
         </div>
       </div>
 
+      <template v-if="incidentVendors.length">
       <div
-        v-if="incidentVendors.length"
         class="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
       >
         <NuxtLink
-          v-for="vendor in incidentVendors"
+          v-for="vendor in visibleIncidentVendors"
           :key="vendor.slug"
           :to="`/${vendor.slug}`"
           class="service-card card border border-base-300 bg-base-100 shadow-sm"
@@ -1110,17 +1127,70 @@ useSeoMeta({
                 <span>global</span>
               </template>
             </p>
+            <p
+              v-if="statusScopeLabel(vendor)"
+              class="mt-1.5 text-[11px] leading-snug text-base-content/50"
+            >
+              {{ statusScopeLabel(vendor) }}
+              <template v-if="vendor.statusSource === 'vendor'"> · vendor-reported</template>
+            </p>
+            <div
+              v-if="vendor.statusInconsistent || vendor.statusStale"
+              class="mt-2 flex flex-wrap items-center gap-1"
+            >
+              <span
+                v-if="vendor.statusInconsistent"
+                class="badge badge-soft badge-warning badge-xs font-medium"
+                title="The vendor overall status differs from the component states"
+              >
+                Components: {{ statusMeta(vendor.derivedStatus ?? 'unknown').label }}
+              </span>
+              <span
+                v-if="vendor.statusStale"
+                class="badge badge-soft badge-ghost badge-xs font-medium"
+                title="The vendor overall status has not been updated with its components"
+              >
+                Vendor update stale
+              </span>
+            </div>
             <div
               class="mt-4 border-t border-base-300/60 pt-3 text-[11px] text-base-content/45"
             >
               <span>
-                <strong class="font-semibold text-base-content/70">{{ vendor.components }}</strong>
-                components
+                <strong class="font-semibold text-base-content/70">
+                  {{ vendor.scope?.affected ?? vendor.degradedComponents }}
+                </strong>
+                of {{ vendor.components }} affected
               </span>
             </div>
           </div>
         </NuxtLink>
       </div>
+      <div
+        class="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-base-300/60 pt-4"
+      >
+        <span class="text-xs text-base-content/45">
+          Showing {{ visibleIncidentVendors.length }} of {{ incidentVendors.length }} services
+          reporting an issue.
+        </span>
+        <div class="flex flex-wrap items-center gap-2">
+          <button
+            v-if="hasMoreIncidents"
+            type="button"
+            class="btn btn-outline btn-xs h-8 border-base-300 bg-base-100 px-3 text-xs font-semibold"
+            @click="showMoreIncidents"
+          >
+            Show more
+          </button>
+          <NuxtLink
+            to="/services?sort=problems"
+            class="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline"
+          >
+            View all in directory
+          </NuxtLink>
+        </div>
+      </div>
+      </template>
       <div
         v-else-if="!vendors.length && !error"
         class="mt-6 flex items-center justify-center gap-3 py-16 opacity-70"

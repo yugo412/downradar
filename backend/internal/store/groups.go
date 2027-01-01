@@ -108,14 +108,26 @@ func (s *Store) GetGroup(ctx context.Context, slug string) (*GroupDetail, error)
 		       case when s.kind = $2 then s.poll_interval_seconds else 0 end,
 		       s.aliases,
 		       g.slug,
-		       g.name
+		       g.name,
+		       coalesce(ss.status_source, 'vendor'),
+		       coalesce(ss.reported_status, ''),
+		       coalesce(ss.derived_status, ''),
+		       ss.source_updated_at,
+		       coalesce(agg.affected, 0),
+		       coalesce(agg.groups, '{}'),
+		       agg.latest_change
 		from services s
 		join service_groups g on g.id = s.group_id
 		left join users u on u.id = s.owner_id
 		left join service_state ss on ss.service_id = s.id
 		left join lateral (
 			select count(*) as total,
-			       count(*) filter (where cs.status <> 'ok') as degraded
+			       count(*) filter (where cs.status <> 'ok') as degraded,
+			       count(*) filter (where cs.status in ('degraded', 'partial', 'major')) as affected,
+			       coalesce(array_remove(array_agg(distinct c.group_name) filter (
+			           where cs.status in ('degraded', 'partial', 'major')
+			             and coalesce(c.group_name, '') <> ''), null), '{}') as groups,
+			       max(cs.changed_at) as latest_change
 			from components c
 			join component_state cs on cs.component_id = c.id
 			where c.service_id = s.id and c.active and not c.hidden
